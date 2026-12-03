@@ -1,0 +1,28 @@
+{
+  "name": "nb-360",
+  "version": "1.0.0",
+  "description": "NB 360: the 360-degree view of NoBroker Loans for VHs and internal teams",
+  "scripts": {
+    "dev": "vite",
+    "dev:convex": "convex dev",
+    "build": "tsc -p . && vite build",
+    "typecheck": "tsc -p . && tsc -p convex",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@clerk/clerk-react": "^5.61.12",
+    "convex": "^1.51.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.1"
+  },
+  "private": true,
+  "type": "module"
+}
