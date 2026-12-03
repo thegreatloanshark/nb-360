@@ -17,7 +17,7 @@ const audience = v.union(v.literal("vh"), v.literal("internal"), v.literal("lead
 export const listTemplates = query({
   args: {},
   handler: async (ctx) => {
-    await requireThat(ctx, (p) => canEditTemplates(p) || canApproveTemplates(p) || canSeeAll(p), "Branding and leadership");
+    await requireThat(ctx, "either", (p) => canEditTemplates(p) || canApproveTemplates(p) || canSeeAll(p), "Branding and leadership");
     const rows = await ctx.db.query("emailTemplates").collect();
     return Promise.all(
       rows
@@ -46,7 +46,7 @@ export const saveTemplate = mutation({
     audience,
   },
   handler: async (ctx, a) => {
-    await requireThat(ctx, canEditTemplates, "Branding");
+    await requireThat(ctx, "either", canEditTemplates, "Branding");
     const key = a.key.trim();
     if (!/^[a-z0-9_]+$/.test(key)) throw new ConvexError("Key must be lower-case letters, digits and _ only.");
     const clash = await ctx.db.query("emailTemplates").withIndex("by_key", (q) => q.eq("key", key)).unique();
@@ -64,7 +64,7 @@ export const saveTemplate = mutation({
 export const requestApproval = mutation({
   args: { id: v.id("emailTemplates") },
   handler: async (ctx, { id }) => {
-    const me = await requireThat(ctx, canEditTemplates, "Branding");
+    const me = await requireThat(ctx, "either", canEditTemplates, "Branding");
     const t = await ctx.db.get(id);
     if (!t) throw new ConvexError("Template not found.");
     if (t.status !== "draft") throw new ConvexError("Only drafts can be sent for approval.");
@@ -88,7 +88,7 @@ export const decideTemplate = mutation({
     note: v.optional(v.string()),
   },
   handler: async (ctx, { id, decision, note }) => {
-    const me = await requireThat(ctx, canApproveTemplates, "leadership approvers");
+    const me = await requireThat(ctx, "either", canApproveTemplates, "leadership approvers");
     const t = await ctx.db.get(id);
     const a = t?.approvalId && (await ctx.db.get(t.approvalId));
     if (!t || !a || a.status !== "pending") throw new ConvexError("Nothing is waiting for approval on this template.");
@@ -110,7 +110,7 @@ export const decideTemplate = mutation({
 export const retireTemplate = mutation({
   args: { id: v.id("emailTemplates") },
   handler: async (ctx, { id }) => {
-    await requireThat(ctx, canEditTemplates, "Branding");
+    await requireThat(ctx, "either", canEditTemplates, "Branding");
     await ctx.db.patch(id, { status: "retired" });
   },
 });
@@ -135,7 +135,7 @@ export const preview = query({
 export const outbox = query({
   args: { status: v.optional(v.union(v.literal("queued"), v.literal("sent"), v.literal("failed"))) },
   handler: async (ctx, { status }) => {
-    await requireThat(ctx, (p) => canEditTemplates(p) || canApproveTemplates(p) || canSeeAll(p), "Branding and leadership");
+    await requireThat(ctx, "either", (p) => canEditTemplates(p) || canApproveTemplates(p) || canSeeAll(p), "Branding and leadership");
     const rows = status
       ? await ctx.db.query("emailSends").withIndex("by_status", (q) => q.eq("status", status)).order("desc").take(200)
       : await ctx.db.query("emailSends").order("desc").take(200);
@@ -152,7 +152,7 @@ export const outbox = query({
 export const retry = mutation({
   args: { id: v.id("emailSends") },
   handler: async (ctx, { id }) => {
-    await requireThat(ctx, (p) => canEditTemplates(p) || canSeeAll(p), "Branding");
+    await requireThat(ctx, "either", (p) => canEditTemplates(p) || canSeeAll(p), "Branding");
     const s = await ctx.db.get(id);
     if (!s || s.status === "sent") return;
     await ctx.db.patch(id, { status: "queued", error: undefined });

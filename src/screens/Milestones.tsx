@@ -2,14 +2,19 @@ import { useMemo, useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { EmailState, Empty, Pill, STAGE_LABEL, fmtDate, rupees } from "../ui";
+import { EmailState, Empty, Pill, STAGE_LABEL, fmtDate, rupees } from "../shared/ui";
 
 const STEPS = ["leads_100", "onboarded", "business", "paid_out"] as const;
 
-export function Milestones({ seeAll }: { seeAll: boolean }) {
+/**
+ * NB 360: every VH's partners, with a VH filter.
+ * VH360: a VH's own partners; the internal team picks a VH to see what they see.
+ */
+export function Milestones({ app, seeAll }: { app: "nb360" | "vh360"; seeAll: boolean }) {
   const [vhId, setVhId] = useState<Id<"people"> | "">("");
-  const rows = useQuery(api.referrals.list, { vhId: vhId || undefined });
-  const vhs = useQuery(api.people.vhs, seeAll ? {} : "skip");
+  const rows = useQuery(api.referrals.list, { app, vhId: vhId || undefined });
+  const vhs = useQuery(api.people.vhs, seeAll ? { app } : "skip");
+  const viewAs = app === "vh360" && seeAll;
 
   const partners = useMemo(() => {
     const map = new Map<string, NonNullable<typeof rows>>();
@@ -31,14 +36,18 @@ export function Milestones({ seeAll }: { seeAll: boolean }) {
     <section className="stack">
       <div className="bar">
         <div>
-          <h1>{seeAll ? "Referral milestones" : "My milestones"}</h1>
+          <h1>{app === "nb360" ? "Referral milestones" : "My milestones"}</h1>
           <p className="muted">
-            Each partner you referred, from 100 leads to paid out. Updates arrive from NB Referrals.
+            {app === "nb360"
+              ? "Every VH's referred partners, from 100 leads to paid out. Updates arrive from NB Referrals."
+              : viewAs
+                ? "Pick a VH to see their milestones as they see them."
+                : "Each partner you referred, from 100 leads to paid out. Updates arrive from NB Referrals."}
           </p>
         </div>
         {seeAll && (
           <select value={vhId} onChange={(e) => setVhId(e.target.value as Id<"people"> | "")} aria-label="VH">
-            <option value="">All VHs</option>
+            <option value="">{viewAs ? "Choose a VH…" : "All VHs"}</option>
             {vhs?.map((v) => (
               <option key={v._id} value={v._id}>
                 {v.name}
@@ -51,6 +60,8 @@ export function Milestones({ seeAll }: { seeAll: boolean }) {
 
       {rows === undefined ? (
         <Empty>Loading…</Empty>
+      ) : viewAs && !vhId ? (
+        <Empty>Choose a VH above.</Empty>
       ) : partners.length === 0 ? (
         <Empty>No referral milestones yet. They appear here as soon as NB Referrals sends them.</Empty>
       ) : (
@@ -61,7 +72,7 @@ export function Milestones({ seeAll }: { seeAll: boolean }) {
             <article key={p.ref} className="card">
               <div className="card-head">
                 <h2>{p.name}</h2>
-                {seeAll && <span className="muted">VH: {p.vhName}</span>}
+                {app === "nb360" && <span className="muted">VH: {p.vhName}</span>}
               </div>
               <ol className="steps">
                 {STEPS.map((s) => {

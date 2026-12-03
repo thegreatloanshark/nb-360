@@ -1,14 +1,28 @@
-import { ConvexError } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 
-export const APP_ID = "nb360";
+/**
+ * Two front ends share this backend:
+ *   vh360  what VHs use (their milestones, their feed), plus Branding's email templates and outbox
+ *   nb360  the internal team's view of everything and payout approvals, plus everything VH360 offers
+ * A person can open an app when its id is in people.apps. VHs never open NB 360.
+ */
+export type AppId = "nb360" | "vh360";
+export const appId = v.union(v.literal("nb360"), v.literal("vh360"));
+const NAMES: Record<AppId, string> = { nb360: "NB 360", vh360: "VH360" };
 
-/** Roles that see every VH's records (the internal oversight view). */
+/** Roles that see every VH's records. */
 const OVERSIGHT_ROLES = new Set(["leadership", "branding", "staff", "operations"]);
 
-/** The signed-in person, or null when not signed in / not in people / no NB 360 access. */
-export async function currentPerson(ctx: QueryCtx): Promise<Doc<"people"> | null> {
+export function hasApp(p: Doc<"people">, app: AppId) {
+  if (!p.active || !p.apps.includes(app)) return false;
+  if (app === "nb360" && p.role === "vh") return false;
+  return true;
+}
+
+/** The signed-in person if they may open this app, else null. */
+export async function currentPerson(ctx: QueryCtx, app: AppId): Promise<Doc<"people"> | null> {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity?.email) return null;
   const email = identity.email.toLowerCase();
@@ -16,13 +30,16 @@ export async function currentPerson(ctx: QueryCtx): Promise<Doc<"people"> | null
     .query("people")
     .withIndex("by_email", (q) => q.eq("email", email))
     .unique();
-  if (!person || !person.active || !person.apps.includes(APP_ID)) return null;
-  return person;
+  return person && hasApp(person, app) ? person : null;
 }
 
-export async function requirePerson(ctx: QueryCtx): Promise<Doc<"people">> {
-  const person = await currentPerson(ctx);
-  if (!person) throw new ConvexError("You do not have access to NB 360.");
+/** "either": shared functions (email templates, outbox) that both apps offer. */
+export async function requirePerson(ctx: QueryCtx, app: AppId | "either"): Promise<Doc<"people">> {
+  const person =
+    app === "either"
+      ? ((await currentPerson(ctx, "nb360")) ?? (await currentPerson(ctx, "vh360")))
+      : await currentPerson(ctx, app);
+  if (!person) throw new ConvexError(app === "either" ? "You do not have access." : `You do not have access to ${NAMES[app]}.`);
   return person;
 }
 
@@ -41,10 +58,11 @@ export function canApprovePayouts(p: Doc<"people">) {
 
 export async function requireThat(
   ctx: QueryCtx,
+  app: AppId | "either",
   check: (p: Doc<"people">) => boolean,
   what: string,
 ): Promise<Doc<"people">> {
-  const p = await requirePerson(ctx);
+  const p = await requirePerson(ctx, app);
   if (!check(p)) throw new ConvexError(`Only ${what} can do this.`);
   return p;
 }

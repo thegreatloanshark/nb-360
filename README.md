@@ -1,22 +1,27 @@
-# NB 360
+# NB 360 and VH360
 
-The 360-degree view of NoBroker Loans for VHs and the internal teams: referral milestones and payouts, one feed of updates across the NB Hub apps, and templated Gmail emails. One tile on the [NB Hub](https://github.com/thegreatloanshark/nb-hub), with its own repo and Vercel deploy.
+Two apps from one repo, sharing one backend:
+
+- **VH360** (`apps/vh360`, app id `vh360`): what Vertical Heads use: their referral milestones and payouts, their feed, and (later) creative requests. Branding and leadership also manage the email templates and outbox here.
+- **NB 360** (`apps/nb360`, app id `nb360`): the internal team's 360-degree view: every VH's milestones, the full feed, payout approvals, **plus every VH360 function** (templates, outbox, and any VH's view through the VH filter). VHs cannot open it.
+
+Each is its own tile on the [NB Hub](https://github.com/thegreatloanshark/nb-hub) and its own Vercel project. Screens live once in `src/screens` and are used by both apps.
 
 Stack: Vite + React, [Convex](https://convex.dev) (the shared `nb-core` project), Clerk sign-in, Gmail API on Google Workspace.
 
 ## What is built (Phases 1–2 of the brief)
 
-| Screen | Who | What |
-|---|---|---|
-| My milestones | VHs (internal team sees every VH, with a VH filter) | Each referred partner: 100 leads → onboarded → first business → paid out, with dates and email status |
-| Feed | Everyone with NB 360 | Events from all sources, newest first, filter by source. VHs do not see other VHs' referral events |
-| Payout approvals | Super admin | Paid-out stages wait here; approving emails the VH |
-| Email templates | Branding edits, leadership approves | Template editor with `{{fields}}` and live preview; any edit sends it back for approval |
-| Outbox | Branding, leadership, internal team | Every send with status, reason and Gmail message id; retry failed sends |
+| Screen | VH360 | NB 360 | What |
+|---|---|---|---|
+| Milestones | VH: their own partners. Internal team: pick a VH to see what they see | Every VH, with a VH filter | Each referred partner: 100 leads → onboarded → first business → paid out, with dates and email status |
+| Feed | Without other VHs' referral events (internal team can view as a VH) | Everything | Events from all sources, newest first, filter by source |
+| Payout approvals | — | Super admin | Paid-out stages wait here; approving emails the VH |
+| Email templates | Branding edits, leadership approves | Same | Template editor with `{{fields}}` and live preview; any edit sends it back for approval |
+| Outbox | Branding, leadership, internal team | Same | Every send with status, reason and Gmail message id; retry failed sends |
 
 Rules the code enforces:
 
-- Only people in the `people` table with `"nb360"` in `apps` can open it. Ben and Huma are not added.
+- A person opens an app only when its id (`vh360`, `nb360`) is in their `people.apps`. VHs are refused NB 360 even if it is listed. Ben and Huma are not added.
 - Emails go out only from **approved** templates. Emails raised before approval wait in the outbox and are released the moment the template is approved.
 - Paid-out stages are never emailed before the super admin approves them.
 - Referrals can resend the same milestone safely; it is stored once.
@@ -49,11 +54,18 @@ Small additions to v2, marked `v2+` in the schema: `people.superAdmin`, a `super
    npx convex run setup:addPerson '{"name":"Suraj Mudaliar","email":"…","role":"leadership","isApprover":true}'
    npx convex run setup:addPerson '{"name":"…","email":"…","role":"staff","superAdmin":true}'
    ```
-   Add `"access":false` to remove someone's NB 360 access. The eight starter templates are drafts: Branding edits each one and sends it for approval.
-6. **Vercel**: import this repo, framework Vite, and set `VITE_CONVEX_URL` and `VITE_CLERK_PUBLISHABLE_KEY`. Name the project `nbloans-360` to get `nbloans-360.vercel.app`.
-7. **Hub tile**: add this to `apps.json` in nb-hub:
+   VHs get VH360 only; everyone else gets NB 360 and VH360. Pass `"apps":["vh360"]` to choose, or `"access":false` to remove both. The eight starter templates are drafts: Branding edits each one and sends it for approval.
+6. **Vercel**: import this repo **twice**, framework Vite, same environment variables in both (`VITE_CONVEX_URL`, `VITE_CLERK_PUBLISHABLE_KEY`, `VITE_NB360_URL`, `VITE_VH360_URL`):
+
+   | Project name | Build command | Output directory | Address |
+   |---|---|---|---|
+   | `nbloans-vh360` | `npm run build:vh360` | `dist/vh360` | nbloans-vh360.vercel.app |
+   | `nbloans-360` | `npm run build:nb360` | `dist/nb360` | nbloans-360.vercel.app |
+
+7. **Hub tiles**: add both to `apps.json` in nb-hub:
    ```json
-   { "id": "nb360", "name": "NB 360", "tagline": "Milestones, updates and emails in one place", "url": "https://nbloans-360.vercel.app", "icon": "app" }
+   { "id": "vh360", "name": "VH360", "tagline": "Your referral milestones, payouts and updates", "url": "https://nbloans-vh360.vercel.app", "icon": "app" },
+   { "id": "nb360", "name": "NB 360", "tagline": "The internal team's view of every app", "url": "https://nbloans-360.vercel.app", "icon": "app" }
    ```
 
 ## For NB Referrals: sending milestones
@@ -83,6 +95,8 @@ Replies: `200 {"ok":true,"id":…,"duplicate":false}`; `400` with `problems` for
 ```bash
 npm install
 npx convex dev        # terminal 1
-npm run dev           # terminal 2, with VITE_CONVEX_URL and VITE_CLERK_PUBLISHABLE_KEY in .env.local
+npm run dev:vh360     # terminal 2, http://localhost:5173
+npm run dev:nb360     # terminal 3, http://localhost:5174
+# .env.local needs VITE_CONVEX_URL and VITE_CLERK_PUBLISHABLE_KEY
 npm run typecheck
 ```

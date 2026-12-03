@@ -7,12 +7,14 @@
  *   npx convex run setup:addPerson '{"name":"…","email":"…","role":"leadership","isApprover":true}'
  *   npx convex run setup:addPerson '{"name":"…","email":"…","role":"staff","superAdmin":true}'
  *
- * addPerson adds "nb360" to the person's apps (and creates them if new). Run it again to update.
- * Ben and Huma are not given NB 360.
+ * addPerson gives VHs VH360 only, and everyone else NB 360 and VH360 (creating the person if new).
+ * Pass "apps" to choose, e.g. ["vh360"] for Branding staff who need only templates.
+ * Run it again to update. "access": false removes both. Ben and Huma are not added.
  */
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { role } from "./schema";
+import { appId } from "./lib/access";
 
 export const addPerson = internalMutation({
   args: {
@@ -23,16 +25,17 @@ export const addPerson = internalMutation({
     isApprover: v.optional(v.boolean()),
     superAdmin: v.optional(v.boolean()),
     referralsVhKey: v.optional(v.string()),
-    access: v.optional(v.boolean()), // false removes NB 360 access
+    apps: v.optional(v.array(appId)), // default: VHs ["vh360"], others ["nb360", "vh360"]
+    access: v.optional(v.boolean()), // false removes NB 360 and VH360
   },
   handler: async (ctx, a) => {
     const email = a.email.trim().toLowerCase();
     const existing = await ctx.db.query("people").withIndex("by_email", (q) => q.eq("email", email)).unique();
-    const grant = a.access !== false;
+    const ours: string[] = a.access === false ? [] : (a.apps ?? (a.role === "vh" ? ["vh360"] : ["nb360", "vh360"]));
     if (existing) {
-      const apps = new Set(existing.apps);
-      if (grant) apps.add("nb360");
-      else apps.delete("nb360");
+      // Keep the person's other hub apps; replace only NB 360 / VH360.
+      const apps = new Set(existing.apps.filter((x) => x !== "nb360" && x !== "vh360"));
+      for (const x of ours) apps.add(x);
       await ctx.db.patch(existing._id, {
         name: a.name,
         role: a.role,
@@ -53,7 +56,7 @@ export const addPerson = internalMutation({
       isApprover: a.isApprover ?? false,
       superAdmin: a.superAdmin,
       referralsVhKey: a.referralsVhKey,
-      apps: grant ? ["nb360"] : [],
+      apps: ours,
       active: true,
     });
   },

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { Empty, errText, fmtDate, rupees } from "../ui";
+import { Empty, errText, fmtDate, rupees } from "../shared/ui";
 
 export function Payouts() {
   const rows = useQuery(api.referrals.pendingPayouts);

@@ -3,7 +3,7 @@ import { internalMutation, mutation, query } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { milestoneStage } from "./schema";
-import { canApprovePayouts, canSeeAll, requirePerson, requireThat } from "./lib/access";
+import { appId, canApprovePayouts, canSeeAll, requirePerson, requireThat } from "./lib/access";
 import { queueEmail } from "./lib/outbox";
 
 export const STAGE_LABEL: Record<Doc<"referralMilestones">["stage"], string> = {
@@ -138,19 +138,22 @@ async function withState(ctx: QueryCtx, m: Doc<"referralMilestones">) {
   };
 }
 
-/** VHs see their own partners; oversight roles can pass vhId or see everyone. */
+/**
+ * VH360: a VH sees their own partners. The internal team can pass vhId to see
+ * what that VH sees; without it they get nothing here (NB 360 has the full list).
+ * NB 360: every VH's milestones, or one VH's with vhId.
+ */
 export const list = query({
-  args: { vhId: v.optional(v.id("people")) },
-  handler: async (ctx, { vhId }) => {
-    const me = await requirePerson(ctx);
+  args: { app: appId, vhId: v.optional(v.id("people")) },
+  handler: async (ctx, { app, vhId }) => {
+    const me = app === "nb360" ? await requireThat(ctx, "nb360", canSeeAll, "the internal team") : await requirePerson(ctx, "vh360");
     let rows: Doc<"referralMilestones">[];
-    if (!canSeeAll(me)) {
-      rows = await ctx.db.query("referralMilestones").withIndex("by_vh_stage", (q) => q.eq("vhId", me._id)).collect();
-    } else if (vhId) {
-      rows = await ctx.db.query("referralMilestones").withIndex("by_vh_stage", (q) => q.eq("vhId", vhId)).collect();
-    } else {
-      rows = await ctx.db.query("referralMilestones").order("desc").take(500);
-    }
+    const forVh = (id: Id<"people">) =>
+      ctx.db.query("referralMilestones").withIndex("by_vh_stage", (q) => q.eq("vhId", id)).collect();
+    if (!canSeeAll(me)) rows = await forVh(me._id);
+    else if (vhId) rows = await forVh(vhId);
+    else if (app === "nb360") rows = await ctx.db.query("referralMilestones").order("desc").take(500);
+    else rows = [];
     const vhNames = new Map<string, string>();
     for (const r of rows) {
       if (!vhNames.has(r.vhId)) vhNames.set(r.vhId, (await ctx.db.get(r.vhId))?.name ?? "?");
@@ -165,7 +168,7 @@ export const list = query({
 export const pendingPayouts = query({
   args: {},
   handler: async (ctx) => {
-    await requireThat(ctx, canApprovePayouts, "the super admin");
+    await requireThat(ctx, "nb360", canApprovePayouts, "the super admin");
     const approvals = await ctx.db
       .query("approvals")
       .withIndex("by_gate_status", (q) => q.eq("gate", "super_admin").eq("status", "pending"))
@@ -185,7 +188,7 @@ export const pendingPayouts = query({
 export const decidePayout = mutation({
   args: { approvalId: v.id("approvals"), approve: v.boolean(), note: v.optional(v.string()) },
   handler: async (ctx, { approvalId, approve, note }) => {
-    const me = await requireThat(ctx, canApprovePayouts, "the super admin");
+    const me = await requireThat(ctx, "nb360", canApprovePayouts, "the super admin");
     const a = await ctx.db.get(approvalId);
     if (!a || a.subjectType !== "referralPayout") throw new ConvexError("Approval not found.");
     if (a.status !== "pending") throw new ConvexError("This payout was already decided.");
