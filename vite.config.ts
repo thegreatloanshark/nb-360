@@ -14,6 +14,7 @@ export default defineConfig(({ mode }) => {
     root: resolve(__dirname, "apps", app),
     envDir: __dirname,
     server: { port: app === "nb360" ? 5174 : 5173 },
-    build: { outDir: resolve(__dirname, "dist", app), emptyOutDir: true },
+    // No source maps in deployed builds, so the original source is not shipped.
+    build: { outDir: resolve(__dirname, "dist", app), emptyOutDir: true, sourcemap: false },
   };
 });

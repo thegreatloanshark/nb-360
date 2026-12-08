@@ -6,6 +6,10 @@ import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { api } from "../../convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import "./styles.css";
+import { installInspectDeterrent } from "./deterrent";
+
+// Every page of both apps goes through this module, so the deterrent covers them all.
+installInspectDeterrent();
 
 export type AppId = "nb360" | "vh360";
 export type Me = Extract<FunctionReturnType<typeof api.people.me>, { access: true }>;

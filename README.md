@@ -28,6 +28,12 @@ Rules the code enforces:
 
 Not built yet (later phases): Catalog review, Wall Kit events, creative request form and My requests (needs CreateE), NB Live, Socials.
 
+## Inspect deterrent
+
+Every page of both apps loads `src/shared/deterrent.ts`. In deployed builds it blocks right-click (except in text fields), F12, Ctrl/Cmd+Shift+I/J/C/K, Ctrl/Cmd+U and Ctrl/Cmd+S, covers the page while docked developer tools are open, and prints a warning in the console. No source maps are shipped.
+
+It is a deterrent, not security: anyone determined can still see what the browser receives. Data is protected by the access checks in `convex/lib/access.ts`. It is off in `npm run dev`; set `VITE_ALLOW_INSPECT=true` in Vercel and redeploy to turn it off in a deployed build.
+
 ## The shared Convex schema
 
 `convex/schema.ts` is the whole `nb-core` schema v2 (Wall Kit, NB 360 and CreateE tables). Convex deploys schema and functions from one codebase, so **only one repo can deploy to `nb-core`**. It lives here because NB 360 is the first app with a backend. When Wall Kit or CreateE start writing to it, move `convex/` into its own `nb-core` repo (or have those apps add their functions here); deploying a different `convex/` folder to the same project from another repo would delete NB 360's functions.
