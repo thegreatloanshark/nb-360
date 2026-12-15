@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
-import { Empty, Pill, errText, fmtTime } from "../ui";
+import { Empty, Pill, errText, fmtTime } from "../shared/ui";
 
 type Status = "queued" | "sent" | "failed";
 

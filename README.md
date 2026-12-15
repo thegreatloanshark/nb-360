@@ -1,27 +1,63 @@
-# NB 360
+# NB 360 and VH360
 
-The 360-degree view of NoBroker Loans for VHs and the internal teams: referral milestones and payouts, one feed of updates across the NB Hub apps, and templated Gmail emails. One tile on the [NB Hub](https://github.com/thegreatloanshark/nb-hub), with its own repo and Vercel deploy.
+Two apps from one repo, sharing one backend:
+
+- **VH360** (`apps/vh360`, app id `vh360`): what Vertical Heads use: their referral milestones and payouts, their feed, and (later) creative requests. Branding and leadership also manage the email templates and outbox here.
+- **NB 360** (`apps/nb360`, app id `nb360`): the internal team's 360-degree view: every VH's milestones, the full feed, payout approvals, **plus every VH360 function** (templates, outbox, and any VH's view through the VH filter). VHs cannot open it.
+
+Each is its own tile on the [NB Hub](https://github.com/thegreatloanshark/nb-hub) and its own Vercel project. Screens live once in `src/screens` and are used by both apps.
 
 Stack: Vite + React, [Convex](https://convex.dev) (the shared `nb-core` project), Clerk sign-in, Gmail API on Google Workspace.
 
 ## What is built (Phases 1–2 of the brief)
 
-| Screen | Who | What |
-|---|---|---|
-| My milestones | VHs (internal team sees every VH, with a VH filter) | Each referred partner: 100 leads → onboarded → first business → paid out, with dates and email status |
-| Feed | Everyone with NB 360 | Events from all sources, newest first, filter by source. VHs do not see other VHs' referral events |
-| Payout approvals | Super admin | Paid-out stages wait here; approving emails the VH |
-| Email templates | Branding edits, leadership approves | Template editor with `{{fields}}` and live preview; any edit sends it back for approval |
-| Outbox | Branding, leadership, internal team | Every send with status, reason and Gmail message id; retry failed sends |
+| Screen | VH360 | NB 360 | What |
+|---|---|---|---|
+| Milestones | VH: their own partners. Internal team: pick a VH to see what they see | Every VH, with a VH filter | Each referred partner: 100 leads → onboarded → first business → paid out, with dates and email status |
+| Feed | Without other VHs' referral events (internal team can view as a VH) | Everything | Events from all sources, newest first, filter by source |
+| Payout approvals | — | Super admin | Paid-out stages wait here; approving emails the VH |
+| Email templates | Branding edits, leadership approves | Same | Template editor with `{{fields}}` and live preview; any edit sends it back for approval |
+| Outbox | Branding, leadership, internal team | Same | Every send with status, reason and Gmail message id; retry failed sends |
+| Tickets | — | CRM, Payouts, Banking Alliance, Collections; leadership and Branding see all | Query tickets between the teams (below) |
+| Top notifications | — | Everyone | Strip with the newest unread notice and a bell with the full list, newest first; clicking opens the ticket |
 
 Rules the code enforces:
 
-- Only people in the `people` table with `"nb360"` in `apps` can open it. Ben and Huma are not added.
+- A person opens an app only when its id (`vh360`, `nb360`) is in their `people.apps`. VHs are refused NB 360 even if it is listed. Ben and Huma are not added.
 - Emails go out only from **approved** templates. Emails raised before approval wait in the outbox and are released the moment the template is approved.
 - Paid-out stages are never emailed before the super admin approves them.
 - Referrals can resend the same milestone safely; it is stored once.
 
+### Tickets (NB 360)
+
+Tickets are numbered NBLT and a 6-digit sequence (NBLT000001, NBLT000002, …).
+
+The flow agreed on 15 Dec 2026. Payouts is in the middle of every route:
+
+- CRM → Payouts (payout doubt, eligibility, max cap, bank conditions, collection-related, Other).
+- Payouts → Banking Alliance (eligibility, max cap, bank conditions, processing doubt, Other) and Payouts → Collections (invoice raised and bank amount received for MIS cases, spot-case query, Other).
+- Banking Alliance and Collections → Payouts (more details needed, Other).
+- "Other" always needs a description of the issue.
+
+Rules:
+
+- Payouts can **pass on** a CRM ticket to Banking Alliance or Collections. It becomes a linked ticket that CRM can't see; Payouts relays the answer.
+- Case details are a checklist (LAN ID, Retail ID, Bank, Partner or DSA, Amount, Partner CRM ticket ID) plus any extra details. The partner CRM ticket ID shows in the list and is searchable.
+- Anyone on the handling team can pick a ticket up or give it to a teammate (the assignee is notified). If nobody has, the first person on that team to reply becomes the assignee. Replies and the closing rating then go to the assignee rather than the whole team.
+- Views: To us, Assigned to me, Raised by us, and All (leadership and Branding). Search by ticket number (NBLT000012, or just 12), subject, LAN ID, partner CRM ticket ID or any detail; a search covers open and closed tickets. Sort by deadline (overdue first), last updated or newest; 10, 25, 50 or 100 per page. Tiles count open-to-us, overdue, waiting on my team, and assigned to me.
+- Either team on a ticket can **escalate** it by hand once, with a reason; this notifies the escalation people straight away, and the 3-day job then skips it.
+- The raiser sets a deadline (end of that day, India time). Only the raiser closes a ticket, and rates it 0–5 on TAT and quality of resolution.
+- An hourly job notifies the people in `ticketRules.ESCALATION_EMAILS` (Shivankur Ghosh, Adityaman Patra) once when a ticket is still open 3 days after its deadline. Override with `npx convex env set TICKET_ESCALATION_EMAILS a@x,b@y`. They must be in `people` with NB 360 access to receive it.
+- Every hop sends an in-app notice (no email). Finance email templates are not built yet.
+- Team members are people with role `crm`, `payouts`, `banking_alliance` or `collections`. Banking Alliance also works Collections tickets when no one has the `collections` role.
+
 Not built yet (later phases): Catalog review, Wall Kit events, creative request form and My requests (needs CreateE), NB Live, Socials.
+
+## Inspect deterrent
+
+Every page of both apps loads `src/shared/deterrent.ts`. In deployed builds it blocks right-click (except in text fields), F12, Ctrl/Cmd+Shift+I/J/C/K, Ctrl/Cmd+U and Ctrl/Cmd+S, covers the page while docked developer tools are open, and prints a warning in the console. No source maps are shipped.
+
+It is a deterrent, not security: anyone determined can still see what the browser receives. Data is protected by the access checks in `convex/lib/access.ts`. It is off in `npm run dev`; set `VITE_ALLOW_INSPECT=true` in Vercel and redeploy to turn it off in a deployed build.
 
 ## The shared Convex schema
 
@@ -48,12 +84,21 @@ Small additions to v2, marked `v2+` in the schema: `people.superAdmin`, a `super
    npx convex run setup:addPerson '{"name":"Head of Branding","email":"…","role":"branding"}'
    npx convex run setup:addPerson '{"name":"Suraj Mudaliar","email":"…","role":"leadership","isApprover":true}'
    npx convex run setup:addPerson '{"name":"…","email":"…","role":"staff","superAdmin":true}'
+   npx convex run setup:addPerson '{"name":"…","email":"…","role":"payouts"}'   # also crm, banking_alliance, collections
+   npx convex run setup:addPerson '{"name":"Adityaman Patra","email":"adityaman.patra@nobroker.in","role":"leadership"}'
    ```
-   Add `"access":false` to remove someone's NB 360 access. The eight starter templates are drafts: Branding edits each one and sends it for approval.
-6. **Vercel**: import this repo, framework Vite, and set `VITE_CONVEX_URL` and `VITE_CLERK_PUBLISHABLE_KEY`. Name the project `nbloans-360` to get `nbloans-360.vercel.app`.
-7. **Hub tile**: add this to `apps.json` in nb-hub:
+   VHs get VH360 only; everyone else gets NB 360 and VH360. Pass `"apps":["vh360"]` to choose, or `"access":false` to remove both. The eight starter templates are drafts: Branding edits each one and sends it for approval.
+6. **Vercel**: import this repo **twice**, framework Vite, same environment variables in both (`VITE_CONVEX_URL`, `VITE_CLERK_PUBLISHABLE_KEY`, `VITE_NB360_URL`, `VITE_VH360_URL`):
+
+   | Project name | Build command | Output directory | Address |
+   |---|---|---|---|
+   | `nbloans-vh360` | `npm run build:vh360` | `dist/vh360` | nbloans-vh360.vercel.app |
+   | `nbloans-360` | `npm run build:nb360` | `dist/nb360` | nbloans-360.vercel.app |
+
+7. **Hub tiles**: add both to `apps.json` in nb-hub:
    ```json
-   { "id": "nb360", "name": "NB 360", "tagline": "Milestones, updates and emails in one place", "url": "https://nbloans-360.vercel.app", "icon": "app" }
+   { "id": "vh360", "name": "VH360", "tagline": "Your referral milestones, payouts and updates", "url": "https://nbloans-vh360.vercel.app", "icon": "app" },
+   { "id": "nb360", "name": "NB 360", "tagline": "The internal team's view of every app", "url": "https://nbloans-360.vercel.app", "icon": "app" }
    ```
 
 ## For NB Referrals: sending milestones
@@ -83,6 +128,8 @@ Replies: `200 {"ok":true,"id":…,"duplicate":false}`; `400` with `problems` for
 ```bash
 npm install
 npx convex dev        # terminal 1
-npm run dev           # terminal 2, with VITE_CONVEX_URL and VITE_CLERK_PUBLISHABLE_KEY in .env.local
+npm run dev:vh360     # terminal 2, http://localhost:5173
+npm run dev:nb360     # terminal 3, http://localhost:5174
+# .env.local needs VITE_CONVEX_URL and VITE_CLERK_PUBLISHABLE_KEY
 npm run typecheck
 ```

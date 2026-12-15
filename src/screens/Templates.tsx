@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { Empty, Pill, errText } from "../ui";
+import { Empty, Pill, errText } from "../shared/ui";
 
 type Audience = "vh" | "internal" | "leadership";
 type Draft = { id?: Id<"emailTemplates">; key: string; name: string; subject: string; bodyHtml: string; audience: Audience };
