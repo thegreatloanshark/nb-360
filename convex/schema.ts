@@ -14,7 +14,7 @@
  *   referralMilestones.emailSendId
  *   people.role          adds "payouts"
  *   notifications        eventId optional, adds kind (tickets notify without a feed event)
- *   tickets, ticketMessages, counters   query tickets (NB 360 Tickets screen)
+ *   tickets, ticketMessages, counters   query tickets (NB 360 Tickets screen), with assignee and manual escalation
  */
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
@@ -182,8 +182,12 @@ export default defineSchema({
     closedAt: v.optional(v.number()),
     rating: v.optional(v.object({ tat: v.number(), quality: v.number(), comment: v.optional(v.string()) })),
     escalatedAt: v.optional(v.number()),
+    escalatedBy: v.optional(v.id("people")), // set when someone escalates by hand; absent for the 3-day job
+    escalationReason: v.optional(v.string()),
+    assigneeId: v.optional(v.id("people")), // who on the handling team owns it
   })
     .index("by_to_status", ["toTeam", "status"])
+    .index("by_assignee_status", ["assigneeId", "status"])
     .index("by_from_status", ["fromTeam", "status"])
     .index("by_status_deadline", ["status", "deadline"])
     .index("by_parent", ["parentId"])
@@ -194,7 +198,13 @@ export default defineSchema({
     authorId: v.id("people"),
     side: v.union(v.literal("raiser"), v.literal("handler")),
     body: v.string(),
-    kind: v.union(v.literal("message"), v.literal("closed"), v.literal("passed_on")),
+    kind: v.union(
+      v.literal("message"),
+      v.literal("closed"),
+      v.literal("passed_on"),
+      v.literal("assigned"),
+      v.literal("escalated"),
+    ),
   }).index("by_ticket", ["ticketId"]),
 
   // ---------- Wall Kit (P0) ----------

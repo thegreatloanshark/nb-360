@@ -40,7 +40,10 @@ The flow agreed on 15 Dec 2026. Payouts is in the middle of every route:
 Rules:
 
 - Payouts can **pass on** a CRM ticket to Banking Alliance or Collections. It becomes a linked ticket that CRM can't see; Payouts relays the answer.
-- Case details are a checklist (LAN ID, Retail ID, Bank, Partner or DSA, Amount) plus any extra details.
+- Case details are a checklist (LAN ID, Retail ID, Bank, Partner or DSA, Amount, Partner CRM ticket ID such as SUP-913) plus any extra details. The SUP number shows in the list and is searchable.
+- Anyone on the handling team can pick a ticket up or give it to a teammate (the assignee is notified). If nobody has, the first person on that team to reply becomes the assignee. Replies and the closing rating then go to the assignee rather than the whole team.
+- Views: To us, Assigned to me, Raised by us, and All (leadership and Branding). Search by T-number, subject, LAN ID, SUP number or any detail; a search covers open and closed tickets. Sort by deadline (overdue first), last updated or newest; 10, 25, 50 or 100 per page. Tiles count open-to-us, overdue, waiting on my team, and assigned to me.
+- Either team on a ticket can **escalate** it by hand once, with a reason; this notifies the escalation people straight away, and the 3-day job then skips it.
 - The raiser sets a deadline (end of that day, India time). Only the raiser closes a ticket, and rates it 0–5 on TAT and quality of resolution.
 - An hourly job notifies the people in `ticketRules.ESCALATION_EMAILS` (Shivankur Ghosh, Adityaman Patra) once when a ticket is still open 3 days after its deadline. Override with `npx convex env set TICKET_ESCALATION_EMAILS a@x,b@y`. They must be in `people` with NB 360 access to receive it.
 - Every hop sends an in-app notice (no email). Finance email templates are not built yet.

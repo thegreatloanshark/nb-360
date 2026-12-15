@@ -61,7 +61,10 @@ export function categoryLabel(from: TicketTeam, to: TicketTeam, key: string) {
 }
 
 /** The usual case details, offered as a checklist; any other detail can be added by name. */
-export const DETAIL_CHECKLIST = ["LAN ID", "Retail ID", "Bank", "Partner or DSA", "Amount (₹)"];
+/** The partner CRM's own ticket (e.g. SUP-913) this query came from. Searchable, and shown in the ticket list. */
+export const PARTNER_CRM_LABEL = "Partner CRM ticket ID";
+
+export const DETAIL_CHECKLIST = ["LAN ID", "Retail ID", "Bank", "Partner or DSA", "Amount (₹)", PARTNER_CRM_LABEL];
 
 /** Notified when a ticket is still open 3 days after its deadline. Override with TICKET_ESCALATION_EMAILS. */
 export const ESCALATION_EMAILS = ["shivankur.ghosh@nobroker.in", "adityaman.patra@nobroker.in"];

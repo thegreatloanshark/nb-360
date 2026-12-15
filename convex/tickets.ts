@@ -7,6 +7,7 @@ import { canSeeAll, requirePerson } from "./lib/access";
 import {
   ESCALATE_AFTER_MS,
   ESCALATION_EMAILS,
+  PARTNER_CRM_LABEL,
   ROUTES,
   TEAM_LABEL,
   type TicketTeam,
@@ -39,6 +40,7 @@ function canView(t: Doc<"tickets">, me: Doc<"people">, teams: TicketTeam[]) {
 
 async function summary(ctx: QueryCtx, t: Doc<"tickets">) {
   const raiser = await ctx.db.get(t.raisedBy);
+  const assignee = t.assigneeId ? await ctx.db.get(t.assigneeId) : null;
   const children = await ctx.db.query("tickets").withIndex("by_parent", (q) => q.eq("parentId", t._id)).collect();
   const now = Date.now();
   return {
@@ -54,7 +56,12 @@ async function summary(ctx: QueryCtx, t: Doc<"tickets">) {
     deadline: t.deadline,
     overdue: t.status === "open" && now > t.deadline,
     escalated: !!t.escalatedAt,
+    escalatedByHand: !!t.escalatedBy,
+    assigneeId: t.assigneeId ?? null,
+    assigneeName: assignee?.name ?? null,
+    createdAt: t._creationTime,
     lastActivityAt: t.lastActivityAt,
+    partnerCrmId: t.details.find((d) => d.label === PARTNER_CRM_LABEL)?.value ?? null,
     openChildren: children.filter((c) => c.status === "open").length,
     rating: t.rating ?? null,
     caseType: t.caseType ?? null,
@@ -63,53 +70,105 @@ async function summary(ctx: QueryCtx, t: Doc<"tickets">) {
 
 // ---------- Reads ----------
 
-export const list = query({
-  args: {
-    view: v.union(v.literal("inbox"), v.literal("raised"), v.literal("all")),
-    status: v.optional(v.union(v.literal("open"), v.literal("closed"))),
-  },
-  handler: async (ctx, { view, status }) => {
-    const { me, teams } = await requireTicketUser(ctx);
-    const st = status ?? "open";
-    let rows: Doc<"tickets">[] = [];
+/** Every ticket this person's teams are on (either side), or every ticket for the oversight roles. */
+async function scope(
+  ctx: QueryCtx,
+  me: Doc<"people">,
+  teams: TicketTeam[],
+  view: "inbox" | "raised" | "mine" | "all",
+  status: "open" | "closed" | null,
+) {
+  const statuses = status ? [status] : (["open", "closed"] as const);
+  const rows = new Map<string, Doc<"tickets">>();
+  for (const st of statuses) {
     if (view === "all") {
       if (!canSeeAll(me)) throw new ConvexError("Only the internal team sees every ticket.");
-      rows = await ctx.db
+      for (const t of await ctx.db.query("tickets").withIndex("by_status_deadline", (q) => q.eq("status", st)).collect()) rows.set(t._id, t);
+    } else if (view === "mine") {
+      for (const t of await ctx.db
         .query("tickets")
-        .order("desc")
-        .filter((q) => q.eq(q.field("status"), st))
-        .take(300);
+        .withIndex("by_assignee_status", (q) => q.eq("assigneeId", me._id).eq("status", st))
+        .collect())
+        rows.set(t._id, t);
     } else {
       for (const team of teams) {
         const part =
           view === "inbox"
             ? await ctx.db.query("tickets").withIndex("by_to_status", (q) => q.eq("toTeam", team).eq("status", st)).collect()
             : await ctx.db.query("tickets").withIndex("by_from_status", (q) => q.eq("fromTeam", team).eq("status", st)).collect();
-        rows.push(...part);
+        for (const t of part) rows.set(t._id, t);
       }
     }
-    const out = await Promise.all(rows.map((t) => summary(ctx, t)));
-    // Open: what waits on me first, then by deadline. Closed: newest first.
-    return st === "open"
-      ? out.sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.deadline - b.deadline)
-      : out.sort((a, b) => b.lastActivityAt - a.lastActivityAt);
+  }
+  return [...rows.values()];
+}
+
+/** Matches T-0012, 12, the subject, or any detail value (LAN ID, retail ID, SUP-913…). */
+function matches(t: Doc<"tickets">, q: string) {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return true;
+  const num = needle.replace(/^t-?0*/, "");
+  if (/^\d+$/.test(num) && Number(num) === t.number) return true;
+  if (t.subject.toLowerCase().includes(needle)) return true;
+  return t.details.some((d) => d.value.toLowerCase().includes(needle));
+}
+
+const sortBy = v.union(v.literal("deadline"), v.literal("updated"), v.literal("created"));
+
+export const list = query({
+  args: {
+    view: v.union(v.literal("inbox"), v.literal("raised"), v.literal("mine"), v.literal("all")),
+    status: v.optional(v.union(v.literal("open"), v.literal("closed"))),
+    search: v.optional(v.string()),
+    sort: v.optional(sortBy),
+    page: v.optional(v.number()),
+    pageSize: v.optional(v.number()),
+  },
+  handler: async (ctx, a) => {
+    const { me, teams } = await requireTicketUser(ctx);
+    const search = a.search?.trim() ?? "";
+    // A search looks through open and closed tickets alike: people search by ID to find old ones.
+    const all = (await scope(ctx, me, teams, a.view, search ? null : (a.status ?? "open"))).filter((t) => matches(t, search));
+
+    const now = Date.now();
+    const sort = a.sort ?? "deadline";
+    all.sort((x, y) => {
+      if (sort === "updated") return y.lastActivityAt - x.lastActivityAt;
+      if (sort === "created") return y._creationTime - x._creationTime;
+      // Deadline: open before closed, overdue first, then soonest.
+      const open = Number(y.status === "open") - Number(x.status === "open");
+      const late = Number(y.status === "open" && now > y.deadline) - Number(x.status === "open" && now > x.deadline);
+      return open || late || x.deadline - y.deadline;
+    });
+
+    const pageSize = Math.min(Math.max(Math.floor(a.pageSize ?? 10), 5), 100);
+    const pages = Math.max(1, Math.ceil(all.length / pageSize));
+    const page = Math.min(Math.max(Math.floor(a.page ?? 1), 1), pages);
+    const slice = all.slice((page - 1) * pageSize, page * pageSize);
+    return { rows: await Promise.all(slice.map((t) => summary(ctx, t))), total: all.length, page, pages, pageSize };
   },
 });
 
+/** The tiles above the list. */
 export const counts = query({
   args: {},
   handler: async (ctx) => {
-    const { teams } = await requireTicketUser(ctx);
-    let inbox = 0;
-    let waitingOnMe = 0;
-    for (const team of teams) {
-      const handling = await ctx.db.query("tickets").withIndex("by_to_status", (q) => q.eq("toTeam", team).eq("status", "open")).collect();
-      inbox += handling.length;
-      waitingOnMe += handling.filter((t) => t.waitingOn === "handler").length;
-      const raised = await ctx.db.query("tickets").withIndex("by_from_status", (q) => q.eq("fromTeam", team).eq("status", "open")).collect();
-      waitingOnMe += raised.filter((t) => t.waitingOn === "raiser").length;
-    }
-    return { inbox, waitingOnMe };
+    const { me, teams } = await requireTicketUser(ctx);
+    const now = Date.now();
+    const open = teams.length
+      ? [...(await scope(ctx, me, teams, "inbox", "open")), ...(await scope(ctx, me, teams, "raised", "open"))]
+      : await scope(ctx, me, teams, "all", "open");
+    const unique = [...new Map(open.map((t) => [t._id, t])).values()];
+    const waitingOnMe = unique.filter(
+      (t) => (teams.includes(t.toTeam) && t.waitingOn === "handler") || (teams.includes(t.fromTeam) && t.waitingOn === "raiser"),
+    ).length;
+    return {
+      open: unique.length,
+      overdue: unique.filter((t) => now > t.deadline).length,
+      waitingOnMe,
+      mine: (await scope(ctx, me, teams, "mine", "open")).length,
+      inbox: unique.filter((t) => teams.includes(t.toTeam)).length,
+    };
   },
 });
 
@@ -133,6 +192,10 @@ export const get = query({
     }
 
     const side = sideOf(t, me, teams);
+    const assignable =
+      side === "handler" && t.status === "open"
+        ? await Promise.all((await teamMembers(ctx, t.toTeam)).map(async (pid) => ({ _id: pid, name: (await ctx.db.get(pid))?.name ?? "?" })))
+        : [];
     return {
       ticket: {
         ...(await summary(ctx, t)),
@@ -143,6 +206,7 @@ export const get = query({
         raiserEmail: raiser?.email ?? "",
         createdAt: t._creationTime,
         closedAt: t.closedAt ?? null,
+        escalationReason: t.escalationReason ?? null,
       },
       messages: messages.map((m) => ({ ...m, authorName: authors.get(m.authorId)! })),
       linked,
@@ -151,7 +215,11 @@ export const get = query({
         canReply: t.status === "open" && side !== null,
         canClose: t.status === "open" && t.raisedBy === me._id,
         canPassOn: t.status === "open" && side === "handler" && t.toTeam === "payouts" && t.fromTeam === "crm",
+        canAssign: assignable.length > 0,
+        canEscalate: t.status === "open" && side !== null && !t.escalatedAt,
+        id: me._id,
       },
+      assignable,
     };
   },
 });
@@ -270,9 +338,14 @@ export const reply = mutation({
     const text = body.trim();
     if (!text) throw new ConvexError("Write a reply.");
     await ctx.db.insert("ticketMessages", { ticketId: id, authorId: me._id, side, kind: "message", body: text });
-    await ctx.db.patch(id, { waitingOn: side === "handler" ? "raiser" : "handler", lastActivityAt: Date.now() });
+    await ctx.db.patch(id, {
+      waitingOn: side === "handler" ? "raiser" : "handler",
+      lastActivityAt: Date.now(),
+      // Nobody picked it up yet: the first person on the handling team to reply owns it.
+      ...(side === "handler" && !t.assigneeId ? { assigneeId: me._id } : {}),
+    });
 
-    const to = side === "handler" ? await raiserSide(ctx, t) : await teamMembers(ctx, t.toTeam);
+    const to = side === "handler" ? await raiserSide(ctx, t) : t.assigneeId ? [t.assigneeId] : await teamMembers(ctx, t.toTeam);
     await notify(ctx, to.filter((p) => p !== me._id), {
       kind: "ticket.reply",
       title: `${ticketNo(t.number)}: ${side === "handler" ? TEAM_LABEL[t.toTeam] : TEAM_LABEL[t.fromTeam]} replied`,
@@ -309,9 +382,80 @@ export const close = mutation({
       kind: "closed",
       body: `Closed. TAT ${tat}/5, quality of resolution ${quality}/5.${note ? ` "${note}"` : ""}`,
     });
-    await notify(ctx, await teamMembers(ctx, t.toTeam), {
+    await notify(ctx, t.assigneeId ? [t.assigneeId] : await teamMembers(ctx, t.toTeam), {
       kind: "ticket.closed",
       title: `${ticketNo(t.number)} closed by ${me.name}: TAT ${tat}/5, quality ${quality}/5`,
+      link: link(id),
+    });
+  },
+});
+
+/** Anyone on the handling team picks a ticket up, or gives it to a teammate. `personId` absent = unassign. */
+export const assign = mutation({
+  args: { id: v.id("tickets"), personId: v.optional(v.id("people")) },
+  handler: async (ctx, { id, personId }) => {
+    const { me, teams } = await requireTicketUser(ctx);
+    const t = await ctx.db.get(id);
+    if (!t) throw new ConvexError("Ticket not found.");
+    if (sideOf(t, me, teams) !== "handler") throw new ConvexError(`Only ${TEAM_LABEL[t.toTeam]} assigns this ticket.`);
+    if (t.status !== "open") throw new ConvexError("This ticket is closed.");
+    if (personId && !(await teamMembers(ctx, t.toTeam)).includes(personId)) {
+      throw new ConvexError(`Assign it to someone in ${TEAM_LABEL[t.toTeam]}.`);
+    }
+    if (personId === t.assigneeId) return;
+    const who = personId ? await ctx.db.get(personId) : null;
+    await ctx.db.patch(id, { assigneeId: personId, lastActivityAt: Date.now() });
+    await ctx.db.insert("ticketMessages", {
+      ticketId: id,
+      authorId: me._id,
+      side: "handler",
+      kind: "assigned",
+      body: !who ? "Unassigned." : who._id === me._id ? "Picked this up." : `Assigned to ${who.name}.`,
+    });
+    if (who && who._id !== me._id) {
+      await notify(ctx, [who._id], {
+        kind: "ticket.assigned",
+        title: `${ticketNo(t.number)} assigned to you by ${me.name}: ${t.subject}`,
+        link: link(id),
+      });
+    }
+  },
+});
+
+async function escalationPeople(ctx: MutationCtx) {
+  const emails = (process.env.TICKET_ESCALATION_EMAILS?.split(",") ?? ESCALATION_EMAILS).map((e) => e.trim().toLowerCase()).filter(Boolean);
+  const to: Id<"people">[] = [];
+  for (const email of emails) {
+    const p = await ctx.db.query("people").withIndex("by_email", (q) => q.eq("email", email)).unique();
+    if (p?.active) to.push(p._id);
+    else console.warn(`Ticket escalation: ${email} is not an active person in people; not notified.`);
+  }
+  return to;
+}
+
+/** Either team on the ticket escalates it by hand, with a reason, before the 3-day job would. Once per ticket. */
+export const escalate = mutation({
+  args: { id: v.id("tickets"), reason: v.string() },
+  handler: async (ctx, { id, reason }) => {
+    const { me, teams } = await requireTicketUser(ctx);
+    const t = await ctx.db.get(id);
+    if (!t) throw new ConvexError("Ticket not found.");
+    const side = sideOf(t, me, teams);
+    if (!side) throw new ConvexError("Only the two teams on this ticket can escalate it.");
+    if (t.status !== "open") throw new ConvexError("This ticket is closed.");
+    if (t.escalatedAt) throw new ConvexError("This ticket has already been escalated.");
+    const why = reason.trim();
+    if (!why) throw new ConvexError("Say why you are escalating.");
+    const now = Date.now();
+    await ctx.db.patch(id, { escalatedAt: now, escalatedBy: me._id, escalationReason: why, lastActivityAt: now });
+    await ctx.db.insert("ticketMessages", { ticketId: id, authorId: me._id, side, kind: "escalated", body: `Escalated: ${why}` });
+    const others = [
+      ...(t.assigneeId ? [t.assigneeId] : await teamMembers(ctx, t.toTeam)),
+      ...(side === "handler" ? await teamMembers(ctx, t.fromTeam) : []),
+    ];
+    await notify(ctx, [...(await escalationPeople(ctx)), ...others].filter((p) => p !== me._id), {
+      kind: "ticket.escalated",
+      title: `${ticketNo(t.number)} escalated by ${me.name} (${TEAM_LABEL[t.fromTeam]} → ${TEAM_LABEL[t.toTeam]}): ${why}`,
       link: link(id),
     });
   },
@@ -331,13 +475,7 @@ export const escalateOverdue = internalMutation({
     const pending = late.filter((t) => !t.escalatedAt);
     if (!pending.length) return { escalated: 0 };
 
-    const emails = (process.env.TICKET_ESCALATION_EMAILS?.split(",") ?? ESCALATION_EMAILS).map((e) => e.trim().toLowerCase()).filter(Boolean);
-    const to: Id<"people">[] = [];
-    for (const email of emails) {
-      const p = await ctx.db.query("people").withIndex("by_email", (q) => q.eq("email", email)).unique();
-      if (p?.active) to.push(p._id);
-      else console.warn(`Ticket escalation: ${email} is not an active person in people; not notified.`);
-    }
+    const to = await escalationPeople(ctx);
     for (const t of pending) {
       const days = Math.floor((Date.now() - t.deadline) / 86_400_000);
       await notify(ctx, to, {

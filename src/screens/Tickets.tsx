@@ -5,7 +5,8 @@ import type { Id } from "../../convex/_generated/dataModel";
 import { DETAIL_CHECKLIST, TEAM_LABEL, type TicketTeam, endOfDayIst } from "../../convex/lib/ticketRules";
 import { Empty, Pill, errText, fmtDate, fmtTime } from "../shared/ui";
 
-type View = "inbox" | "raised" | "all";
+type View = "inbox" | "raised" | "mine" | "all";
+type Sort = "deadline" | "updated" | "created";
 
 /** The ticket id in the address (#tickets:<id>), so notifications can open a ticket. */
 function useTicketFromHash() {
@@ -29,10 +30,22 @@ function useTicketFromHash() {
 export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolean }) {
   const [view, setView] = useState<View>(teams.length ? "inbox" : "all");
   const [status, setStatus] = useState<"open" | "closed">("open");
+  const [sort, setSort] = useState<Sort>("deadline");
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [ticketId, openTicket] = useTicketFromHash();
   const [raising, setRaising] = useState<{ parentId?: Id<"tickets"> } | null>(null);
-  const rows = useQuery(api.tickets.list, { view, status });
-  const counts = useQuery(api.tickets.counts, teams.length ? {} : "skip");
+  const data = useQuery(api.tickets.list, { view, status, search: query || undefined, sort, page, pageSize });
+  const counts = useQuery(api.tickets.counts, {});
+
+  // Search as you type, a moment after the last key.
+  useEffect(() => {
+    const t = setTimeout(() => (setQuery(search.trim()), setPage(1)), 250);
+    return () => clearTimeout(t);
+  }, [search]);
+  const pick = <T,>(set: (v: T) => void) => (v: T) => (set(v), setPage(1));
 
   if (raising) {
     return (
@@ -50,93 +63,174 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
   }
 
   const views: { id: View; label: string; show: boolean }[] = [
-    { id: "inbox", label: `To us${counts ? ` (${counts.inbox})` : ""}`, show: teams.length > 0 },
+    { id: "inbox", label: "To us", show: teams.length > 0 },
+    { id: "mine", label: "Assigned to me", show: teams.length > 0 },
     { id: "raised", label: "Raised by us", show: teams.length > 0 },
     { id: "all", label: "All tickets", show: seeAll },
   ];
+  const tiles = counts
+    ? [
+        { label: teams.length ? "Open, to us" : "Open", value: teams.length ? counts.inbox : counts.open, go: () => (pick(setView)(teams.length ? "inbox" : "all"), setStatus("open")) },
+        { label: "Overdue", value: counts.overdue, tone: counts.overdue ? "bad" : "", go: () => (setSort("deadline"), setStatus("open")) },
+        ...(teams.length
+          ? [
+              { label: "Waiting on my team", value: counts.waitingOnMe, tone: counts.waitingOnMe ? "wait" : "", go: () => setStatus("open") },
+              { label: "Assigned to me", value: counts.mine, go: () => (pick(setView)("mine"), setStatus("open")) },
+            ]
+          : []),
+      ]
+    : [];
 
   return (
     <section className="stack">
       <div className="bar">
         <div>
           <h1>Tickets</h1>
-          <p className="muted">
-            Queries between CRM, Payouts, Banking Alliance and Collections. Payouts is in the middle of every one.
-            {counts && counts.waitingOnMe > 0 && <strong> {counts.waitingOnMe} waiting on your team.</strong>}
-          </p>
+          <p className="muted">Queries between CRM, Payouts, Banking Alliance and Collections. Payouts is in the middle of every one.</p>
         </div>
-        {teams.length > 0 && (
-          <button className="btn primary" onClick={() => setRaising({})}>
-            Raise a ticket
-          </button>
-        )}
+        <div className="actions">
+          <input
+            className="search"
+            type="search"
+            placeholder="Search T-0012, LAN ID, SUP-913…"
+            aria-label="Search tickets"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {teams.length > 0 && (
+            <button className="btn primary" onClick={() => setRaising({})}>
+              Raise a ticket
+            </button>
+          )}
+        </div>
       </div>
+
+      {tiles.length > 0 && (
+        <div className="tiles">
+          {tiles.map((t) => (
+            <button key={t.label} className={`tile ${t.tone ?? ""}`} onClick={t.go}>
+              <span className="tile-label">{t.label}</span>
+              <span className="tile-value">{t.value}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="chips">
         {views
           .filter((v) => v.show)
           .map((v) => (
-            <button key={v.id} className={view === v.id ? "chip on" : "chip"} onClick={() => setView(v.id)}>
+            <button key={v.id} className={view === v.id ? "chip on" : "chip"} onClick={() => pick(setView)(v.id)}>
               {v.label}
             </button>
           ))}
         <span className="chip-gap" />
-        {(["open", "closed"] as const).map((s) => (
-          <button key={s} className={status === s ? "chip on" : "chip"} onClick={() => setStatus(s)}>
-            {s === "open" ? "Open" : "Closed"}
-          </button>
-        ))}
+        {query ? (
+          <span className="muted small">Searching open and closed tickets</span>
+        ) : (
+          (["open", "closed"] as const).map((s) => (
+            <button key={s} className={status === s ? "chip on" : "chip"} onClick={() => pick(setStatus)(s)}>
+              {s === "open" ? "Open" : "Closed"}
+            </button>
+          ))
+        )}
+        <label className="inline">
+          Sort
+          <select value={sort} onChange={(e) => pick(setSort)(e.target.value as Sort)}>
+            <option value="deadline">Deadline (overdue first)</option>
+            <option value="updated">Last updated</option>
+            <option value="created">Newest raised</option>
+          </select>
+        </label>
       </div>
-      {rows === undefined ? (
+
+      {data === undefined ? (
         <Empty>Loading…</Empty>
-      ) : rows.length === 0 ? (
-        <Empty>{status === "open" ? "No open tickets here." : "No closed tickets yet."}</Empty>
+      ) : data.total === 0 ? (
+        <Empty>{query ? `No ticket matches “${query}”.` : status === "open" ? "No open tickets here." : "No closed tickets yet."}</Empty>
       ) : (
-        <table className="tbl card clickable">
-          <thead>
-            <tr>
-              <th>Ticket</th>
-              <th>Query</th>
-              <th>Between</th>
-              <th>{status === "open" ? "Deadline" : "Rating"}</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((t) => (
-              <tr key={t._id} onClick={() => openTicket(t._id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && openTicket(t._id)}>
-                <td>
-                  <strong className="mono">{t.no}</strong> {t.subject}
-                  <div className="muted small">by {t.raiserName}</div>
-                </td>
-                <td className="small">{t.category}</td>
-                <td className="small">
-                  {TEAM_LABEL[t.fromTeam]} → {TEAM_LABEL[t.toTeam]}
-                </td>
-                <td className="small">
-                  {status === "open" ? (
-                    <span className={t.overdue ? "late" : ""}>{fmtDate(t.deadline)}</span>
-                  ) : t.rating ? (
-                    `TAT ${t.rating.tat}/5 · Quality ${t.rating.quality}/5`
-                  ) : (
-                    ""
-                  )}
-                </td>
-                <td className="pills">
-                  {t.status === "closed" ? (
-                    <Pill tone="plain">Closed</Pill>
-                  ) : (
-                    <Pill tone={t.waitingOn === "handler" ? "wait" : "ok"}>
-                      Waiting on {t.waitingOn === "handler" ? TEAM_LABEL[t.toTeam] : TEAM_LABEL[t.fromTeam]}
-                    </Pill>
-                  )}
-                  {t.overdue && <Pill tone="bad">Overdue</Pill>}
-                  {t.escalated && <Pill tone="p0">Escalated</Pill>}
-                  {t.openChildren > 0 && <Pill tone="plain">Passed on</Pill>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <>
+          <div className="tbl-wrap card">
+            <table className="tbl clickable">
+              <thead>
+                <tr>
+                  <th>Ticket</th>
+                  <th>Query</th>
+                  <th>Between</th>
+                  <th>Assignee</th>
+                  <th>Raised</th>
+                  <th>Updated</th>
+                  <th>Deadline</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.rows.map((t) => (
+                  <tr key={t._id} onClick={() => openTicket(t._id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && openTicket(t._id)}>
+                    <td>
+                      <strong className="mono">{t.no}</strong> {t.subject}
+                      <div className="muted small">
+                        by {t.raiserName}
+                        {t.partnerCrmId && <span className="tag">{t.partnerCrmId}</span>}
+                      </div>
+                    </td>
+                    <td className="small">{t.category}</td>
+                    <td className="small">
+                      {TEAM_LABEL[t.fromTeam]} → {TEAM_LABEL[t.toTeam]}
+                    </td>
+                    <td className="small">{t.assigneeName ?? <span className="muted">Not picked up</span>}</td>
+                    <td className="small">{fmtDate(t.createdAt)}</td>
+                    <td className="small">{fmtDate(t.lastActivityAt)}</td>
+                    <td className="small">
+                      <span className={t.overdue ? "late" : ""}>{fmtDate(t.deadline)}</span>
+                    </td>
+                    <td className="pills">
+                      {t.status === "closed" ? (
+                        <>
+                          <Pill tone="plain">Closed</Pill>
+                          {t.rating && (
+                            <span className="small muted">
+                              TAT {t.rating.tat}/5 · Q {t.rating.quality}/5
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <Pill tone={t.waitingOn === "handler" ? "wait" : "ok"}>
+                          Waiting on {t.waitingOn === "handler" ? TEAM_LABEL[t.toTeam] : TEAM_LABEL[t.fromTeam]}
+                        </Pill>
+                      )}
+                      {t.overdue && <Pill tone="bad">Overdue</Pill>}
+                      {t.escalated && <Pill tone="p0">Escalated</Pill>}
+                      {t.openChildren > 0 && <Pill tone="plain">Passed on</Pill>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="pager">
+            <span className="muted small">
+              {(data.page - 1) * data.pageSize + 1}–{Math.min(data.page * data.pageSize, data.total)} of {data.total}
+            </span>
+            <button className="btn" disabled={data.page <= 1} onClick={() => setPage(data.page - 1)} aria-label="Previous page">
+              ‹
+            </button>
+            <span className="small">
+              Page {data.page} of {data.pages}
+            </span>
+            <button className="btn" disabled={data.page >= data.pages} onClick={() => setPage(data.page + 1)} aria-label="Next page">
+              ›
+            </button>
+            <label className="inline">
+              Per page
+              <select value={pageSize} onChange={(e) => pick(setPageSize)(Number(e.target.value))}>
+                {[10, 25, 50, 100].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </>
       )}
     </section>
   );
@@ -157,8 +251,10 @@ function TicketView({
 }) {
   const data = useQuery(api.tickets.get, { id });
   const reply = useMutation(api.tickets.reply);
+  const assign = useMutation(api.tickets.assign);
   const [text, setText] = useState("");
   const [closing, setClosing] = useState(false);
+  const [escalating, setEscalating] = useState(false);
   const [err, setErr] = useState("");
 
   if (data === undefined) return <Empty>Loading…</Empty>;
@@ -172,7 +268,15 @@ function TicketView({
       </section>
     );
   }
-  const { ticket: t, messages, linked, me } = data;
+  const { ticket: t, messages, linked, me, assignable } = data;
+  const setAssignee = async (personId?: Id<"people">) => {
+    setErr("");
+    try {
+      await assign({ id, personId });
+    } catch (e) {
+      setErr(errText(e));
+    }
+  };
 
   return (
     <section className="stack">
@@ -204,6 +308,36 @@ function TicketView({
       <div className="split ticket-split">
         <div className="stack">
           <div className="card stack-sm">
+            <h3>Assignee</h3>
+            {me.canAssign ? (
+              <div className="assign">
+                <select
+                  aria-label="Assignee"
+                  value={t.assigneeId ?? ""}
+                  onChange={(e) => void setAssignee((e.target.value || undefined) as Id<"people"> | undefined)}
+                >
+                  <option value="">Not picked up</option>
+                  {assignable.map((p) => (
+                    <option key={p._id} value={p._id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                {t.assigneeId !== me.id && (
+                  <button className="btn" onClick={() => void setAssignee(me.id)}>
+                    Pick it up
+                  </button>
+                )}
+              </div>
+            ) : (
+              <p>{t.assigneeName ?? <span className="muted">Not picked up yet</span>}</p>
+            )}
+            {t.escalationReason && (
+              <>
+                <h3>Escalated</h3>
+                <p className="late">{t.escalationReason}</p>
+              </>
+            )}
             <h3>Case details</h3>
             {t.details.length ? (
               <dl className="details">
@@ -295,10 +429,16 @@ function TicketView({
                     Close ticket
                   </button>
                 )}
+                {me.canEscalate && (
+                  <button className="btn danger" onClick={() => setEscalating(true)}>
+                    Escalate
+                  </button>
+                )}
               </div>
             </div>
           )}
           {closing && <CloseForm id={id} onDone={() => setClosing(false)} />}
+          {escalating && <EscalateForm id={id} onDone={() => setEscalating(false)} />}
           {t.status === "open" && !me.canReply && <p className="muted small">You can read this ticket; only the two teams on it can reply.</p>}
         </div>
       </div>
@@ -328,6 +468,42 @@ function Score({ label, value, onChange }: { label: string; value: number | null
             {n}
           </button>
         ))}
+      </div>
+    </div>
+  );
+}
+
+function EscalateForm({ id, onDone }: { id: Id<"tickets">; onDone: () => void }) {
+  const escalate = useMutation(api.tickets.escalate);
+  const [reason, setReason] = useState("");
+  const [err, setErr] = useState("");
+  return (
+    <div className="card stack-sm rate">
+      <h3>Escalate this ticket</h3>
+      <p className="muted small">Shivankur Ghosh and Adityaman Patra are notified, with your reason. A ticket is escalated once.</p>
+      <label>
+        Why are you escalating?
+        <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Partner payout blocked for a week" />
+      </label>
+      {err && <div className="alert">{err}</div>}
+      <div className="actions start">
+        <button
+          className="btn primary"
+          disabled={!reason.trim()}
+          onClick={async () => {
+            try {
+              await escalate({ id, reason });
+              onDone();
+            } catch (e) {
+              setErr(errText(e));
+            }
+          }}
+        >
+          Escalate
+        </button>
+        <button className="btn ghost" onClick={onDone}>
+          Cancel
+        </button>
       </div>
     </div>
   );

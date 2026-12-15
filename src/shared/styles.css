@@ -156,3 +156,21 @@ textarea { resize: vertical; }
 .check input { width: auto; }
 .deadline input { max-width: 200px; }
 @media (max-width: 720px) { .ticket-split { grid-template-columns: 1fr; } .detail-row { grid-template-columns: 1fr; } }
+
+.search { width: 260px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.tile { display: grid; gap: 4px; text-align: left; font: inherit; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; cursor: pointer; color: var(--fg); }
+.tile:hover { border-color: var(--red); }
+.tile-label { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.tile-value { font-size: 26px; font-weight: 700; }
+.tile.bad .tile-value { color: var(--red); }
+.tile.wait .tile-value { color: var(--wait); }
+label.inline { display: flex; align-items: center; gap: 6px; font-weight: 400; color: var(--muted); }
+label.inline select { width: auto; }
+.tbl-wrap { padding: 0; overflow-x: auto; }
+.tbl-wrap .tbl { margin: 0; }
+.tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: #eef2ff; color: #3730a3; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+.pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.assign { display: flex; gap: 8px; }
+.assign select { flex: 1; min-width: 0; }
+.btn.danger { color: var(--red); border-color: var(--red); }
