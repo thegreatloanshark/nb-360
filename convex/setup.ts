@@ -9,6 +9,9 @@
  *
  * addPerson gives VHs VH360 only, and everyone else NB 360 and VH360 (creating the person if new).
  * Pass "apps" to choose, e.g. ["vh360"] for Branding staff who need only templates.
+ * Tickets: give CRM, Payouts, Banking Alliance and Collections people the role "crm", "payouts",
+ * "banking_alliance" or "collections". Shivankur Ghosh and Adityaman Patra must be in people to get
+ * the 3-days-past-deadline notices.
  * Run it again to update. "access": false removes both. Ben and Huma are not added.
  */
 import { v } from "convex/values";

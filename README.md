@@ -18,6 +18,8 @@ Stack: Vite + React, [Convex](https://convex.dev) (the shared `nb-core` project)
 | Payout approvals | — | Super admin | Paid-out stages wait here; approving emails the VH |
 | Email templates | Branding edits, leadership approves | Same | Template editor with `{{fields}}` and live preview; any edit sends it back for approval |
 | Outbox | Branding, leadership, internal team | Same | Every send with status, reason and Gmail message id; retry failed sends |
+| Tickets | — | CRM, Payouts, Banking Alliance, Collections; leadership and Branding see all | Query tickets between the teams (below) |
+| Top notifications | — | Everyone | Strip with the newest unread notice and a bell with the full list, newest first; clicking opens the ticket |
 
 Rules the code enforces:
 
@@ -25,6 +27,24 @@ Rules the code enforces:
 - Emails go out only from **approved** templates. Emails raised before approval wait in the outbox and are released the moment the template is approved.
 - Paid-out stages are never emailed before the super admin approves them.
 - Referrals can resend the same milestone safely; it is stored once.
+
+### Tickets (NB 360)
+
+The flow agreed on 15 Dec 2026. Payouts is in the middle of every route:
+
+- CRM → Payouts (payout doubt, eligibility, max cap, bank conditions, collection-related, Other).
+- Payouts → Banking Alliance (eligibility, max cap, bank conditions, processing doubt, Other) and Payouts → Collections (invoice raised and bank amount received for MIS cases, spot-case query, Other).
+- Banking Alliance and Collections → Payouts (more details needed, Other).
+- "Other" always needs a description of the issue.
+
+Rules:
+
+- Payouts can **pass on** a CRM ticket to Banking Alliance or Collections. It becomes a linked ticket that CRM can't see; Payouts relays the answer.
+- Case details are a checklist (LAN ID, Retail ID, Bank, Partner or DSA, Amount) plus any extra details.
+- The raiser sets a deadline (end of that day, India time). Only the raiser closes a ticket, and rates it 0–5 on TAT and quality of resolution.
+- An hourly job notifies the people in `ticketRules.ESCALATION_EMAILS` (Shivankur Ghosh, Adityaman Patra) once when a ticket is still open 3 days after its deadline. Override with `npx convex env set TICKET_ESCALATION_EMAILS a@x,b@y`. They must be in `people` with NB 360 access to receive it.
+- Every hop sends an in-app notice (no email). Finance email templates are not built yet.
+- Team members are people with role `crm`, `payouts`, `banking_alliance` or `collections`. Banking Alliance also works Collections tickets when no one has the `collections` role.
 
 Not built yet (later phases): Catalog review, Wall Kit events, creative request form and My requests (needs CreateE), NB Live, Socials.
 
@@ -59,6 +79,8 @@ Small additions to v2, marked `v2+` in the schema: `people.superAdmin`, a `super
    npx convex run setup:addPerson '{"name":"Head of Branding","email":"…","role":"branding"}'
    npx convex run setup:addPerson '{"name":"Suraj Mudaliar","email":"…","role":"leadership","isApprover":true}'
    npx convex run setup:addPerson '{"name":"…","email":"…","role":"staff","superAdmin":true}'
+   npx convex run setup:addPerson '{"name":"…","email":"…","role":"payouts"}'   # also crm, banking_alliance, collections
+   npx convex run setup:addPerson '{"name":"Adityaman Patra","email":"adityaman.patra@nobroker.in","role":"leadership"}'
    ```
    VHs get VH360 only; everyone else gets NB 360 and VH360. Pass `"apps":["vh360"]` to choose, or `"access":false` to remove both. The eight starter templates are drafts: Branding edits each one and sends it for approval.
 6. **Vercel**: import this repo **twice**, framework Vite, same environment variables in both (`VITE_CONVEX_URL`, `VITE_CLERK_PUBLISHABLE_KEY`, `VITE_NB360_URL`, `VITE_VH360_URL`):

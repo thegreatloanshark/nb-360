@@ -6,6 +6,7 @@ import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { api } from "../../convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import "./styles.css";
+import { TopNotifications } from "./TopNotifications";
 import { installInspectDeterrent } from "./deterrent";
 
 // Every page of both apps goes through this module, so the deterrent covers them all.
@@ -20,6 +21,8 @@ type Config = {
   name: string;
   /** Sign-in line and the no-access message. */
   who: string;
+  /** Show the Wall Kit-style top notifications (NB 360). */
+  notifications?: boolean;
   /** Where the other app lives, for the switch link. */
   otherUrl?: string;
   otherName: string;
@@ -64,10 +67,17 @@ function Shell(cfg: Config) {
 
 function Signed(cfg: Config) {
   const me = useQuery(api.people.me, { app: cfg.app });
-  const [tab, setTab] = useState(() => location.hash.slice(1));
+  // #tab or #tab:item (e.g. #tickets:<id> from a notification).
+  const [tab, setTab] = useState(() => location.hash.slice(1).split(":")[0]);
   useEffect(() => {
-    if (tab) history.replaceState(null, "", `#${tab}`);
-  }, [tab]);
+    const onHash = () => setTab(location.hash.slice(1).split(":")[0]);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  const choose = (id: string) => {
+    setTab(id);
+    history.replaceState(null, "", `#${id}`);
+  };
 
   if (me === undefined) return <Centered>Loading…</Centered>;
   if (!me.signedIn) return null;
@@ -109,6 +119,7 @@ function Signed(cfg: Config) {
           <UserButton />
         </div>
       </header>
+      {cfg.notifications && <TopNotifications />}
       <nav className="tabs" role="tablist">
         {visible.map((t) => (
           <button
@@ -116,7 +127,7 @@ function Signed(cfg: Config) {
             role="tab"
             aria-selected={current.id === t.id}
             className={current.id === t.id ? "tab on" : "tab"}
-            onClick={() => setTab(t.id)}
+            onClick={() => choose(t.id)}
           >
             {t.label}
           </button>

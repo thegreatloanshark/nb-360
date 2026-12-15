@@ -12,6 +12,9 @@
  *   emailSends.error     why a send is still queued or failed
  *   emailSends.attempts, leaseUntil  retry count and send lock
  *   referralMilestones.emailSendId
+ *   people.role          adds "payouts"
+ *   notifications        eventId optional, adds kind (tickets notify without a feed event)
+ *   tickets, ticketMessages, counters   query tickets (NB 360 Tickets screen)
  */
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
@@ -26,6 +29,15 @@ export const role = v.union(
   v.literal("bfa"),
   v.literal("branding"),
   v.literal("staff"),
+  v.literal("payouts"), // v2+: the Payouts team, in the middle of query tickets
+);
+
+/** Teams that raise and answer query tickets. Collections is a sub-function of Banking Alliance. */
+export const ticketTeam = v.union(
+  v.literal("crm"),
+  v.literal("payouts"),
+  v.literal("banking_alliance"),
+  v.literal("collections"),
 );
 
 export const team = v.union(
@@ -136,13 +148,54 @@ export default defineSchema({
     .index("by_source_time", ["sourceApp"])
     .index("by_priority_time", ["priority"]),
 
+  // Top notifications (Wall Kit style), newest first. Also what the hub's bell will show (P4).
   notifications: defineTable({
     personId: v.id("people"),
-    eventId: v.id("events"),
+    eventId: v.optional(v.id("events")), // v2+: optional
+    kind: v.optional(v.string()), // v2+: e.g. "ticket.new", "ticket.reply", "ticket.escalated"
     title: v.string(),
     link: v.string(),
     readAt: v.optional(v.number()),
   }).index("by_person_unread", ["personId", "readAt"]),
+
+  counters: defineTable({ name: v.string(), value: v.number() }).index("by_name", ["name"]),
+
+  // ---------- NB 360: query tickets ----------
+  // Each ticket has exactly two sides: the team that raised it and the team that handles it.
+  // Payouts passing a CRM query on = a new linked ticket (parentId) raised by Payouts.
+  tickets: defineTable({
+    number: v.number(), // shown as T-0001
+    raisedBy: v.id("people"),
+    fromTeam: ticketTeam,
+    toTeam: ticketTeam,
+    category: v.string(), // a key from convex/lib/tickets.ts, or "other"
+    otherText: v.optional(v.string()), // what "other" is about
+    caseType: v.optional(v.union(v.literal("mis"), v.literal("spot"))),
+    subject: v.string(),
+    description: v.string(),
+    details: v.array(v.object({ label: v.string(), value: v.string() })), // LAN ID, retail ID, … plus extras
+    deadline: v.number(), // set by the raiser (end of that day, India time)
+    status: v.union(v.literal("open"), v.literal("closed")),
+    waitingOn: v.union(v.literal("handler"), v.literal("raiser")),
+    parentId: v.optional(v.id("tickets")),
+    lastActivityAt: v.number(),
+    closedAt: v.optional(v.number()),
+    rating: v.optional(v.object({ tat: v.number(), quality: v.number(), comment: v.optional(v.string()) })),
+    escalatedAt: v.optional(v.number()),
+  })
+    .index("by_to_status", ["toTeam", "status"])
+    .index("by_from_status", ["fromTeam", "status"])
+    .index("by_status_deadline", ["status", "deadline"])
+    .index("by_parent", ["parentId"])
+    .index("by_number", ["number"]),
+
+  ticketMessages: defineTable({
+    ticketId: v.id("tickets"),
+    authorId: v.id("people"),
+    side: v.union(v.literal("raiser"), v.literal("handler")),
+    body: v.string(),
+    kind: v.union(v.literal("message"), v.literal("closed"), v.literal("passed_on")),
+  }).index("by_ticket", ["ticketId"]),
 
   // ---------- Wall Kit (P0) ----------
   wallUpdates: defineTable({
