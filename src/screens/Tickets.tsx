@@ -92,7 +92,7 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
           <input
             className="search"
             type="search"
-            placeholder="Search T-0012, LAN ID, SUP-913…"
+            placeholder="Search NBLT000012, LAN ID, partner CRM ID…"
             aria-label="Search tickets"
             value={search}
             onChange={(e) => setSearch(e.target.value)}

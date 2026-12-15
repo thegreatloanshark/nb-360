@@ -61,7 +61,7 @@ export function categoryLabel(from: TicketTeam, to: TicketTeam, key: string) {
 }
 
 /** The usual case details, offered as a checklist; any other detail can be added by name. */
-/** The partner CRM's own ticket (e.g. SUP-913) this query came from. Searchable, and shown in the ticket list. */
+/** The partner CRM's own ticket ID this query came from. Searchable, and shown in the ticket list. */
 export const PARTNER_CRM_LABEL = "Partner CRM ticket ID";
 
 export const DETAIL_CHECKLIST = ["LAN ID", "Retail ID", "Bank", "Partner or DSA", "Amount (₹)", PARTNER_CRM_LABEL];
@@ -82,7 +82,8 @@ export function teamsOfRole(role: string): TicketTeam[] {
   return t === "banking_alliance" ? ["banking_alliance", "collections"] : [t];
 }
 
-export const ticketNo = (n: number) => `T-${String(n).padStart(4, "0")}`;
+/** NB Loans ticket: NBLT and a 6-digit sequence, e.g. NBLT000042. */
+export const ticketNo = (n: number) => `NBLT${String(n).padStart(6, "0")}`;
 
 /** A YYYY-MM-DD date as the end of that day, India time. */
 export const endOfDayIst = (d: string) => Date.parse(`${d}T23:59:59+05:30`);

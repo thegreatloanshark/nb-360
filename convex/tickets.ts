@@ -103,11 +103,11 @@ async function scope(
   return [...rows.values()];
 }
 
-/** Matches T-0012, 12, the subject, or any detail value (LAN ID, retail ID, SUP-913…). */
+/** Matches NBLT000012, 12, the subject, or any detail value (LAN ID, retail ID, partner CRM ticket ID…). */
 function matches(t: Doc<"tickets">, q: string) {
   const needle = q.trim().toLowerCase();
   if (!needle) return true;
-  const num = needle.replace(/^t-?0*/, "");
+  const num = needle.replace(/^nblt-?0*/, "");
   if (/^\d+$/.test(num) && Number(num) === t.number) return true;
   if (t.subject.toLowerCase().includes(needle)) return true;
   return t.details.some((d) => d.value.toLowerCase().includes(needle));
