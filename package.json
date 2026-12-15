@@ -13,7 +13,7 @@
     "typecheck": "tsc -p . && tsc -p convex"
   },
   "dependencies": {
-    "@clerk/clerk-react": "^5.61.12",
+    "@clerk/react": "^6.22.1",
     "convex": "^1.51.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
