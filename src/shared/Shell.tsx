@@ -1,7 +1,18 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import ReactDOM from "react-dom/client";
-import { ClerkProvider, SignInButton, UserButton, useAuth } from "@clerk/clerk-react";
-import { Authenticated, AuthLoading, ConvexReactClient, Unauthenticated, useQuery } from "convex/react";
+import {
+  ClerkProvider,
+  SignInButton,
+  UserButton,
+  useAuth,
+} from "@clerk/clerk-react";
+import {
+  Authenticated,
+  AuthLoading,
+  ConvexReactClient,
+  Unauthenticated,
+  useQuery,
+} from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { api } from "../../convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
@@ -13,8 +24,16 @@ import { installInspectDeterrent } from "./deterrent";
 installInspectDeterrent();
 
 export type AppId = "nb360" | "vh360";
-export type Me = Extract<FunctionReturnType<typeof api.people.me>, { access: true }>;
-export type TabDef = { id: string; label: string; show: boolean; render: () => React.ReactNode };
+export type Me = Extract<
+  FunctionReturnType<typeof api.people.me>,
+  { access: true }
+>;
+export type TabDef = {
+  id: string;
+  label: string;
+  show: boolean;
+  render: () => React.ReactNode;
+};
 
 type Config = {
   app: AppId;
@@ -23,19 +42,39 @@ type Config = {
   who: string;
   /** Show the Wall Kit-style top notifications (NB 360). */
   notifications?: boolean;
-  /** Where the other app lives, for the switch link. */
+  /** Where the other app lives, for the switch link. Leave out for a standalone app. */
   otherUrl?: string;
-  otherName: string;
+  otherName?: string;
   tabs: (me: Me) => TabDef[];
 };
 
+/**
+ * Convex reads Clerk's ordinary session token: the Clerk app adds aud "convex", email and name
+ * to it (Clerk → Sessions → Customize session token). So no "convex" JWT template is needed:
+ * drop the template Convex asks for and pass the session token through.
+ */
+function useClerkSessionAuth() {
+  const auth = useAuth();
+  const getToken = useCallback(
+    (opts?: { template?: string; skipCache?: boolean }) => auth.getToken({ skipCache: opts?.skipCache }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [auth.getToken],
+  );
+  return useMemo(() => ({ ...auth, getToken }), [auth, getToken]);
+}
+
 /** Mount an app: Clerk sign-in, Convex, access check, and tabs. */
 export function mount(cfg: Config) {
-  const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string);
+  const convex = new ConvexReactClient(
+    import.meta.env.VITE_CONVEX_URL as string,
+  );
   ReactDOM.createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
-      <ClerkProvider publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string} afterSignOutUrl="/">
-        <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
+      <ClerkProvider
+        publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string}
+        afterSignOutUrl="/"
+      >
+        <ConvexProviderWithClerk client={convex} useAuth={useClerkSessionAuth}>
           <Shell {...cfg} />
         </ConvexProviderWithClerk>
       </ClerkProvider>
@@ -52,7 +91,9 @@ function Shell(cfg: Config) {
       <Unauthenticated>
         <Centered>
           <h1>{cfg.name}</h1>
-          <p className="muted">{cfg.who} Sign in with your NoBroker Workspace account.</p>
+          <p className="muted">
+            {cfg.who} Sign in with your NoBroker Workspace account.
+          </p>
           <SignInButton mode="modal">
             <button className="btn primary">Sign in</button>
           </SignInButton>
@@ -100,6 +141,18 @@ function Signed(cfg: Config) {
 
   const visible = cfg.tabs(me).filter((t) => t.show);
   const current = visible.find((t) => t.id === tab) ?? visible[0];
+  if (!current) {
+    return (
+      <Centered>
+        <h1>Nothing to show yet</h1>
+        <p className="muted">
+          {me.person.name}, your role ({me.person.role.replace("_", " ")}) has
+          nothing in {cfg.name}. {cfg.who}
+        </p>
+        <UserButton />
+      </Centered>
+    );
+  }
 
   return (
     <div className="app">
@@ -107,7 +160,8 @@ function Signed(cfg: Config) {
         <div>
           <div className="eyebrow">{cfg.name}</div>
           <div className="who">
-            {me.person.name} · <span className="muted">{me.person.role.replace("_", " ")}</span>
+            {me.person.name} ·{" "}
+            <span className="muted">{me.person.role.replace("_", " ")}</span>
           </div>
         </div>
         <div className="top-right">
@@ -120,19 +174,21 @@ function Signed(cfg: Config) {
         </div>
       </header>
       {cfg.notifications && <TopNotifications />}
-      <nav className="tabs" role="tablist">
-        {visible.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={current.id === t.id}
-            className={current.id === t.id ? "tab on" : "tab"}
-            onClick={() => choose(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </nav>
+      {visible.length > 1 && (
+        <nav className="tabs" role="tablist">
+          {visible.map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={current.id === t.id}
+              className={current.id === t.id ? "tab on" : "tab"}
+              onClick={() => choose(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+      )}
       <main>{current.render()}</main>
     </div>
   );
