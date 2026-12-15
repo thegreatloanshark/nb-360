@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import ReactDOM from "react-dom/client";
 import {
   ClerkProvider,
@@ -48,6 +48,21 @@ type Config = {
   tabs: (me: Me) => TabDef[];
 };
 
+/**
+ * Convex reads Clerk's ordinary session token: the Clerk app adds aud "convex", email and name
+ * to it (Clerk → Sessions → Customize session token). So no "convex" JWT template is needed:
+ * drop the template Convex asks for and pass the session token through.
+ */
+function useClerkSessionAuth() {
+  const auth = useAuth();
+  const getToken = useCallback(
+    (opts?: { template?: string; skipCache?: boolean }) => auth.getToken({ skipCache: opts?.skipCache }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [auth.getToken],
+  );
+  return useMemo(() => ({ ...auth, getToken }), [auth, getToken]);
+}
+
 /** Mount an app: Clerk sign-in, Convex, access check, and tabs. */
 export function mount(cfg: Config) {
   const convex = new ConvexReactClient(
@@ -59,7 +74,7 @@ export function mount(cfg: Config) {
         publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string}
         afterSignOutUrl="/"
       >
-        <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
+        <ConvexProviderWithClerk client={convex} useAuth={useClerkSessionAuth}>
           <Shell {...cfg} />
         </ConvexProviderWithClerk>
       </ClerkProvider>
