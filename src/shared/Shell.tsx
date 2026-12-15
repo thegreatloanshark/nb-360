@@ -5,7 +5,7 @@ import {
   SignInButton,
   UserButton,
   useAuth,
-} from "@clerk/clerk-react";
+} from "@clerk/react";
 import {
   Authenticated,
   AuthLoading,
