@@ -1,11 +1,11 @@
 # NB 360 and VH360
 
-Two apps from one repo, sharing one backend:
+Two apps from one repo and one `convex/` codebase, each deployed to its own Convex project:
 
 - **VH360** (`apps/vh360`, app id `vh360`): what Vertical Heads use: their referral milestones and payouts, their feed, and (later) creative requests. Branding and leadership also manage the email templates and outbox here.
-- **NB 360** (`apps/nb360`, app id `nb360`): the internal team's 360-degree view: every VH's milestones, the full feed, payout approvals, **plus every VH360 function** (templates, outbox, and any VH's view through the VH filter). VHs cannot open it.
+- **NB 360** (`apps/nb360`, app id `nb360`): **standalone, independent of the NB Hub, and for now only the query ticketing system** (Tickets and its top notifications) for CRM, Payouts, Banking Alliance and Collections. It has its own Convex project, its own Clerk app ("NB360") and its own Vercel project, and no Hub bar or tile. VHs cannot open it. The other screens (feed, milestones, payout approvals, templates, outbox) stay in the code for VH360 and are not shown in NB 360.
 
-Each is its own tile on the [NB Hub](https://github.com/thegreatloanshark/nb-hub) and its own Vercel project. Screens live once in `src/screens` and are used by both apps.
+VH360 is a tile on the [NB Hub](https://github.com/thegreatloanshark/nb-hub) with its own Vercel project. Screens live once in `src/screens`.
 
 Stack: Vite + React, [Convex](https://convex.dev) (the shared `nb-core` project), Clerk sign-in, Gmail API on Google Workspace.
 
@@ -88,17 +88,15 @@ Small additions to v2, marked `v2+` in the schema: `people.superAdmin`, a `super
    npx convex run setup:addPerson '{"name":"Adityaman Patra","email":"adityaman.patra@nobroker.in","role":"leadership"}'
    ```
    VHs get VH360 only; everyone else gets NB 360 and VH360. Pass `"apps":["vh360"]` to choose, or `"access":false` to remove both. The eight starter templates are drafts: Branding edits each one and sends it for approval.
-6. **Vercel**: import this repo **twice**, framework Vite, same environment variables in both (`VITE_CONVEX_URL`, `VITE_CLERK_PUBLISHABLE_KEY`, `VITE_NB360_URL`, `VITE_VH360_URL`):
+6. **Vercel, NB 360** (project `nb-360`, nbloans-nb360.vercel.app, framework Vite):
+   - Build command: `npx convex deploy --cmd 'npm run typecheck && npm run build:nb360' --cmd-url-env-var-name VITE_CONVEX_URL` (deploys the NB 360 Convex project and passes its address to the build)
+   - Output directory: `dist/nb360`
+   - Environment variables: `CONVEX_DEPLOY_KEY` (Sensitive, Production; the NB 360 Convex project's production deploy key) and `VITE_CLERK_PUBLISHABLE_KEY` (the "NB360" Clerk app).
+   - In the NB 360 Convex production deployment set `CLERK_JWT_ISSUER_DOMAIN=https://evolved-snail-2041.clerk.accounts.dev`, and in the "NB360" Clerk app turn on Integrations → Convex (it creates the `convex` token template).
 
-   | Project name | Build command | Output directory | Address |
-   |---|---|---|---|
-   | `nbloans-vh360` | `npm run build:vh360` | `dist/vh360` | nbloans-vh360.vercel.app |
-   | `nbloans-360` | `npm run build:nb360` | `dist/nb360` | nbloans-360.vercel.app |
-
-7. **Hub tiles**: add both to `apps.json` in nb-hub:
+7. **Vercel, VH360** (`nbloans-vh360`): build command `npm run build:vh360`, output `dist/vh360`, with its own Convex and Clerk settings. Hub tile in nb-hub's `apps.json`:
    ```json
-   { "id": "vh360", "name": "VH360", "tagline": "Your referral milestones, payouts and updates", "url": "https://nbloans-vh360.vercel.app", "icon": "app" },
-   { "id": "nb360", "name": "NB 360", "tagline": "The internal team's view of every app", "url": "https://nbloans-360.vercel.app", "icon": "app" }
+   { "id": "vh360", "name": "VH360", "tagline": "Your referral milestones, payouts and updates", "url": "https://nbloans-vh360.vercel.app", "icon": "app" }
    ```
 
 ## For NB Referrals: sending milestones
