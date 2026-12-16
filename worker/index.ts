@@ -1,11 +1,26 @@
 /**
- * NB 360 on Cloudflare: this Worker serves the app (static assets from dist/nb360) and its API
+ * NB 360 on Cloudflare: this Worker serves the app (the built page, embedded at build time) and its API
  * (POST /api/<function>), and runs the hourly ticket escalation. Cloudflare Access sits in front of
  * the whole site: people sign in with a one-time code sent to their email, and Access passes the
  * signed-in email to the Worker in a signed token, which is checked here.
  */
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { type Env, UserError, escalateOverdue, handlers } from "./api";
+import { ASSETS } from "./assets.gen";
+
+/** The built page. Hashed files under /assets/ never change; anything else unknown is the app itself. */
+function page(path: string) {
+  const file = ASSETS[path] ?? ASSETS["/index.html"];
+  const immutable = path.startsWith("/assets/") && !!ASSETS[path];
+  return new Response(file.body, {
+    headers: {
+      "content-type": file.type,
+      "cache-control": immutable ? "public, max-age=31536000, immutable" : "no-cache",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "same-origin",
+    },
+  });
+}
 
 let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 
@@ -30,7 +45,7 @@ const json = (body: unknown, status = 200) =>
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
-    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
+    if (!url.pathname.startsWith("/api/")) return page(url.pathname);
 
     const name = url.pathname.slice(5) as keyof typeof handlers;
     if (req.method !== "POST" || !Object.hasOwn(handlers, name)) return json({ error: "Not found." }, 404);

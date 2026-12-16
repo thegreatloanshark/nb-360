@@ -5,20 +5,17 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "assets": {
-    "directory": "dist/nb360",
-    "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
-  },
   "d1_databases": [
     { "binding": "DB", "database_name": "nb360", "database_id": "099a8385-198d-4d2a-9928-e3e9dba2a563", "migrations_dir": "migrations" }
   ],
   // Tickets still open 3 days past their deadline notify the escalation people.
   "triggers": { "crons": ["17 * * * *"] },
   "vars": {
-    "ACCESS_TEAM_DOMAIN": "REPLACE_WITH_ACCESS_TEAM_DOMAIN",
-    "ACCESS_AUD": "REPLACE_WITH_ACCESS_AUD"
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": ""
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Only the one address, which Cloudflare Access protects; no per-version preview addresses that would skip it.
+  "workers_dev": true,
+  "preview_urls": false
 }

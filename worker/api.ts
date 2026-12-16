@@ -16,11 +16,10 @@ import {
   ticketNo,
 } from "../src/nb360/ticketRules";
 // Imported as a module (not the ambient globals), so the browser code can import this file's types.
-import type { D1Database, Fetcher } from "@cloudflare/workers-types/index.ts";
+import type { D1Database } from "@cloudflare/workers-types/index.ts";
 
 export type Env = {
   DB: D1Database;
-  ASSETS: Fetcher;
   /** e.g. https://nobroker-loans.cloudflareaccess.com */
   ACCESS_TEAM_DOMAIN?: string;
   /** The Access application's AUD tag. */
