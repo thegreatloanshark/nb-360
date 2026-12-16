@@ -1,8 +1,6 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "convex/react";
-import { api } from "../../convex/_generated/api";
-import type { Id } from "../../convex/_generated/dataModel";
-import { fmtTime } from "./ui";
+import { api, useMutation, useQuery, type Id } from "./data";
+import { fmtTime } from "../shared/ui";
 
 /**
  * Wall Kit-style top notifications: the newest unread notice sits in a strip at the top of the

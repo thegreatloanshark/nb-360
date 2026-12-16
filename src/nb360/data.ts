@@ -1,0 +1,107 @@
+/**
+ * NB 360's data layer: calls the Worker's API (POST /api/<function>) and keeps screens fresh by
+ * re-reading every 15 seconds, when the tab comes back into view, and right after any change.
+ * Same shape as Convex's hooks: useQuery(api.x.y, args | "skip") and useMutation(api.x.y).
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Handlers } from "../../worker/api";
+
+type Name = keyof Handlers;
+type ArgsOf<N extends Name> = Parameters<Handlers[N]>[1];
+type ResultOf<N extends Name> = Awaited<ReturnType<Handlers[N]>>;
+export type Fn<N extends Name> = { name: N };
+/** Ids are plain strings on Cloudflare. */
+export type Id<_T extends string> = string;
+
+export const api = {
+  people: { me: { name: "people.me" } as Fn<"people.me"> },
+  tickets: {
+    list: { name: "tickets.list" } as Fn<"tickets.list">,
+    counts: { name: "tickets.counts" } as Fn<"tickets.counts">,
+    get: { name: "tickets.get" } as Fn<"tickets.get">,
+    options: { name: "tickets.options" } as Fn<"tickets.options">,
+    create: { name: "tickets.create" } as Fn<"tickets.create">,
+    reply: { name: "tickets.reply" } as Fn<"tickets.reply">,
+    close: { name: "tickets.close" } as Fn<"tickets.close">,
+    assign: { name: "tickets.assign" } as Fn<"tickets.assign">,
+    escalate: { name: "tickets.escalate" } as Fn<"tickets.escalate">,
+  },
+  notifications: {
+    mine: { name: "notifications.mine" } as Fn<"notifications.mine">,
+    markRead: { name: "notifications.markRead" } as Fn<"notifications.markRead">,
+  },
+};
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+export async function call<N extends Name>(name: N, args: ArgsOf<N>): Promise<ResultOf<N>> {
+  const res = await fetch(`/api/${name}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(args ?? {}),
+    credentials: "same-origin",
+  });
+  // Access's session ran out: it answers with its own sign-in page instead of JSON.
+  const body = res.headers.get("content-type")?.includes("application/json") ? await res.json() : null;
+  if (!body) throw new ApiError("Your sign-in has expired. Reload the page to sign in again.", 401);
+  if (!res.ok) throw new ApiError(body.error ?? "Something went wrong.", res.status);
+  return body.data;
+}
+
+// Every mounted query re-reads when this ticks: on the timer, on focus, and after a change.
+const listeners = new Set<() => void>();
+export const refreshAll = () => listeners.forEach((l) => l());
+const POLL_MS = 15_000;
+let timer: ReturnType<typeof setInterval> | null = null;
+function subscribe(l: () => void) {
+  listeners.add(l);
+  if (!timer) {
+    timer = setInterval(() => document.visibilityState === "visible" && refreshAll(), POLL_MS);
+    window.addEventListener("focus", refreshAll);
+    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && refreshAll());
+  }
+  return () => {
+    listeners.delete(l);
+  };
+}
+
+/** undefined while loading (like Convex). An error is thrown to the nearest error boundary. */
+export function useQuery<N extends Name>(fn: Fn<N>, ...rest: ArgsOf<N> extends Record<string, never> ? [] | [ArgsOf<N> | "skip"] : [ArgsOf<N> | "skip"]): ResultOf<N> | undefined {
+  const args = rest[0] ?? ({} as ArgsOf<N>);
+  const key = args === "skip" ? null : JSON.stringify(args);
+  const [state, setState] = useState<{ key: string | null; data: ResultOf<N> | undefined; error?: Error }>({ key: null, data: undefined });
+  const seq = useRef(0);
+
+  const load = useCallback(() => {
+    if (key === null) return;
+    const mine = ++seq.current;
+    call(fn.name, JSON.parse(key)).then(
+      (data) => mine === seq.current && setState({ key, data }),
+      (error: Error) => mine === seq.current && setState((s) => ({ key, data: s.key === key ? s.data : undefined, error })),
+    );
+  }, [fn.name, key]);
+
+  useEffect(() => {
+    load();
+    return subscribe(load);
+  }, [load]);
+
+  if (state.error && state.key === key && state.data === undefined) throw state.error;
+  return state.key === key ? state.data : undefined;
+}
+
+/** A function that makes the change, then refreshes every screen. */
+export function useMutation<N extends Name>(fn: Fn<N>) {
+  return useCallback(
+    async (args: ArgsOf<N>) => {
+      const r = await call(fn.name, args);
+      refreshAll();
+      return r;
+    },
+    [fn.name],
+  );
+}

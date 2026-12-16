@@ -1,0 +1,659 @@
+/**
+ * NB 360's API: the query tickets between CRM, Payouts, Banking Alliance and Collections, and the
+ * top notifications. Each function is called as POST /api/<name> with its arguments as JSON.
+ * The rules are the ones decided on 15 Dec 2026 (see src/nb360/ticketRules.ts).
+ */
+import {
+  ESCALATE_AFTER_MS,
+  ESCALATION_EMAILS,
+  PARTNER_CRM_LABEL,
+  ROUTES,
+  TEAM_LABEL,
+  type TicketTeam,
+  categoriesFor,
+  categoryLabel,
+  teamsOfRole,
+  ticketNo,
+} from "../src/nb360/ticketRules";
+// Imported as a module (not the ambient globals), so the browser code can import this file's types.
+import type { D1Database, Fetcher } from "@cloudflare/workers-types/index.ts";
+
+export type Env = {
+  DB: D1Database;
+  ASSETS: Fetcher;
+  /** e.g. https://nobroker-loans.cloudflareaccess.com */
+  ACCESS_TEAM_DOMAIN?: string;
+  /** The Access application's AUD tag. */
+  ACCESS_AUD?: string;
+  /** Local development only (.dev.vars): act as this email without Access. */
+  DEV_EMAIL?: string;
+  /** Comma-separated; overrides ESCALATION_EMAILS. */
+  TICKET_ESCALATION_EMAILS?: string;
+};
+
+/** A refusal the person should see, sent as HTTP 400 with its message. */
+export class UserError extends Error {}
+
+type Person = { id: string; name: string; email: string; role: string; active: number; super_admin: number };
+type Ctx = { env: Env; email: string | null };
+
+type TicketRow = {
+  id: string;
+  number: number;
+  raised_by: string;
+  from_team: TicketTeam;
+  to_team: TicketTeam;
+  category: string;
+  other_text: string | null;
+  case_type: "mis" | "spot" | null;
+  subject: string;
+  description: string;
+  details: string;
+  deadline: number;
+  status: "open" | "closed";
+  waiting_on: "handler" | "raiser";
+  parent_id: string | null;
+  assignee_id: string | null;
+  created_at: number;
+  last_activity_at: number;
+  closed_at: number | null;
+  rating_tat: number | null;
+  rating_quality: number | null;
+  rating_comment: string | null;
+  escalated_at: number | null;
+  escalated_by: string | null;
+  escalation_reason: string | null;
+};
+
+const OVERSIGHT_ROLES = new Set(["leadership", "branding", "staff", "operations"]);
+const canSeeAll = (p: Person) => OVERSIGHT_ROLES.has(p.role) || !!p.super_admin;
+/** Super admin ("God mode"): acts for every ticket team, sees everything, closes any ticket. */
+const ALL_TEAMS: TicketTeam[] = ["crm", "payouts", "banking_alliance", "collections"];
+const myTeams = (p: Person): TicketTeam[] => (p.super_admin ? ALL_TEAMS : teamsOfRole(p.role));
+const link = (id: string) => `#tickets:${id}`;
+const newId = () => crypto.randomUUID();
+
+// ---------- Database helpers ----------
+
+async function all<T>(env: Env, sql: string, ...binds: unknown[]): Promise<T[]> {
+  return (await env.DB.prepare(sql).bind(...binds).all<T>()).results;
+}
+async function one<T>(env: Env, sql: string, ...binds: unknown[]): Promise<T | null> {
+  return env.DB.prepare(sql).bind(...binds).first<T>();
+}
+async function run(env: Env, sql: string, ...binds: unknown[]) {
+  await env.DB.prepare(sql).bind(...binds).run();
+}
+
+async function personByEmail(env: Env, email: string) {
+  return one<Person>(env, "SELECT * FROM people WHERE email = ?", email.toLowerCase());
+}
+
+async function currentPerson(ctx: Ctx) {
+  if (!ctx.email) return null;
+  const p = await personByEmail(ctx.env, ctx.email);
+  return p && p.active ? p : null;
+}
+
+async function requireTicketUser(ctx: Ctx) {
+  const me = await currentPerson(ctx);
+  if (!me) throw new UserError("You do not have access to NB 360.");
+  const teams = myTeams(me);
+  if (!teams.length && !canSeeAll(me)) throw new UserError("Tickets are for CRM, Payouts, Banking Alliance and Collections.");
+  return { me, teams };
+}
+
+/**
+ * Active people on a ticket team. Collections tickets go to Collections; if nobody is set up as
+ * Collections yet, Banking Alliance (its parent function) gets them instead.
+ */
+async function teamMembers(env: Env, team: TicketTeam): Promise<string[]> {
+  const of = async (role: string) =>
+    (await all<{ id: string }>(env, "SELECT id FROM people WHERE role = ? AND active = 1", role)).map((r) => r.id);
+  const ids = await of(team);
+  return ids.length || team !== "collections" ? ids : of("banking_alliance");
+}
+
+/** Top notifications (Wall Kit style): one row per person, shown newest first. */
+async function notify(env: Env, personIds: string[], n: { kind: string; title: string; link: string }) {
+  const ids = [...new Set(personIds)];
+  if (!ids.length) return;
+  const now = Date.now();
+  await env.DB.batch(
+    ids.map((pid) =>
+      env.DB.prepare("INSERT INTO notifications (id, person_id, kind, title, link, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(
+        newId(),
+        pid,
+        n.kind,
+        n.title,
+        n.link,
+        now,
+      ),
+    ),
+  );
+}
+
+async function addMessage(env: Env, ticketId: string, authorId: string, side: "raiser" | "handler", kind: string, body: string) {
+  await run(
+    env,
+    "INSERT INTO ticket_messages (id, ticket_id, author_id, side, kind, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    newId(),
+    ticketId,
+    authorId,
+    side,
+    kind,
+    body,
+    Date.now(),
+  );
+}
+
+async function getTicket(env: Env, id: unknown) {
+  if (typeof id !== "string") throw new UserError("Ticket not found.");
+  return one<TicketRow>(env, "SELECT * FROM tickets WHERE id = ?", id);
+}
+
+function sideOf(t: TicketRow, teams: TicketTeam[], me: Person): "raiser" | "handler" | null {
+  // A super admin acts for every team, so on a ticket they raised themselves they are the raiser.
+  if (me.super_admin && t.raised_by === me.id) return "raiser";
+  if (teams.includes(t.to_team)) return "handler";
+  if (teams.includes(t.from_team)) return "raiser";
+  return null;
+}
+const canView = (t: TicketRow, me: Person, teams: TicketTeam[]) => sideOf(t, teams, me) !== null || canSeeAll(me);
+const detailsOf = (t: TicketRow) => JSON.parse(t.details) as { label: string; value: string }[];
+
+/** A ticket as the list shows it. Names come from one lookup for the whole page. */
+async function summaries(env: Env, rows: TicketRow[]) {
+  if (!rows.length) return [];
+  const personIds = [...new Set(rows.flatMap((t) => [t.raised_by, t.assignee_id]).filter(Boolean))] as string[];
+  const names = new Map(
+    (await all<{ id: string; name: string }>(env, `SELECT id, name FROM people WHERE id IN (${personIds.map(() => "?").join(",")})`, ...personIds)).map(
+      (p) => [p.id, p.name],
+    ),
+  );
+  const ids = rows.map((t) => t.id);
+  const openKids = new Map(
+    (
+      await all<{ parent_id: string; n: number }>(
+        env,
+        `SELECT parent_id, COUNT(*) AS n FROM tickets WHERE status = 'open' AND parent_id IN (${ids.map(() => "?").join(",")}) GROUP BY parent_id`,
+        ...ids,
+      )
+    ).map((r) => [r.parent_id, r.n]),
+  );
+  const now = Date.now();
+  return rows.map((t) => ({
+    _id: t.id,
+    no: ticketNo(t.number),
+    subject: t.subject,
+    category: t.category === "other" ? `Other: ${t.other_text ?? ""}` : categoryLabel(t.from_team, t.to_team, t.category),
+    fromTeam: t.from_team,
+    toTeam: t.to_team,
+    raiserName: names.get(t.raised_by) ?? "?",
+    status: t.status,
+    waitingOn: t.waiting_on,
+    deadline: t.deadline,
+    overdue: t.status === "open" && now > t.deadline,
+    escalated: !!t.escalated_at,
+    escalatedByHand: !!t.escalated_by,
+    assigneeId: t.assignee_id,
+    assigneeName: t.assignee_id ? (names.get(t.assignee_id) ?? "?") : null,
+    createdAt: t.created_at,
+    lastActivityAt: t.last_activity_at,
+    partnerCrmId: detailsOf(t).find((d) => d.label === PARTNER_CRM_LABEL)?.value ?? null,
+    openChildren: openKids.get(t.id) ?? 0,
+    rating: t.rating_tat === null ? null : { tat: t.rating_tat, quality: t.rating_quality ?? 0, comment: t.rating_comment ?? undefined },
+    caseType: t.case_type,
+  }));
+}
+
+type View = "inbox" | "raised" | "mine" | "all";
+
+/** Every ticket this person's teams are on (either side), or every ticket for the oversight roles. */
+async function scope(env: Env, me: Person, teams: TicketTeam[], view: View, status: "open" | "closed" | null) {
+  const st = status ? "status = ?" : "1 = 1";
+  const stBind = status ? [status] : [];
+  const marks = (n: number) => Array(n).fill("?").join(",");
+  if (view === "all") {
+    if (!canSeeAll(me)) throw new UserError("Only the internal team sees every ticket.");
+    return all<TicketRow>(env, `SELECT * FROM tickets WHERE ${st}`, ...stBind);
+  }
+  if (view === "mine") return all<TicketRow>(env, `SELECT * FROM tickets WHERE assignee_id = ? AND ${st}`, me.id, ...stBind);
+  if (!teams.length) return [];
+  const col = view === "inbox" ? "to_team" : "from_team";
+  return all<TicketRow>(env, `SELECT * FROM tickets WHERE ${col} IN (${marks(teams.length)}) AND ${st}`, ...teams, ...stBind);
+}
+
+/** Matches NBLT000012, 12, the subject, or any detail value (LAN ID, retail ID, partner CRM ticket ID…). */
+function matches(t: TicketRow, q: string) {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return true;
+  const num = needle.replace(/^nblt-?0*/, "");
+  if (/^\d+$/.test(num) && Number(num) === t.number) return true;
+  if (t.subject.toLowerCase().includes(needle)) return true;
+  return detailsOf(t).some((d) => d.value.toLowerCase().includes(needle));
+}
+
+/** The raiser, plus their teammates: anyone on the raising team may follow up; only the raiser closes. */
+async function raiserSide(env: Env, t: TicketRow) {
+  const team = await teamMembers(env, t.from_team);
+  return team.includes(t.raised_by) ? team : [t.raised_by, ...team];
+}
+
+async function escalationPeople(env: Env) {
+  const emails = (env.TICKET_ESCALATION_EMAILS?.split(",") ?? ESCALATION_EMAILS).map((e) => e.trim().toLowerCase()).filter(Boolean);
+  const to: string[] = [];
+  for (const email of emails) {
+    const p = await personByEmail(env, email);
+    if (p?.active) to.push(p.id);
+    else console.warn(`Ticket escalation: ${email} is not an active person in NB 360; not notified.`);
+  }
+  return to;
+}
+
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+// ---------- The API ----------
+
+export const handlers = {
+  /** Who is signed in and what they may do. */
+  "people.me": async (ctx: Ctx, _a: Record<string, never>) => {
+    const p = await currentPerson(ctx);
+    if (!p) return { access: false as const, email: ctx.email ?? "" };
+    return {
+      access: true as const,
+      person: { _id: p.id, name: p.name, email: p.email, role: p.role },
+      ticketTeams: myTeams(p),
+      can: { seeAll: canSeeAll(p), superAdmin: !!p.super_admin },
+    };
+  },
+
+  "tickets.list": async (
+    ctx: Ctx,
+    a: { view: View; status?: "open" | "closed"; search?: string; sort?: "deadline" | "updated" | "created"; page?: number; pageSize?: number },
+  ) => {
+    const { me, teams } = await requireTicketUser(ctx);
+    if (!["inbox", "raised", "mine", "all"].includes(a.view)) throw new UserError("Unknown view.");
+    const search = str(a.search).trim();
+    // A search looks through open and closed tickets alike: people search by ID to find old ones.
+    const rows = (await scope(ctx.env, me, teams, a.view, search ? null : a.status === "closed" ? "closed" : "open")).filter((t) =>
+      matches(t, search),
+    );
+    const now = Date.now();
+    const sort = a.sort ?? "deadline";
+    rows.sort((x, y) => {
+      if (sort === "updated") return y.last_activity_at - x.last_activity_at;
+      if (sort === "created") return y.created_at - x.created_at;
+      // Deadline: open before closed, overdue first, then soonest.
+      const open = Number(y.status === "open") - Number(x.status === "open");
+      const late = Number(y.status === "open" && now > y.deadline) - Number(x.status === "open" && now > x.deadline);
+      return open || late || x.deadline - y.deadline;
+    });
+    const pageSize = Math.min(Math.max(Math.floor(a.pageSize ?? 10), 5), 100);
+    const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+    const page = Math.min(Math.max(Math.floor(a.page ?? 1), 1), pages);
+    const slice = rows.slice((page - 1) * pageSize, page * pageSize);
+    return { rows: await summaries(ctx.env, slice), total: rows.length, page, pages, pageSize };
+  },
+
+  /** The tiles above the list. */
+  "tickets.counts": async (ctx: Ctx, _a: Record<string, never>) => {
+    const { me, teams } = await requireTicketUser(ctx);
+    const now = Date.now();
+    const open = teams.length
+      ? [...(await scope(ctx.env, me, teams, "inbox", "open")), ...(await scope(ctx.env, me, teams, "raised", "open"))]
+      : await scope(ctx.env, me, teams, "all", "open");
+    const unique = [...new Map(open.map((t) => [t.id, t])).values()];
+    return {
+      open: unique.length,
+      overdue: unique.filter((t) => now > t.deadline).length,
+      waitingOnMe: unique.filter(
+        (t) => (teams.includes(t.to_team) && t.waiting_on === "handler") || (teams.includes(t.from_team) && t.waiting_on === "raiser"),
+      ).length,
+      mine: (await scope(ctx.env, me, teams, "mine", "open")).length,
+      inbox: unique.filter((t) => teams.includes(t.to_team)).length,
+    };
+  },
+
+  "tickets.get": async (ctx: Ctx, { id }: { id: string }) => {
+    const { me, teams } = await requireTicketUser(ctx);
+    const t = await getTicket(ctx.env, id);
+    if (!t || !canView(t, me, teams)) return null;
+    const messages = await all<{ id: string; author_id: string; side: string; kind: string; body: string; created_at: number; author_name: string | null }>(
+      ctx.env,
+      `SELECT m.*, p.name AS author_name FROM ticket_messages m LEFT JOIN people p ON p.id = m.author_id
+       WHERE m.ticket_id = ? ORDER BY m.created_at`,
+      t.id,
+    );
+    const raiser = await one<Person>(ctx.env, "SELECT * FROM people WHERE id = ?", t.raised_by);
+
+    // Linked tickets, only those this person may see (CRM never sees Payouts' tickets to Banking Alliance).
+    const parent = t.parent_id ? await getTicket(ctx.env, t.parent_id) : null;
+    const children = await all<TicketRow>(ctx.env, "SELECT * FROM tickets WHERE parent_id = ? ORDER BY created_at", t.id);
+    const visibleLinks = [...(parent ? [parent] : []), ...children].filter((l) => canView(l, me, teams));
+    const linked = (await summaries(ctx.env, visibleLinks)).map((s) => ({
+      ...s,
+      relation: (s._id === parent?.id ? "parent" : "child") as "parent" | "child",
+    }));
+
+    const side = sideOf(t, teams, me);
+    const assignable =
+      side === "handler" && t.status === "open"
+        ? await Promise.all(
+            [...new Set([...(await teamMembers(ctx.env, t.to_team)), ...(me.super_admin ? [me.id] : [])])].map(async (pid) => ({
+              _id: pid,
+              name: (await one<{ name: string }>(ctx.env, "SELECT name FROM people WHERE id = ?", pid))?.name ?? "?",
+            })),
+          )
+        : [];
+    const [summary] = await summaries(ctx.env, [t]);
+    return {
+      ticket: {
+        ...summary,
+        description: t.description,
+        details: detailsOf(t),
+        otherText: t.other_text,
+        raisedBy: t.raised_by,
+        raiserEmail: raiser?.email ?? "",
+        createdAt: t.created_at,
+        closedAt: t.closed_at,
+        escalationReason: t.escalation_reason,
+      },
+      messages: messages.map((m) => ({
+        _id: m.id,
+        _creationTime: m.created_at,
+        authorId: m.author_id,
+        side: m.side as "raiser" | "handler",
+        kind: m.kind as "message" | "closed" | "passed_on" | "assigned" | "escalated",
+        body: m.body,
+        authorName: m.author_name ?? "?",
+      })),
+      linked,
+      me: {
+        side,
+        canReply: t.status === "open" && side !== null,
+        canClose: t.status === "open" && (t.raised_by === me.id || !!me.super_admin),
+        canPassOn: t.status === "open" && side === "handler" && t.to_team === "payouts" && t.from_team === "crm",
+        canAssign: assignable.length > 0,
+        canEscalate: t.status === "open" && side !== null && !t.escalated_at,
+        id: me.id,
+      },
+      assignable,
+    };
+  },
+
+  /** What the "Raise a ticket" form offers this person. */
+  "tickets.options": async (ctx: Ctx, _a: Record<string, never>) => {
+    const { teams } = await requireTicketUser(ctx);
+    return teams.map((from) => ({
+      from,
+      label: TEAM_LABEL[from],
+      to: ROUTES[from].map((to) => ({ to, label: TEAM_LABEL[to], categories: categoriesFor(from, to) })),
+    }));
+  },
+
+  "tickets.create": async (
+    ctx: Ctx,
+    a: {
+      fromTeam: TicketTeam;
+      toTeam: TicketTeam;
+      category: string;
+      otherText?: string;
+      caseType?: "mis" | "spot";
+      subject: string;
+      description: string;
+      details: { label: string; value: string }[];
+      deadline: number;
+      parentId?: string;
+    },
+  ) => {
+    const { me, teams } = await requireTicketUser(ctx);
+    if (!teams.includes(a.fromTeam)) throw new UserError(`You can't raise tickets for ${TEAM_LABEL[a.fromTeam] ?? "that team"}.`);
+    if (!ROUTES[a.fromTeam].includes(a.toTeam)) {
+      throw new UserError(`${TEAM_LABEL[a.fromTeam]} raises tickets to ${ROUTES[a.fromTeam].map((t) => TEAM_LABEL[t]).join(" or ")} only.`);
+    }
+    if (!categoriesFor(a.fromTeam, a.toTeam).some((c) => c.key === a.category)) throw new UserError("Choose a query type.");
+    const otherText = str(a.otherText).trim();
+    if (a.category === "other" && !otherText) throw new UserError('Describe the issue for "Other".');
+    const subject = str(a.subject).trim();
+    if (!subject) throw new UserError("Add a subject.");
+    const details = (Array.isArray(a.details) ? a.details : [])
+      .map((d) => ({ label: str(d?.label).trim(), value: str(d?.value).trim() }))
+      .filter((d) => d.label && d.value);
+    if (typeof a.deadline !== "number" || !Number.isFinite(a.deadline)) throw new UserError("Set a deadline.");
+    if (a.deadline < Date.now() - 60_000) throw new UserError("The deadline can't be in the past.");
+    const caseType = a.caseType === "mis" || a.caseType === "spot" ? a.caseType : null;
+
+    let parent: TicketRow | null = null;
+    if (a.parentId) {
+      parent = await getTicket(ctx.env, a.parentId);
+      if (!parent || parent.status !== "open" || parent.to_team !== "payouts" || a.fromTeam !== "payouts" || !teams.includes("payouts")) {
+        throw new UserError("Only Payouts can pass on an open ticket it is handling.");
+      }
+    }
+
+    const now = Date.now();
+    const id = newId();
+    // The number is taken in the same statement as the insert, so two tickets never share one.
+    const row = await one<{ number: number }>(
+      ctx.env,
+      `INSERT INTO tickets (id, number, raised_by, from_team, to_team, category, other_text, case_type, subject, description,
+         details, deadline, status, waiting_on, parent_id, created_at, last_activity_at)
+       VALUES (?, (SELECT COALESCE(MAX(number), 0) + 1 FROM tickets), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', 'handler', ?, ?, ?)
+       RETURNING number`,
+      id,
+      me.id,
+      a.fromTeam,
+      a.toTeam,
+      a.category,
+      a.category === "other" ? otherText : null,
+      caseType,
+      subject,
+      str(a.description).trim(),
+      JSON.stringify(details),
+      a.deadline,
+      parent?.id ?? null,
+      now,
+      now,
+    );
+    const number = row!.number;
+
+    if (parent) {
+      await addMessage(ctx.env, parent.id, me.id, "handler", "passed_on", `Passed on to ${TEAM_LABEL[a.toTeam]}.`);
+      await run(ctx.env, "UPDATE tickets SET last_activity_at = ? WHERE id = ?", now, parent.id);
+    }
+
+    await notify(ctx.env, await teamMembers(ctx.env, a.toTeam), {
+      kind: "ticket.new",
+      title: `${ticketNo(number)} from ${TEAM_LABEL[a.fromTeam]}: ${subject}`,
+      link: link(id),
+    });
+    return id;
+  },
+
+  "tickets.reply": async (ctx: Ctx, { id, body }: { id: string; body: string }) => {
+    const { me, teams } = await requireTicketUser(ctx);
+    const t = await getTicket(ctx.env, id);
+    if (!t) throw new UserError("Ticket not found.");
+    const side = sideOf(t, teams, me);
+    if (!side) throw new UserError("Only the two teams on this ticket can reply.");
+    if (t.status !== "open") throw new UserError("This ticket is closed. Raise a new one.");
+    const text = str(body).trim();
+    if (!text) throw new UserError("Write a reply.");
+    await addMessage(ctx.env, t.id, me.id, side, "message", text);
+    // Nobody picked it up yet: the first person on the handling team to reply owns it.
+    const takeOwner = side === "handler" && !t.assignee_id;
+    await run(
+      ctx.env,
+      "UPDATE tickets SET waiting_on = ?, last_activity_at = ?, assignee_id = ? WHERE id = ?",
+      side === "handler" ? "raiser" : "handler",
+      Date.now(),
+      takeOwner ? me.id : t.assignee_id,
+      t.id,
+    );
+    const to = side === "handler" ? await raiserSide(ctx.env, t) : t.assignee_id ? [t.assignee_id] : await teamMembers(ctx.env, t.to_team);
+    await notify(
+      ctx.env,
+      to.filter((p) => p !== me.id),
+      {
+        kind: "ticket.reply",
+        title: `${ticketNo(t.number)}: ${side === "handler" ? TEAM_LABEL[t.to_team] : TEAM_LABEL[t.from_team]} replied`,
+        link: link(t.id),
+      },
+    );
+    return null;
+  },
+
+  "tickets.close": async (ctx: Ctx, { id, tat, quality, comment }: { id: string; tat: number; quality: number; comment?: string }) => {
+    const { me } = await requireTicketUser(ctx);
+    const t = await getTicket(ctx.env, id);
+    if (!t) throw new UserError("Ticket not found.");
+    if (t.raised_by !== me.id && !me.super_admin) throw new UserError("Only the person who raised this ticket can close it.");
+    if (t.status !== "open") throw new UserError("This ticket is already closed.");
+    for (const s of [tat, quality]) {
+      if (!Number.isInteger(s) || s < 0 || s > 5) throw new UserError("Ratings are whole numbers from 0 to 5.");
+    }
+    const now = Date.now();
+    const note = str(comment).trim() || null;
+    await run(
+      ctx.env,
+      `UPDATE tickets SET status = 'closed', closed_at = ?, last_activity_at = ?, rating_tat = ?, rating_quality = ?, rating_comment = ?
+       WHERE id = ?`,
+      now,
+      now,
+      tat,
+      quality,
+      note,
+      t.id,
+    );
+    await addMessage(ctx.env, t.id, me.id, "raiser", "closed", `Closed. TAT ${tat}/5, quality of resolution ${quality}/5.${note ? ` "${note}"` : ""}`);
+    const to = t.assignee_id ? [t.assignee_id] : await teamMembers(ctx.env, t.to_team);
+    await notify(ctx.env, to.filter((p) => p !== me.id), {
+      kind: "ticket.closed",
+      title: `${ticketNo(t.number)} closed by ${me.name}: TAT ${tat}/5, quality ${quality}/5`,
+      link: link(t.id),
+    });
+    return null;
+  },
+
+  /** Anyone on the handling team picks a ticket up, or gives it to a teammate. No personId = unassign. */
+  "tickets.assign": async (ctx: Ctx, { id, personId }: { id: string; personId?: string }) => {
+    const { me, teams } = await requireTicketUser(ctx);
+    const t = await getTicket(ctx.env, id);
+    if (!t) throw new UserError("Ticket not found.");
+    if (sideOf(t, teams, me) !== "handler") throw new UserError(`Only ${TEAM_LABEL[t.to_team]} assigns this ticket.`);
+    if (t.status !== "open") throw new UserError("This ticket is closed.");
+    const target = personId || null;
+    const selfAsSuperAdmin = target === me.id && !!me.super_admin;
+    if (target && !selfAsSuperAdmin && !(await teamMembers(ctx.env, t.to_team)).includes(target)) {
+      throw new UserError(`Assign it to someone in ${TEAM_LABEL[t.to_team]}.`);
+    }
+    if (target === t.assignee_id) return null;
+    const who = target ? await one<Person>(ctx.env, "SELECT * FROM people WHERE id = ?", target) : null;
+    await run(ctx.env, "UPDATE tickets SET assignee_id = ?, last_activity_at = ? WHERE id = ?", target, Date.now(), t.id);
+    await addMessage(
+      ctx.env,
+      t.id,
+      me.id,
+      "handler",
+      "assigned",
+      !who ? "Unassigned." : who.id === me.id ? "Picked this up." : `Assigned to ${who.name}.`,
+    );
+    if (who && who.id !== me.id) {
+      await notify(ctx.env, [who.id], {
+        kind: "ticket.assigned",
+        title: `${ticketNo(t.number)} assigned to you by ${me.name}: ${t.subject}`,
+        link: link(t.id),
+      });
+    }
+    return null;
+  },
+
+  /** Either team on the ticket escalates it by hand, with a reason, before the 3-day job would. Once per ticket. */
+  "tickets.escalate": async (ctx: Ctx, { id, reason }: { id: string; reason: string }) => {
+    const { me, teams } = await requireTicketUser(ctx);
+    const t = await getTicket(ctx.env, id);
+    if (!t) throw new UserError("Ticket not found.");
+    const side = sideOf(t, teams, me);
+    if (!side) throw new UserError("Only the two teams on this ticket can escalate it.");
+    if (t.status !== "open") throw new UserError("This ticket is closed.");
+    if (t.escalated_at) throw new UserError("This ticket has already been escalated.");
+    const why = str(reason).trim();
+    if (!why) throw new UserError("Say why you are escalating.");
+    const now = Date.now();
+    await run(
+      ctx.env,
+      "UPDATE tickets SET escalated_at = ?, escalated_by = ?, escalation_reason = ?, last_activity_at = ? WHERE id = ?",
+      now,
+      me.id,
+      why,
+      now,
+      t.id,
+    );
+    await addMessage(ctx.env, t.id, me.id, side, "escalated", `Escalated: ${why}`);
+    const others = [
+      ...(t.assignee_id ? [t.assignee_id] : await teamMembers(ctx.env, t.to_team)),
+      ...(side === "handler" ? await teamMembers(ctx.env, t.from_team) : []),
+    ];
+    await notify(
+      ctx.env,
+      [...(await escalationPeople(ctx.env)), ...others].filter((p) => p !== me.id),
+      {
+        kind: "ticket.escalated",
+        title: `${ticketNo(t.number)} escalated by ${me.name} (${TEAM_LABEL[t.from_team]} → ${TEAM_LABEL[t.to_team]}): ${why}`,
+        link: link(t.id),
+      },
+    );
+    return null;
+  },
+
+  /** The signed-in person's notifications, newest first (last in, first out). */
+  "notifications.mine": async (ctx: Ctx, { limit }: { limit?: number }) => {
+    const me = await currentPerson(ctx);
+    if (!me) throw new UserError("You do not have access to NB 360.");
+    const n = Math.min(Math.max(Math.floor(limit ?? 20), 1), 50);
+    const unread = await one<{ n: number }>(ctx.env, "SELECT COUNT(*) AS n FROM notifications WHERE person_id = ? AND read_at IS NULL", me.id);
+    const items = await all<{ id: string; created_at: number; kind: string | null; title: string; link: string; read_at: number | null }>(
+      ctx.env,
+      "SELECT * FROM notifications WHERE person_id = ? ORDER BY created_at DESC LIMIT ?",
+      me.id,
+      n,
+    );
+    return {
+      unread: unread?.n ?? 0,
+      items: items.map((r) => ({ _id: r.id, at: r.created_at, kind: r.kind, title: r.title, link: r.link, read: r.read_at !== null })),
+    };
+  },
+
+  "notifications.markRead": async (ctx: Ctx, { id }: { id?: string }) => {
+    const me = await currentPerson(ctx);
+    if (!me) throw new UserError("You do not have access to NB 360.");
+    if (id) await run(ctx.env, "UPDATE notifications SET read_at = ? WHERE id = ? AND person_id = ? AND read_at IS NULL", Date.now(), id, me.id);
+    else await run(ctx.env, "UPDATE notifications SET read_at = ? WHERE person_id = ? AND read_at IS NULL", Date.now(), me.id);
+    return null;
+  },
+};
+
+export type Handlers = typeof handlers;
+
+/** Hourly: open tickets 3 days past their deadline notify the escalation people, once per ticket. */
+export async function escalateOverdue(env: Env) {
+  const cutoff = Date.now() - ESCALATE_AFTER_MS;
+  const pending = await all<TicketRow>(
+    env,
+    "SELECT * FROM tickets WHERE status = 'open' AND deadline < ? AND escalated_at IS NULL",
+    cutoff,
+  );
+  if (!pending.length) return 0;
+  const to = await escalationPeople(env);
+  for (const t of pending) {
+    const days = Math.floor((Date.now() - t.deadline) / 86_400_000);
+    await notify(env, to, {
+      kind: "ticket.escalated",
+      title: `${ticketNo(t.number)} is ${days} days past its deadline (${TEAM_LABEL[t.from_team]} → ${TEAM_LABEL[t.to_team]}): ${t.subject}`,
+      link: link(t.id),
+    });
+    await run(env, "UPDATE tickets SET escalated_at = ? WHERE id = ?", Date.now(), t.id);
+  }
+  return pending.length;
+}

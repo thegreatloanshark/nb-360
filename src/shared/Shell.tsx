@@ -17,7 +17,6 @@ import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { api } from "../../convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import "./styles.css";
-import { TopNotifications } from "./TopNotifications";
 import { installInspectDeterrent } from "./deterrent";
 
 // Every page of both apps goes through this module, so the deterrent covers them all.
@@ -40,8 +39,6 @@ type Config = {
   name: string;
   /** Sign-in line and the no-access message. */
   who: string;
-  /** Show the Wall Kit-style top notifications (NB 360). */
-  notifications?: boolean;
   /** Where the other app lives, for the switch link. Leave out for a standalone app. */
   otherUrl?: string;
   otherName?: string;
@@ -173,7 +170,6 @@ function Signed(cfg: Config) {
           <UserButton />
         </div>
       </header>
-      {cfg.notifications && <TopNotifications />}
       {visible.length > 1 && (
         <nav className="tabs" role="tablist">
           {visible.map((t) => (

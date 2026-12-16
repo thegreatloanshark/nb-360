@@ -9,7 +9,6 @@ import {
   hasApp,
   requireThat,
 } from "./lib/access";
-import { teamsOfRole } from "./lib/ticketRules";
 
 /** Who is signed in, whether they may open this app, and what they may do in it. */
 export const me = query({
@@ -24,7 +23,6 @@ export const me = query({
       access: true as const,
       person: { _id: p._id, name: p.name, email: p.email, role: p.role, vertical: p.vertical },
       otherApp: hasApp(p, app === "nb360" ? "vh360" : "nb360"),
-      ticketTeams: teamsOfRole(p.role),
       can: {
         seeAll: canSeeAll(p),
         editTemplates: canEditTemplates(p),
