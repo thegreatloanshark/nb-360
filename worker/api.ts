@@ -20,10 +20,12 @@ import type { D1Database } from "@cloudflare/workers-types/index.ts";
 
 export type Env = {
   DB: D1Database;
-  /** e.g. https://nobroker-loans.cloudflareaccess.com */
-  ACCESS_TEAM_DOMAIN?: string;
-  /** The Access application's AUD tag. */
-  ACCESS_AUD?: string;
+  /** The Clerk app's issuer, e.g. https://evolved-snail-2041.clerk.accounts.dev */
+  CLERK_ISSUER?: string;
+  /** Secret (wrangler secret / dashboard): the Clerk app's secret key, used only to send invitations. */
+  CLERK_SECRET_KEY?: string;
+  /** Where an invitation lands: this site's sign-up page. */
+  APP_URL?: string;
   /** Local development only (.dev.vars): act as this email without Access. */
   DEV_EMAIL?: string;
   /** Comma-separated; overrides ESCALATION_EMAILS. */
@@ -33,7 +35,18 @@ export type Env = {
 /** A refusal the person should see, sent as HTTP 400 with its message. */
 export class UserError extends Error {}
 
-type Person = { id: string; name: string; email: string; role: string; active: number; super_admin: number };
+type Person = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  active: number;
+  super_admin: number;
+  created_at: number;
+  invited_at: number | null;
+  invite_expires_at: number | null;
+  joined_at: number | null;
+};
 type Ctx = { env: Env; email: string | null };
 
 type TicketRow = {
@@ -259,6 +272,7 @@ export const handlers = {
   "people.me": async (ctx: Ctx, _a: Record<string, never>) => {
     const p = await currentPerson(ctx);
     if (!p) return { access: false as const, email: ctx.email ?? "" };
+    if (!p.joined_at) await run(ctx.env, "UPDATE people SET joined_at = ? WHERE id = ?", Date.now(), p.id);
     return {
       access: true as const,
       person: { _id: p.id, name: p.name, email: p.email, role: p.role },
@@ -633,7 +647,113 @@ export const handlers = {
   },
 };
 
-export type Handlers = typeof handlers;
+// ---------- People (super admin) ----------
+
+const ROLES = ["crm", "payouts", "banking_alliance", "collections", "branding", "leadership", "staff", "operations"] as const;
+const INVITE_DAYS = 15;
+
+async function requireSuperAdmin(ctx: Ctx) {
+  const me = await currentPerson(ctx);
+  if (!me?.super_admin) throw new UserError("Only the super admin manages people.");
+  return me;
+}
+
+/** One Clerk invitation email per person, valid for 15 days. Clerk refuses a second one for the same email. */
+async function sendInvite(env: Env, email: string) {
+  if (!env.CLERK_SECRET_KEY) throw new UserError("Invitations aren't set up yet: the Clerk secret key is missing on the Worker.");
+  const res = await fetch("https://api.clerk.com/v1/invitations", {
+    method: "POST",
+    headers: { authorization: `Bearer ${env.CLERK_SECRET_KEY}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      email_address: email,
+      expires_in_days: INVITE_DAYS,
+      notify: true,
+      redirect_url: `${env.APP_URL ?? ""}/sign-up`,
+    }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { id?: string; errors?: { code?: string; long_message?: string; message?: string }[] };
+  if (!res.ok) {
+    const e = body.errors?.[0];
+    if (e?.code === "duplicate_record") throw new UserError(`${email} already has an account or an invitation, so no new invite was sent.`);
+    throw new UserError(`Clerk didn't send the invite: ${e?.long_message ?? e?.message ?? res.status}`);
+  }
+  return body.id ?? null;
+}
+
+export const peopleHandlers = {
+  "people.list": async (ctx: Ctx, _a: Record<string, never>) => {
+    await requireSuperAdmin(ctx);
+    const rows = await all<Person>(ctx.env, "SELECT * FROM people ORDER BY active DESC, name");
+    const now = Date.now();
+    return rows.map((p) => ({
+      _id: p.id,
+      name: p.name,
+      email: p.email,
+      role: p.role,
+      active: !!p.active,
+      superAdmin: !!p.super_admin,
+      status: p.joined_at
+        ? ("joined" as const)
+        : p.invite_expires_at && p.invite_expires_at > now
+          ? ("invited" as const)
+          : p.invited_at
+            ? ("expired" as const)
+            : ("not_invited" as const),
+      invitedAt: p.invited_at,
+      inviteExpiresAt: p.invite_expires_at,
+      joinedAt: p.joined_at,
+    }));
+  },
+
+  /** Adds a person and sends their one Clerk invitation (15 days, no resend). */
+  "people.add": async (ctx: Ctx, a: { name: string; email: string; role: string }) => {
+    await requireSuperAdmin(ctx);
+    const name = str(a.name).trim();
+    const email = str(a.email).trim().toLowerCase();
+    if (!name) throw new UserError("Add a name.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new UserError("Enter a valid email.");
+    if (!ROLES.includes(a.role as (typeof ROLES)[number])) throw new UserError("Choose a team or role.");
+    if (await personByEmail(ctx.env, email)) throw new UserError(`${email} is already in NB 360.`);
+    const id = newId();
+    const now = Date.now();
+    await run(ctx.env, "INSERT INTO people (id, name, email, role, active, super_admin, created_at) VALUES (?, ?, ?, ?, 1, 0, ?)", id, name, email, a.role, now);
+    try {
+      const invitationId = await sendInvite(ctx.env, email);
+      await run(
+        ctx.env,
+        "UPDATE people SET invited_at = ?, invite_expires_at = ?, clerk_invitation_id = ? WHERE id = ?",
+        now,
+        now + INVITE_DAYS * 86_400_000,
+        invitationId,
+        id,
+      );
+      return { invited: true };
+    } catch (e) {
+      // Already has a Clerk account (e.g. added before): they can sign in straight away.
+      if (e instanceof UserError && e.message.includes("already has an account")) return { invited: false, note: e.message };
+      await run(ctx.env, "DELETE FROM people WHERE id = ?", id);
+      throw e;
+    }
+  },
+
+  "people.update": async (ctx: Ctx, a: { id: string; role?: string; active?: boolean }) => {
+    const me = await requireSuperAdmin(ctx);
+    const p = await one<Person>(ctx.env, "SELECT * FROM people WHERE id = ?", str(a.id));
+    if (!p) throw new UserError("Person not found.");
+    if (p.id === me.id) throw new UserError("You can't change your own access.");
+    if (a.role !== undefined && !ROLES.includes(a.role as (typeof ROLES)[number])) throw new UserError("Choose a team or role.");
+    await run(
+      ctx.env,
+      "UPDATE people SET role = ?, active = ? WHERE id = ?",
+      a.role ?? p.role,
+      a.active === undefined ? p.active : a.active ? 1 : 0,
+      p.id,
+    );
+    return null;
+  },
+};
+
+export type Handlers = typeof handlers & typeof peopleHandlers;
 
 /** Hourly: open tickets 3 days past their deadline notify the escalation people, once per ticket. */
 export async function escalateOverdue(env: Env) {

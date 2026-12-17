@@ -14,7 +14,12 @@ export type Fn<N extends Name> = { name: N };
 export type Id<_T extends string> = string;
 
 export const api = {
-  people: { me: { name: "people.me" } as Fn<"people.me"> },
+  people: {
+    me: { name: "people.me" } as Fn<"people.me">,
+    list: { name: "people.list" } as Fn<"people.list">,
+    add: { name: "people.add" } as Fn<"people.add">,
+    update: { name: "people.update" } as Fn<"people.update">,
+  },
   tickets: {
     list: { name: "tickets.list" } as Fn<"tickets.list">,
     counts: { name: "tickets.counts" } as Fn<"tickets.counts">,
@@ -38,16 +43,22 @@ export class ApiError extends Error {
   }
 }
 
+/** Clerk's session token for each call; set once by the app when Clerk has loaded. */
+let getToken: () => Promise<string | null> = async () => null;
+export const setTokenGetter = (fn: () => Promise<string | null>) => {
+  getToken = fn;
+};
+
 export async function call<N extends Name>(name: N, args: ArgsOf<N>): Promise<ResultOf<N>> {
+  const token = await getToken();
   const res = await fetch(`/api/${name}`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(args ?? {}),
     credentials: "same-origin",
   });
-  // Access's session ran out: it answers with its own sign-in page instead of JSON.
   const body = res.headers.get("content-type")?.includes("application/json") ? await res.json() : null;
-  if (!body) throw new ApiError("Your sign-in has expired. Reload the page to sign in again.", 401);
+  if (!body) throw new ApiError("Something went wrong. Reload the page.", res.status);
   if (!res.ok) throw new ApiError(body.error ?? "Something went wrong.", res.status);
   return body.data;
 }

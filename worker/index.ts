@@ -1,11 +1,12 @@
 /**
  * NB 360 on Cloudflare: this Worker serves the app (the built page, embedded at build time) and its API
- * (POST /api/<function>), and runs the hourly ticket escalation. Cloudflare Access sits in front of
- * the whole site: people sign in with a one-time code sent to their email, and Access passes the
- * signed-in email to the Worker in a signed token, which is checked here.
+ * (POST /api/<function>), and runs the hourly ticket escalation. People sign in with Clerk (the
+ * "NB360" app, invite-only); every API call carries Clerk's short-lived session token, checked here.
  */
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { type Env, UserError, escalateOverdue, handlers } from "./api";
+import { type Env, UserError, escalateOverdue, handlers as ticketHandlers, peopleHandlers } from "./api";
+
+const handlers = { ...ticketHandlers, ...peopleHandlers };
 import { ASSETS } from "./assets.gen";
 
 /** The built page. Hashed files under /assets/ never change; anything else unknown is the app itself. */
@@ -24,17 +25,20 @@ function page(path: string) {
 
 let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 
-/** The signed-in email, from Cloudflare Access's token. Null when there is none or it doesn't check out. */
+/** The signed-in email, from Clerk's session token. Null when there is none or it doesn't check out. */
 async function signedInEmail(req: Request, env: Env): Promise<string | null> {
   if (env.DEV_EMAIL) return req.headers.get("x-dev-email") || env.DEV_EMAIL; // local development only
-  const token = req.headers.get("cf-access-jwt-assertion");
-  if (!token || !env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return null;
+  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token || !env.CLERK_ISSUER) return null;
   try {
-    jwks ??= createRemoteJWKSet(new URL(`${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`));
-    const { payload } = await jwtVerify(token, jwks, { issuer: env.ACCESS_TEAM_DOMAIN, audience: env.ACCESS_AUD });
+    jwks ??= createRemoteJWKSet(new URL(`${env.CLERK_ISSUER}/.well-known/jwks.json`));
+    const { payload } = await jwtVerify(token, jwks, { issuer: env.CLERK_ISSUER, clockTolerance: 5 });
+    // The token must have been issued to this site (Clerk puts the page's origin in azp).
+    const origin = new URL(req.url).origin;
+    if (payload.azp && payload.azp !== origin) return null;
     return typeof payload.email === "string" ? payload.email.toLowerCase() : null;
   } catch (e) {
-    console.warn("Access token rejected:", (e as Error).message);
+    console.warn("Clerk token rejected:", (e as Error).message);
     return null;
   }
 }

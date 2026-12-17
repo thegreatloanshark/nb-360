@@ -3,7 +3,7 @@
 Two apps from one repo and one `convex/` codebase, each deployed to its own Convex project:
 
 - **VH360** (`apps/vh360`, app id `vh360`): what Vertical Heads use: their referral milestones and payouts, their feed, and (later) creative requests. Branding and leadership also manage the email templates and outbox here.
-- **NB 360** (`apps/nb360`): **standalone, on Cloudflare, and for now only the query ticketing system** (Tickets and its top notifications) for CRM, Payouts, Banking Alliance and Collections. One Worker (`worker/`) serves the page and its API, tickets live in a D1 database (`migrations/`), and Cloudflare Access signs people in with a one-time code sent to their email. It does not use Convex, Clerk or Vercel. See [NB 360 on Cloudflare](#nb-360-on-cloudflare).
+- **NB 360** (`apps/nb360`): **standalone, on Cloudflare, and for now only the query ticketing system** (Tickets and its top notifications) for CRM, Payouts, Banking Alliance and Collections. One Worker (`worker/`) serves the page and its API, tickets live in a D1 database (`migrations/`), and People sign in with Clerk (the "NB360" app): invite-only, an emailed code, 30-day sessions. Notifications are in-app only. It does not use Convex or Vercel. See [NB 360 on Cloudflare](#nb-360-on-cloudflare).
 
 VH360 is a tile on the [NB Hub](https://github.com/thegreatloanshark/nb-hub) with its own Vercel project. Screens live once in `src/screens`.
 
@@ -69,12 +69,14 @@ Small additions to v2, marked `v2+` in the schema: `people.superAdmin`, a `super
 
 Live at https://nb360.nbloans.workers.dev (Worker `nb360`, D1 database `nb360`).
 
-- **Sign-in**: Cloudflare Access (Zero Trust) sits in front of the whole site, with the One-time PIN login method. The Worker checks Access's signed token (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` in `wrangler.jsonc`) and then looks the email up in `people`; anyone not there, or inactive, sees "No access".
+- **Sign-in**: Clerk app "NB360" (`evolved-snail-2041`), sign-up mode Restricted (invite-only), sessions last 30 days. The page sends Clerk's session token with every API call; the Worker checks it (`CLERK_ISSUER` in `wrangler.jsonc`) and looks the email up in `people`; anyone not there, or removed, sees "No access".
+- **Invites**: the super admin's People tab adds a person and sends one Clerk invitation, valid 15 days, never resent. It needs the Worker secret `CLERK_SECRET_KEY` (Clerk → NB360 → API keys → Secret key), set in Cloudflare → Workers → nb360 → Settings → Variables and Secrets.
+- **Notifications**: in the app only (strip and bell); no emails.
 - **Roles**: `crm`, `payouts`, `banking_alliance` (also covers Collections), `collections` act for their team. `branding`, `leadership`, `staff`, `operations` see every ticket. **Super admin** (`super_admin = 1`, "God mode") acts for every team: raises from any team, replies, assigns, passes on, escalates, and closes any ticket.
 - **Live updates**: screens re-read every 15 seconds, when the tab is focused again, and right after any change.
 - **Escalation**: a cron at minute 17 of every hour notifies the escalation people about open tickets 3 days past their deadline.
 
-Add or change people (D1 console, or the terminal):
+People are normally added from the People tab. From the terminal (no invite is sent):
 ```bash
 npx wrangler d1 execute nb360 --remote --command "INSERT INTO people (id, name, email, role, active, super_admin, created_at) VALUES ('p_' || lower(hex(randomblob(8))), 'Name', 'name@nobroker.in', 'payouts', 1, 0, unixepoch() * 1000)"
 ```
@@ -82,7 +84,7 @@ npx wrangler d1 execute nb360 --remote --command "INSERT INTO people (id, name, 
 Develop and deploy:
 ```bash
 npm run db:migrate:local      # local D1
-npm run dev:nb360             # builds the page, then wrangler dev on :8787 (.dev.vars: DEV_EMAIL="you@nobroker.in")
+npm run dev:nb360             # builds the page, then wrangler dev on :8787 (.dev.vars: DEV_EMAIL="you@nobroker.in" skips sign-in on the API)
 npm run db:migrate            # remote D1
 npm run deploy:nb360
 ```

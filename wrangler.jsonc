@@ -11,8 +11,9 @@
   // Tickets still open 3 days past their deadline notify the escalation people.
   "triggers": { "crons": ["17 * * * *"] },
   "vars": {
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": ""
+    // The Clerk app "NB360". Its secret key is a Worker secret: CLERK_SECRET_KEY (used to send invites).
+    "CLERK_ISSUER": "https://evolved-snail-2041.clerk.accounts.dev",
+    "APP_URL": "https://nb360.nbloans.workers.dev"
   },
   "observability": { "enabled": true },
   // Only the one address, which Cloudflare Access protects; no per-version preview addresses that would skip it.

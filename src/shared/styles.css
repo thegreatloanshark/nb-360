@@ -174,3 +174,4 @@ label.inline select { width: auto; }
 .assign { display: flex; gap: 8px; }
 .assign select { flex: 1; min-width: 0; }
 .btn.danger { color: var(--red); border-color: var(--red); }
+.alert.ok { background: #e8f6ee; color: #146c3a; }
