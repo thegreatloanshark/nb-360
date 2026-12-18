@@ -1,21 +1,183 @@
-import { mount } from "../../src/shared/Shell";
+import React, { useEffect, useState } from "react";
+import ReactDOM from "react-dom/client";
+import { ClerkProvider, Show, SignIn, SignUp, useAuth, useClerk } from "@clerk/react";
+import "../../src/shared/styles.css";
+import { installInspectDeterrent } from "../../src/shared/deterrent";
+import { api, setTokenGetter, useQuery } from "../../src/nb360/data";
+import { TopNotifications } from "../../src/nb360/TopNotifications";
+import { People } from "../../src/nb360/People";
 import { Tickets } from "../../src/screens/Tickets";
 
 /**
- * NB 360: a standalone app, independent of the NB Hub. For now it is only the query
- * ticketing system between CRM, Payouts, Banking Alliance and Collections.
+ * NB 360: a standalone app on Cloudflare, independent of the NB Hub. For now it is only the query
+ * ticketing system between CRM, Payouts, Banking Alliance and Collections. Sign-in is Clerk (the
+ * "NB360" app): invite-only, an emailed code, 30-day sessions. Notifications are in-app only.
  */
-mount({
-  app: "nb360",
-  name: "NB 360",
-  who: "NB 360 is for CRM, Payouts, Banking Alliance and Collections.",
-  notifications: true,
-  tabs: (me) => [
-    {
-      id: "tickets",
-      label: "Tickets",
-      show: me.ticketTeams.length > 0 || me.can.seeAll,
-      render: () => <Tickets teams={me.ticketTeams} seeAll={me.can.seeAll} />,
-    },
-  ],
-});
+installInspectDeterrent();
+
+const WHO = "NB 360 is for CRM, Payouts, Banking Alliance and Collections.";
+
+/** Clerk's session token goes with every API call. */
+function TokenBridge({ children }: { children: React.ReactNode }) {
+  const { getToken, isLoaded } = useAuth();
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!isLoaded) return;
+    setTokenGetter(() => getToken());
+    setReady(true);
+  }, [getToken, isLoaded]);
+  return ready ? <>{children}</> : <Centered>Loading…</Centered>;
+}
+
+function SignOut() {
+  const { signOut } = useClerk();
+  return (
+    <button className="btn" onClick={() => void signOut({ redirectUrl: "/" })}>
+      Sign out
+    </button>
+  );
+}
+
+function GoHome() {
+  useEffect(() => location.replace("/"), []);
+  return <Centered>Loading…</Centered>;
+}
+
+function Root() {
+  // An invitation email lands on /sign-up; Clerk reads the invite from the link.
+  if (location.pathname.startsWith("/sign-up")) {
+    return (
+      <>
+        <Show when="signed-out">
+          <Centered>
+            <SignUp routing="path" path="/sign-up" signInUrl="/" forceRedirectUrl="/" />
+          </Centered>
+        </Show>
+        <Show when="signed-in">
+          <GoHome />
+        </Show>
+      </>
+    );
+  }
+  return (
+    <>
+      <Show when="signed-out">
+        <Centered>
+          <h1>NB 360</h1>
+          <p className="muted">
+            {WHO} Sign in with the email you were invited with.
+          </p>
+          <SignIn routing="hash" withSignUp={false} forceRedirectUrl="/" />
+        </Centered>
+      </Show>
+      <Show when="signed-in">
+        <TokenBridge>
+          <App />
+        </TokenBridge>
+      </Show>
+    </>
+  );
+}
+
+function App() {
+  const me = useQuery(api.people.me);
+  const [page, setPage] = useState<"tickets" | "people">(() => (location.hash === "#people" ? "people" : "tickets"));
+  useEffect(() => {
+    const onHash = () => setPage(location.hash === "#people" ? "people" : "tickets");
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  if (me === undefined) return <Centered>Loading…</Centered>;
+  if (!me.access) {
+    return (
+      <Centered>
+        <h1>No access to NB 360</h1>
+        <p className="muted">
+          {me.email} has not been given NB 360. {WHO}
+        </p>
+        <SignOut />
+      </Centered>
+    );
+  }
+  if (!me.ticketTeams.length && !me.can.seeAll) {
+    return (
+      <Centered>
+        <h1>Nothing to show yet</h1>
+        <p className="muted">
+          {me.person.name}, your role ({me.person.role.replace("_", " ")}) has nothing in NB 360. {WHO}
+        </p>
+        <SignOut />
+      </Centered>
+    );
+  }
+  const people = me.can.superAdmin && page === "people";
+  return (
+    <div className="app">
+      <header className="top">
+        <div>
+          <div className="eyebrow">NB 360</div>
+          <div className="who">
+            {me.person.name} ·{" "}
+            <span className="muted">{me.can.superAdmin ? "super admin" : me.person.role.replace("_", " ")}</span>
+          </div>
+        </div>
+        <div className="top-right">
+          <span className="muted small">{me.person.email}</span>
+          <SignOut />
+        </div>
+      </header>
+      <TopNotifications />
+      {me.can.superAdmin && (
+        <nav className="tabs" role="tablist">
+          {(["tickets", "people"] as const).map((id) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={page === id}
+              className={page === id ? "tab on" : "tab"}
+              onClick={() => (location.hash = id)}
+            >
+              {id === "tickets" ? "Tickets" : "People"}
+            </button>
+          ))}
+        </nav>
+      )}
+      <main>{people ? <People /> : <Tickets teams={me.ticketTeams} seeAll={me.can.seeAll} />}</main>
+    </div>
+  );
+}
+
+function Centered({ children }: { children: React.ReactNode }) {
+  return <div className="centered">{children}</div>;
+}
+
+/** Shows a failed read instead of a blank page. */
+class Boundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <Centered>
+        <h1>Couldn't load NB 360</h1>
+        <p className="muted">{this.state.error.message}</p>
+        <button className="btn primary" onClick={() => location.reload()}>
+          Reload
+        </button>
+      </Centered>
+    );
+  }
+}
+
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <Boundary>
+      <ClerkProvider publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string} afterSignOutUrl="/">
+        <Root />
+      </ClerkProvider>
+    </Boundary>
+  </React.StrictMode>,
+);

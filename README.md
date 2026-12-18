@@ -3,7 +3,7 @@
 Two apps from one repo and one `convex/` codebase, each deployed to its own Convex project:
 
 - **VH360** (`apps/vh360`, app id `vh360`): what Vertical Heads use: their referral milestones and payouts, their feed, and (later) creative requests. Branding and leadership also manage the email templates and outbox here.
-- **NB 360** (`apps/nb360`, app id `nb360`): **standalone, independent of the NB Hub, and for now only the query ticketing system** (Tickets and its top notifications) for CRM, Payouts, Banking Alliance and Collections. It has its own Convex project, its own Clerk app ("NB360") and its own Vercel project, and no Hub bar or tile. VHs cannot open it. The other screens (feed, milestones, payout approvals, templates, outbox) stay in the code for VH360 and are not shown in NB 360.
+- **NB 360** (`apps/nb360`): **standalone, on Cloudflare, and for now only the query ticketing system** (Tickets and its top notifications) for CRM, Payouts, Banking Alliance and Collections. One Worker (`worker/`) serves the page and its API, tickets live in a D1 database (`migrations/`), and People sign in with Clerk (the "NB360" app): invite-only, an emailed code, 30-day sessions. Notifications are in-app only. It does not use Convex or Vercel. See [NB 360 on Cloudflare](#nb-360-on-cloudflare).
 
 VH360 is a tile on the [NB Hub](https://github.com/thegreatloanshark/nb-hub) with its own Vercel project. Screens live once in `src/screens`.
 
@@ -65,7 +65,32 @@ It is a deterrent, not security: anyone determined can still see what the browse
 
 Small additions to v2, marked `v2+` in the schema: `people.superAdmin`, a `super_admin` approval gate, and `error`, `attempts`, `leaseUntil` on `emailSends`.
 
-## Set up
+## NB 360 on Cloudflare
+
+Live at https://nb360.nbloans.workers.dev (Worker `nb360`, D1 database `nb360`).
+
+- **Sign-in**: Clerk app "NB360" (`evolved-snail-2041`), sign-up mode Restricted (invite-only), sessions last 30 days. The page sends Clerk's session token with every API call; the Worker checks it (`CLERK_ISSUER` in `wrangler.jsonc`) and looks the email up in `people`; anyone not there, or removed, sees "No access".
+- **Invites**: the super admin's People tab adds a person and sends one Clerk invitation, valid 15 days, never resent. It needs the Worker secret `CLERK_SECRET_KEY` (Clerk → NB360 → API keys → Secret key), set in Cloudflare → Workers → nb360 → Settings → Variables and Secrets.
+- **Notifications**: in the app only (strip and bell); no emails.
+- **Roles**: `crm`, `payouts`, `banking_alliance` (also covers Collections), `collections` act for their team. `branding`, `leadership`, `staff`, `operations` see every ticket. **Super admin** (`super_admin = 1`, "God mode") acts for every team: raises from any team, replies, assigns, passes on, escalates, and closes any ticket.
+- **Live updates**: screens re-read every 15 seconds, when the tab is focused again, and right after any change.
+- **Escalation**: a cron at minute 17 of every hour notifies the escalation people about open tickets 3 days past their deadline.
+
+People are normally added from the People tab. From the terminal (no invite is sent):
+```bash
+npx wrangler d1 execute nb360 --remote --command "INSERT INTO people (id, name, email, role, active, super_admin, created_at) VALUES ('p_' || lower(hex(randomblob(8))), 'Name', 'name@nobroker.in', 'payouts', 1, 0, unixepoch() * 1000)"
+```
+
+Develop and deploy:
+```bash
+npm run db:migrate:local      # local D1
+npm run dev:nb360             # builds the page, then wrangler dev on :8787 (.dev.vars: DEV_EMAIL="you@nobroker.in" skips sign-in on the API)
+npm run db:migrate            # remote D1
+npm run deploy:nb360
+```
+The built page is embedded into the Worker (`scripts/embed-assets.mjs`), so a deploy is a single script upload.
+
+## Set up (VH360)
 
 1. **Convex**: `npx convex dev` (log in, create the project `nb-core`). For production: `npx convex deploy`.
 2. **Clerk**: create an application (Google sign-in, restricted to the NoBroker domain), add a JWT template named `convex`, and in Convex set:
@@ -88,7 +113,7 @@ Small additions to v2, marked `v2+` in the schema: `people.superAdmin`, a `super
    npx convex run setup:addPerson '{"name":"Adityaman Patra","email":"adityaman.patra@nobroker.in","role":"leadership"}'
    ```
    VHs get VH360 only; everyone else gets NB 360 and VH360. Pass `"apps":["vh360"]` to choose, or `"access":false` to remove both. The eight starter templates are drafts: Branding edits each one and sends it for approval.
-6. **Vercel, NB 360** (project `nb-360`, nbloans-nb360.vercel.app, framework Vite):
+6. **Vercel, NB 360 (retired; NB 360 now runs on Cloudflare)** (project `nb-360`, nbloans-nb360.vercel.app, framework Vite):
    - Build command: `npx convex deploy --cmd 'npm run typecheck && npm run build:nb360' --cmd-url-env-var-name VITE_CONVEX_URL` (deploys the NB 360 Convex project and passes its address to the build)
    - Output directory: `dist/nb360`
    - Environment variables: `CONVEX_DEPLOY_KEY` (Sensitive, Production; the NB 360 Convex project's production deploy key) and `VITE_CLERK_PUBLISHABLE_KEY` (the "NB360" Clerk app).

@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery } from "convex/react";
-import { api } from "../../convex/_generated/api";
-import type { Id } from "../../convex/_generated/dataModel";
-import { DETAIL_CHECKLIST, TEAM_LABEL, type TicketTeam, endOfDayIst } from "../../convex/lib/ticketRules";
+import { api, useMutation, useQuery, type Id } from "../nb360/data";
+import { DETAIL_CHECKLIST, TEAM_LABEL, type TicketTeam, endOfDayIst } from "../nb360/ticketRules";
 import { Empty, Pill, errText, fmtDate, fmtTime } from "../shared/ui";
 
 type View = "inbox" | "raised" | "mine" | "all";

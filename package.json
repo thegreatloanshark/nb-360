@@ -5,26 +5,32 @@
   "scripts": {
     "dev": "vite --mode vh360",
     "dev:vh360": "vite --mode vh360",
-    "dev:nb360": "vite --mode nb360",
+    "dev:nb360": "npm run build:nb360 && wrangler dev",
     "dev:convex": "convex dev",
     "build": "npm run typecheck && vite build --mode vh360 && vite build --mode nb360",
     "build:vh360": "vite build --mode vh360",
-    "build:nb360": "vite build --mode nb360",
-    "typecheck": "tsc -p . && tsc -p convex"
+    "build:nb360": "vite build --mode nb360 && node scripts/embed-assets.mjs",
+    "typecheck": "tsc -p . && tsc -p convex && tsc -p worker",
+    "deploy:nb360": "npm run build:nb360 && npm run typecheck && wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply nb360 --local",
+    "db:migrate": "wrangler d1 migrations apply nb360 --remote"
   },
   "dependencies": {
     "@clerk/react": "^6.22.1",
     "convex": "^1.51.1",
+    "jose": "^6.3.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
     "@types/node": "^26.6.11",
     "@types/react": "^18.3.32",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^6.3.1",
     "typescript": "^5.9.3",
-    "vite": "^8.4.1"
+    "vite": "^8.4.1",
+    "wrangler": "^4.174.0"
   },
   "private": true,
   "type": "module"
