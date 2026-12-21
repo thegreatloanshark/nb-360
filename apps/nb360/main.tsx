@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
-import { ClerkProvider, Show, SignIn, SignUp, useAuth, useClerk } from "@clerk/react";
+import { ClerkProvider, Show, SignIn, SignUp, UserButton, useAuth, useClerk } from "@clerk/react";
 import "../../src/shared/styles.css";
 import { installInspectDeterrent } from "../../src/shared/deterrent";
 import { api, setTokenGetter, useQuery } from "../../src/nb360/data";
@@ -11,7 +11,7 @@ import { Tickets } from "../../src/screens/Tickets";
 /**
  * NB 360: a standalone app on Cloudflare, independent of the NB Hub. For now it is only the query
  * ticketing system between CRM, Payouts, Banking Alliance and Collections. Sign-in is Clerk (the
- * "NB360" app): invite-only, an emailed code, 30-day sessions. Notifications are in-app only.
+ * "NB360" app): invite-only, email and password (no codes), 30-day sessions. Notifications are in-app only.
  */
 installInspectDeterrent();
 
@@ -65,7 +65,7 @@ function Root() {
         <Centered>
           <h1>NB 360</h1>
           <p className="muted">
-            {WHO} Sign in with the email you were invited with.
+            {WHO} Sign in with the email you were invited with and your password.
           </p>
           <SignIn routing="hash" withSignUp={false} forceRedirectUrl="/" />
         </Centered>
@@ -124,6 +124,8 @@ function App() {
         </div>
         <div className="top-right">
           <span className="muted small">{me.person.email}</span>
+          {/* Account settings: set or change the password. */}
+          <UserButton />
           <SignOut />
         </div>
       </header>

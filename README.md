@@ -3,7 +3,7 @@
 Two apps from one repo and one `convex/` codebase, each deployed to its own Convex project:
 
 - **VH360** (`apps/vh360`, app id `vh360`): what Vertical Heads use: their referral milestones and payouts, their feed, and (later) creative requests. Branding and leadership also manage the email templates and outbox here.
-- **NB 360** (`apps/nb360`): **standalone, on Cloudflare, and for now only the query ticketing system** (Tickets and its top notifications) for CRM, Payouts, Banking Alliance and Collections. One Worker (`worker/`) serves the page and its API, tickets live in a D1 database (`migrations/`), and People sign in with Clerk (the "NB360" app): invite-only, an emailed code, 30-day sessions. Notifications are in-app only. It does not use Convex or Vercel. See [NB 360 on Cloudflare](#nb-360-on-cloudflare).
+- **NB 360** (`apps/nb360`): **standalone, on Cloudflare, and for now only the query ticketing system** (Tickets and its top notifications) for CRM, Payouts, Banking Alliance and Collections. One Worker (`worker/`) serves the page and its API, tickets live in a D1 database (`migrations/`), and People sign in with Clerk (the "NB360" app): invite-only, email and password with no codes, 30-day sessions. Notifications are in-app only. It does not use Convex or Vercel. See [NB 360 on Cloudflare](#nb-360-on-cloudflare).
 
 VH360 is a tile on the [NB Hub](https://github.com/thegreatloanshark/nb-hub) with its own Vercel project. Screens live once in `src/screens`.
 
@@ -69,7 +69,7 @@ Small additions to v2, marked `v2+` in the schema: `people.superAdmin`, a `super
 
 Live at https://nb360.nbloans.workers.dev (Worker `nb360`, D1 database `nb360`).
 
-- **Sign-in**: Clerk app "NB360" (`evolved-snail-2041`), sign-up mode Restricted (invite-only), sessions last 30 days. The page sends Clerk's session token with every API call; the Worker checks it (`CLERK_ISSUER` in `wrangler.jsonc`) and looks the email up in `people`; anyone not there, or removed, sees "No access".
+- **Sign-in**: Clerk app "NB360" (`evolved-snail-2041`), sign-up mode Restricted (invite-only), password sign-in only (no email codes, Device Trust off), sessions last 30 days. Accepting an invite verifies the email, so sign-up asks only for a password. Anyone without a password sets one under the account button (top right) or with "Forgot password?" on the sign-in screen. The page sends Clerk's session token with every API call; the Worker checks it (`CLERK_ISSUER` in `wrangler.jsonc`) and looks the email up in `people`; anyone not there, or removed, sees "No access".
 - **Invites**: the super admin's People tab adds a person and sends one Clerk invitation, valid 15 days, never resent. It needs the Worker secret `CLERK_SECRET_KEY` (Clerk → NB360 → API keys → Secret key), set in Cloudflare → Workers → nb360 → Settings → Variables and Secrets.
 - **Notifications**: in the app only (strip and bell); no emails.
 - **Roles**: `crm`, `payouts`, `banking_alliance` (also covers Collections), `collections` act for their team. `branding`, `leadership`, `staff`, `operations` see every ticket. **Super admin** (`super_admin = 1`, "God mode") acts for every team: raises from any team, replies, assigns, passes on, escalates, and closes any ticket.
