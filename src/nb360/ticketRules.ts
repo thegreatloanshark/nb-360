@@ -87,3 +87,6 @@ export const ticketNo = (n: number) => `NBLT${String(n).padStart(6, "0")}`;
 
 /** A YYYY-MM-DD date as the end of that day, India time. */
 export const endOfDayIst = (d: string) => Date.parse(`${d}T23:59:59+05:30`);
+
+/** A YYYY-MM-DD date and HH:MM time, India time. */
+export const atIst = (d: string, t: string) => Date.parse(`${d}T${t}:00+05:30`);

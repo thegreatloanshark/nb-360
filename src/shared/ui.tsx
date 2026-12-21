@@ -21,6 +21,17 @@ export const fmtDate = (ms: number) =>
   new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 export const fmtTime = (ms: number) =>
   new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+/** A deadline: date and time, India time (e.g. 23 Dec 2026, 6:00 pm). */
+export const fmtDeadline = (ms: number) =>
+  new Date(ms).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
 export const rupees = (n?: number) => (n == null ? "" : `₹${n.toLocaleString("en-IN")}`);
 
 export function errText(e: unknown) {

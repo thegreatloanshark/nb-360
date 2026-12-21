@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, useMutation, useQuery, type Id } from "../nb360/data";
-import { DETAIL_CHECKLIST, TEAM_LABEL, type TicketTeam, endOfDayIst } from "../nb360/ticketRules";
-import { Avatar, Empty, Pill, errText, fmtDate, fmtTime } from "../shared/ui";
+import { DETAIL_CHECKLIST, TEAM_LABEL, type TicketTeam, atIst } from "../nb360/ticketRules";
+import { Avatar, Empty, Pill, errText, fmtDate, fmtDeadline, fmtTime } from "../shared/ui";
 
 type View = "inbox" | "raised" | "mine" | "all";
 type Sort = "deadline" | "updated" | "created";
@@ -193,7 +193,7 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
                     <td className="small">{fmtDate(t.createdAt)}</td>
                     <td className="small">{fmtDate(t.lastActivityAt)}</td>
                     <td className="small">
-                      <span className={t.overdue ? "late" : ""}>{fmtDate(t.deadline)}</span>
+                      <span className={t.overdue ? "late" : ""}>{fmtDeadline(t.deadline)}</span>
                     </td>
                     <td className="pills">
                       {t.status === "closed" ? (
@@ -372,7 +372,7 @@ function TicketView({
               <p className="muted small">None given.</p>
             )}
             <h3>Deadline</h3>
-            <p className={t.overdue ? "late" : ""}>{fmtDate(t.deadline)}</p>
+            <p className={t.overdue ? "late" : ""}>{fmtDeadline(t.deadline)}</p>
             {t.rating && (
               <>
                 <h3>Rating</h3>
@@ -606,6 +606,7 @@ function RaiseForm({ parentId, onDone }: { parentId?: Id<"tickets">; onDone: (id
   const [checked, setChecked] = useState<Record<string, string>>({});
   const [extra, setExtra] = useState<{ label: string; value: string }[]>([]);
   const [deadline, setDeadline] = useState(isoDay(Date.now() + 2 * 86_400_000));
+  const [deadlineTime, setDeadlineTime] = useState("18:00");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -647,7 +648,7 @@ function RaiseForm({ parentId, onDone }: { parentId?: Id<"tickets">; onDone: (id
         subject,
         description,
         details,
-        deadline: endOfDayIst(deadline),
+        deadline: atIst(deadline, deadlineTime || "23:59"),
         parentId,
       });
       onDone(id);
@@ -787,11 +788,14 @@ function RaiseForm({ parentId, onDone }: { parentId?: Id<"tickets">; onDone: (id
       </div>
 
       <div className="card stack-sm">
-        <label className="deadline">
-          Answer needed by
-          <input type="date" value={deadline} min={isoDay(Date.now())} onChange={(e) => setDeadline(e.target.value)} />
-        </label>
-        <p className="muted small">If the ticket is still open 3 days after this date, Shivankur Ghosh and Adityaman Patra are notified.</p>
+        <div className="deadline">
+          <span>Answer needed by (date and time, India time)</span>
+          <div className="actions start">
+            <input type="date" aria-label="Due date" value={deadline} min={isoDay(Date.now())} onChange={(e) => setDeadline(e.target.value)} />
+            <input type="time" aria-label="Due time" value={deadlineTime} step={900} onChange={(e) => setDeadlineTime(e.target.value)} />
+          </div>
+        </div>
+        <p className="muted small">If the ticket is still open 3 days after this deadline, Shivankur Ghosh and Adityaman Patra are notified.</p>
       </div>
 
       {err && <div className="alert">{err}</div>}
