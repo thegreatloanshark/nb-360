@@ -46,7 +46,7 @@ export function People() {
         <h1>People</h1>
         <p className="muted">
           Adding a person sends one invitation email from Clerk. It works once and expires after 15 days, and it can't be resent. After
-          joining, people stay signed in for 30 days at a time.
+          joining, people sign in with their email and password and stay signed in for 30 days at a time.
         </p>
       </div>
 
