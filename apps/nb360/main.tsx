@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
-import { ClerkProvider, Show, SignIn, SignUp, UserButton, useAuth, useClerk } from "@clerk/react";
+import { ClerkProvider, Show, SignIn, SignUp, useAuth, useClerk } from "@clerk/react";
 import "../../src/shared/styles.css";
 import { installInspectDeterrent } from "../../src/shared/deterrent";
 import { api, setTokenGetter, useQuery } from "../../src/nb360/data";
 import { TopNotifications } from "../../src/nb360/TopNotifications";
 import { People } from "../../src/nb360/People";
+import { Profile } from "../../src/nb360/Profile";
+import { Avatar } from "../../src/shared/ui";
 import { Tickets } from "../../src/screens/Tickets";
 
 /**
@@ -81,6 +83,7 @@ function Root() {
 
 function App() {
   const me = useQuery(api.people.me);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [page, setPage] = useState<"tickets" | "people">(() => (location.hash === "#people" ? "people" : "tickets"));
   useEffect(() => {
     const onHash = () => setPage(location.hash === "#people" ? "people" : "tickets");
@@ -115,18 +118,17 @@ function App() {
   return (
     <div className="app">
       <header className="top">
-        <div>
-          <div className="eyebrow">NB 360</div>
-          <div className="who">
-            {me.person.name} ·{" "}
-            <span className="muted">{me.can.superAdmin ? "super admin" : me.person.role.replace("_", " ")}</span>
-          </div>
-        </div>
+        <div className="eyebrow">NB 360</div>
         <div className="top-right">
-          <span className="muted small">{me.person.email}</span>
-          {/* Account settings: set or change the password. */}
-          <UserButton />
-          <SignOut />
+          {/* The profile window: name, photo, stats, recent tickets, password, sign out. */}
+          <button className="me-btn" onClick={() => setProfileOpen(true)} aria-haspopup="dialog" title="Your profile">
+            <Avatar name={me.person.name} url={me.person.imageUrl} size={32} />
+            <span>
+              <span className="who">{me.person.name}</span>
+              <br />
+              <span className="muted small">{me.can.superAdmin ? "super admin" : me.person.role.replace("_", " ")}</span>
+            </span>
+          </button>
         </div>
       </header>
       <TopNotifications />
@@ -146,6 +148,7 @@ function App() {
         </nav>
       )}
       <main>{people ? <People /> : <Tickets teams={me.ticketTeams} seeAll={me.can.seeAll} />}</main>
+      {profileOpen && <Profile onClose={() => setProfileOpen(false)} />}
     </div>
   );
 }

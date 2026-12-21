@@ -47,3 +47,21 @@ export function EmailState({ status, error }: { status: string | null; error?: s
     );
   return <Pill tone="plain">No email</Pill>;
 }
+
+/** A person's photo, or their initials when they have none. */
+export function Avatar({ name, url, size = 22 }: { name: string; url?: string | null; size?: number }) {
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("");
+  const style = { width: size, height: size, fontSize: Math.round(size * 0.42) };
+  return url ? (
+    <img className="avatar" src={url} alt="" style={style} />
+  ) : (
+    <span className="avatar initials" style={style} aria-hidden="true">
+      {initials || "?"}
+    </span>
+  );
+}

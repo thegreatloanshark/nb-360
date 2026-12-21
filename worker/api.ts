@@ -46,6 +46,7 @@ type Person = {
   invited_at: number | null;
   invite_expires_at: number | null;
   joined_at: number | null;
+  image_url: string | null;
 };
 type Ctx = { env: Env; email: string | null };
 
@@ -178,10 +179,14 @@ const detailsOf = (t: TicketRow) => JSON.parse(t.details) as { label: string; va
 async function summaries(env: Env, rows: TicketRow[]) {
   if (!rows.length) return [];
   const personIds = [...new Set(rows.flatMap((t) => [t.raised_by, t.assignee_id]).filter(Boolean))] as string[];
-  const names = new Map(
-    (await all<{ id: string; name: string }>(env, `SELECT id, name FROM people WHERE id IN (${personIds.map(() => "?").join(",")})`, ...personIds)).map(
-      (p) => [p.id, p.name],
-    ),
+  const people = new Map(
+    (
+      await all<{ id: string; name: string; image_url: string | null }>(
+        env,
+        `SELECT id, name, image_url FROM people WHERE id IN (${personIds.map(() => "?").join(",")})`,
+        ...personIds,
+      )
+    ).map((p) => [p.id, p]),
   );
   const ids = rows.map((t) => t.id);
   const openKids = new Map(
@@ -201,7 +206,8 @@ async function summaries(env: Env, rows: TicketRow[]) {
     category: t.category === "other" ? `Other: ${t.other_text ?? ""}` : categoryLabel(t.from_team, t.to_team, t.category),
     fromTeam: t.from_team,
     toTeam: t.to_team,
-    raiserName: names.get(t.raised_by) ?? "?",
+    raiserName: people.get(t.raised_by)?.name ?? "?",
+    raiserImage: people.get(t.raised_by)?.image_url ?? null,
     status: t.status,
     waitingOn: t.waiting_on,
     deadline: t.deadline,
@@ -209,7 +215,8 @@ async function summaries(env: Env, rows: TicketRow[]) {
     escalated: !!t.escalated_at,
     escalatedByHand: !!t.escalated_by,
     assigneeId: t.assignee_id,
-    assigneeName: t.assignee_id ? (names.get(t.assignee_id) ?? "?") : null,
+    assigneeName: t.assignee_id ? (people.get(t.assignee_id)?.name ?? "?") : null,
+    assigneeImage: t.assignee_id ? (people.get(t.assignee_id)?.image_url ?? null) : null,
     createdAt: t.created_at,
     lastActivityAt: t.last_activity_at,
     partnerCrmId: detailsOf(t).find((d) => d.label === PARTNER_CRM_LABEL)?.value ?? null,
@@ -275,7 +282,7 @@ export const handlers = {
     if (!p.joined_at) await run(ctx.env, "UPDATE people SET joined_at = ? WHERE id = ?", Date.now(), p.id);
     return {
       access: true as const,
-      person: { _id: p.id, name: p.name, email: p.email, role: p.role },
+      person: { _id: p.id, name: p.name, email: p.email, role: p.role, imageUrl: p.image_url },
       ticketTeams: myTeams(p),
       can: { seeAll: canSeeAll(p), superAdmin: !!p.super_admin },
     };
@@ -332,9 +339,18 @@ export const handlers = {
     const { me, teams } = await requireTicketUser(ctx);
     const t = await getTicket(ctx.env, id);
     if (!t || !canView(t, me, teams)) return null;
-    const messages = await all<{ id: string; author_id: string; side: string; kind: string; body: string; created_at: number; author_name: string | null }>(
+    const messages = await all<{
+      id: string;
+      author_id: string;
+      side: string;
+      kind: string;
+      body: string;
+      created_at: number;
+      author_name: string | null;
+      author_image: string | null;
+    }>(
       ctx.env,
-      `SELECT m.*, p.name AS author_name FROM ticket_messages m LEFT JOIN people p ON p.id = m.author_id
+      `SELECT m.*, p.name AS author_name, p.image_url AS author_image FROM ticket_messages m LEFT JOIN people p ON p.id = m.author_id
        WHERE m.ticket_id = ? ORDER BY m.created_at`,
       t.id,
     );
@@ -380,6 +396,7 @@ export const handlers = {
         kind: m.kind as "message" | "closed" | "passed_on" | "assigned" | "escalated",
         body: m.body,
         authorName: m.author_name ?? "?",
+        authorImage: m.author_image,
       })),
       linked,
       me: {
@@ -753,7 +770,80 @@ export const peopleHandlers = {
   },
 };
 
-export type Handlers = typeof handlers & typeof peopleHandlers;
+// ---------- Profile (everyone, about themselves) ----------
+
+const ROLE_LABEL: Record<string, string> = {
+  crm: "CRM",
+  payouts: "Payouts",
+  banking_alliance: "Banking Alliance",
+  collections: "Collections",
+  branding: "Branding",
+  leadership: "Leadership",
+  staff: "Staff",
+  operations: "Operations",
+};
+
+const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
+
+export const profileHandlers = {
+  /** The signed-in person's profile window: basics, ticket stats and recent tickets. */
+  "profile.get": async (ctx: Ctx, _a: Record<string, never>) => {
+    const me = await currentPerson(ctx);
+    if (!me) throw new UserError("You do not have access to NB 360.");
+    const raised = await all<TicketRow>(ctx.env, "SELECT * FROM tickets WHERE raised_by = ?", me.id);
+    const handled = await all<TicketRow>(ctx.env, "SELECT * FROM tickets WHERE assignee_id = ?", me.id);
+    const rated = handled.filter((t) => t.status === "closed" && t.rating_tat !== null);
+    const recentRows = [...new Map([...raised, ...handled].map((t) => [t.id, t])).values()]
+      .sort((a, b) => b.last_activity_at - a.last_activity_at)
+      .slice(0, 10);
+    const recent = (await summaries(ctx.env, recentRows)).map((s) => ({
+      ...s,
+      mine: (recentRows.find((r) => r.id === s._id)!.raised_by === me.id ? "raised" : "handled") as "raised" | "handled",
+    }));
+    return {
+      person: {
+        _id: me.id,
+        name: me.name,
+        email: me.email,
+        role: me.role,
+        roleLabel: me.super_admin ? "Super admin" : (ROLE_LABEL[me.role] ?? me.role),
+        imageUrl: me.image_url,
+        joinedAt: me.joined_at ?? me.created_at,
+      },
+      stats: {
+        raised: raised.length,
+        raisedOpen: raised.filter((t) => t.status === "open").length,
+        handled: handled.length,
+        handledOpen: handled.filter((t) => t.status === "open").length,
+        ratedCount: rated.length,
+        avgTat: avg(rated.map((t) => t.rating_tat!)),
+        avgQuality: avg(rated.map((t) => t.rating_quality ?? 0)),
+      },
+      recent,
+    };
+  },
+
+  /** Change your own name or photo. Email and team are set by the super admin. */
+  "profile.update": async (ctx: Ctx, a: { name?: string; imageUrl?: string | null }) => {
+    const me = await currentPerson(ctx);
+    if (!me) throw new UserError("You do not have access to NB 360.");
+    if (a.name !== undefined) {
+      const name = str(a.name).trim().replace(/\s+/g, " ");
+      if (!name) throw new UserError("Add your name.");
+      if (name.length > 80) throw new UserError("That name is too long.");
+      await run(ctx.env, "UPDATE people SET name = ? WHERE id = ?", name, me.id);
+    }
+    if (a.imageUrl !== undefined) {
+      // Only photos stored by Clerk (uploaded from the profile window).
+      const url = a.imageUrl === null ? null : str(a.imageUrl);
+      if (url !== null && !/^https:\/\/img\.clerk\.com\//.test(url)) throw new UserError("Upload the photo from the profile window.");
+      await run(ctx.env, "UPDATE people SET image_url = ? WHERE id = ?", url, me.id);
+    }
+    return null;
+  },
+};
+
+export type Handlers = typeof handlers & typeof peopleHandlers & typeof profileHandlers;
 
 /** Hourly: open tickets 3 days past their deadline notify the escalation people, once per ticket. */
 export async function escalateOverdue(env: Env) {

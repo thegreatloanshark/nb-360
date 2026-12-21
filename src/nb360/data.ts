@@ -20,6 +20,10 @@ export const api = {
     add: { name: "people.add" } as Fn<"people.add">,
     update: { name: "people.update" } as Fn<"people.update">,
   },
+  profile: {
+    get: { name: "profile.get" } as Fn<"profile.get">,
+    update: { name: "profile.update" } as Fn<"profile.update">,
+  },
   tickets: {
     list: { name: "tickets.list" } as Fn<"tickets.list">,
     counts: { name: "tickets.counts" } as Fn<"tickets.counts">,
