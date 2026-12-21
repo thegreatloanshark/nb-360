@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, useMutation, useQuery, type Id } from "../nb360/data";
 import { DETAIL_CHECKLIST, TEAM_LABEL, type TicketTeam, endOfDayIst } from "../nb360/ticketRules";
-import { Empty, Pill, errText, fmtDate, fmtTime } from "../shared/ui";
+import { Avatar, Empty, Pill, errText, fmtDate, fmtTime } from "../shared/ui";
 
 type View = "inbox" | "raised" | "mine" | "all";
 type Sort = "deadline" | "updated" | "created";
@@ -168,7 +168,11 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
                     <td>
                       <strong className="mono">{t.no}</strong> {t.subject}
                       <div className="muted small">
-                        by {t.raiserName}
+                        by{" "}
+                        <span className="person">
+                          <Avatar name={t.raiserName} url={t.raiserImage} size={16} />
+                          {t.raiserName}
+                        </span>
                         {t.partnerCrmId && <span className="tag">{t.partnerCrmId}</span>}
                       </div>
                     </td>
@@ -176,7 +180,16 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
                     <td className="small">
                       {TEAM_LABEL[t.fromTeam]} → {TEAM_LABEL[t.toTeam]}
                     </td>
-                    <td className="small">{t.assigneeName ?? <span className="muted">Not picked up</span>}</td>
+                    <td className="small">
+                      {t.assigneeName ? (
+                        <span className="person">
+                          <Avatar name={t.assigneeName} url={t.assigneeImage} size={18} />
+                          {t.assigneeName}
+                        </span>
+                      ) : (
+                        <span className="muted">Not picked up</span>
+                      )}
+                    </td>
                     <td className="small">{fmtDate(t.createdAt)}</td>
                     <td className="small">{fmtDate(t.lastActivityAt)}</td>
                     <td className="small">
@@ -328,7 +341,16 @@ function TicketView({
                 )}
               </div>
             ) : (
-              <p>{t.assigneeName ?? <span className="muted">Not picked up yet</span>}</p>
+              <p>
+                {t.assigneeName ? (
+                  <span className="person">
+                    <Avatar name={t.assigneeName} url={t.assigneeImage} />
+                    {t.assigneeName}
+                  </span>
+                ) : (
+                  <span className="muted">Not picked up yet</span>
+                )}
+              </p>
             )}
             {t.escalationReason && (
               <>
@@ -381,10 +403,10 @@ function TicketView({
 
         <div className="card stack">
           <div className="thread">
-            <Message who={t.raiserName} side="raiser" at={t.createdAt} body={t.description || "(no description)"} lead />
+            <Message who={t.raiserName} image={t.raiserImage} side="raiser" at={t.createdAt} body={t.description || "(no description)"} lead />
             {messages.map((m) =>
               m.kind === "message" ? (
-                <Message key={m._id} who={m.authorName} side={m.side} at={m._creationTime} body={m.body} />
+                <Message key={m._id} who={m.authorName} image={m.authorImage} side={m.side} at={m._creationTime} body={m.body} />
               ) : (
                 <div key={m._id} className="thread-note muted small">
                   {m.authorName}: {m.body} · {fmtTime(m._creationTime)}
@@ -444,11 +466,29 @@ function TicketView({
   );
 }
 
-function Message({ who, side, at, body, lead }: { who: string; side: "raiser" | "handler"; at: number; body: string; lead?: boolean }) {
+function Message({
+  who,
+  image,
+  side,
+  at,
+  body,
+  lead,
+}: {
+  who: string;
+  image: string | null;
+  side: "raiser" | "handler";
+  at: number;
+  body: string;
+  lead?: boolean;
+}) {
   return (
     <div className={`msg ${side}`}>
       <div className="muted small">
-        <strong>{who}</strong> · {fmtTime(at)}
+        <span className="person">
+          <Avatar name={who} url={image} />
+          <strong>{who}</strong>
+        </span>{" "}
+        · {fmtTime(at)}
         {lead ? " · raised the ticket" : ""}
       </div>
       <div className="msg-body">{body}</div>

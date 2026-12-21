@@ -4,9 +4,9 @@
  * "NB360" app, invite-only); every API call carries Clerk's short-lived session token, checked here.
  */
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { type Env, UserError, escalateOverdue, handlers as ticketHandlers, peopleHandlers } from "./api";
+import { type Env, UserError, escalateOverdue, handlers as ticketHandlers, peopleHandlers, profileHandlers } from "./api";
 
-const handlers = { ...ticketHandlers, ...peopleHandlers };
+const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers };
 import { ASSETS } from "./assets.gen";
 
 /** The built page. Hashed files under /assets/ never change; anything else unknown is the app itself. */
