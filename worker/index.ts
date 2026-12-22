@@ -8,6 +8,7 @@ import { type Env, UserError, escalateOverdue, handlers as ticketHandlers, peopl
 
 const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers };
 import { ASSETS } from "./assets.gen";
+import { directorySync } from "./directory";
 
 /** The built page. Hashed files under /assets/ never change; anything else unknown is the app itself. */
 function page(path: string) {
@@ -49,6 +50,7 @@ const json = (body: unknown, status = 200) =>
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname === "/directory/sync") return directorySync(req, env);
     if (!url.pathname.startsWith("/api/")) return page(url.pathname);
 
     const name = url.pathname.slice(5) as keyof typeof handlers;

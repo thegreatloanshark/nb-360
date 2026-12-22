@@ -7,6 +7,8 @@ const ROLES: { id: string; label: string }[] = [
   { id: "payouts", label: "Payouts" },
   { id: "banking_alliance", label: "Banking Alliance (also Collections)" },
   { id: "collections", label: "Collections" },
+  { id: "program_management", label: "Program Management" },
+  { id: "bfa", label: "BFA" },
   { id: "leadership", label: "Leadership (sees every ticket)" },
   { id: "branding", label: "Branding (sees every ticket)" },
   { id: "staff", label: "Staff (sees every ticket)" },
