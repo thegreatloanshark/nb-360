@@ -2,7 +2,7 @@
  * POST /directory/sync — the NB360 Google Sheet's Apps Script sends the whole directory here every
  * 5 minutes. Header: Authorization: Bearer <DIRECTORY_SECRET>. Body: {capturedAt, users: [{name, email,
  * department, adminOf, superAdmin}]}. The sheet is the source of truth: people in it are added or updated,
- * active people missing from it lose access (the super admin never does), and anyone new gets their one
+ * active people missing from it lose access (the owner never does), and anyone new gets their one
  * Clerk invite. Replies {ok, count, added, updated, deactivated, invited}.
  */
 import { type Env, UserError, sendInvite, INVITE_DAYS } from "./api";
@@ -38,11 +38,10 @@ function parse(body: unknown): { capturedAt: number; users: InUser[] } {
     seen.add(email);
     if (department && !DEPARTMENTS.includes(department)) throw new UserError(`${email}: unknown department ${department}.`);
     if (adminOf.some((x) => !DEPARTMENTS.includes(x))) throw new UserError(`${email}: unknown vertical in admin list.`);
-    if (u?.superAdmin === true && email !== OWNER) throw new UserError(`${email} can't be super admin.`);
     if (!department && !adminOf.length && u?.superAdmin !== true) throw new UserError(`${email}: needs a department or an admin role.`);
     return { name, email, department, adminOf: [...new Set(adminOf)].sort(), superAdmin: u?.superAdmin === true };
   });
-  if (!users.some((u) => u.superAdmin)) throw new UserError("The snapshot has no super admin row.");
+  if (!users.some((u) => u.superAdmin && u.email === OWNER)) throw new UserError(`The snapshot has no Super Admin row for ${OWNER}.`);
   return { capturedAt: b.capturedAt, users };
 }
 
@@ -83,7 +82,8 @@ export async function directorySync(req: Request, env: Env): Promise<Response> {
     const adminOf = JSON.stringify(u.adminOf);
     if (!p) {
       added++;
-      const role = u.department || (u.superAdmin ? "branding" : "staff");
+      // People only in the Leadership table (E:H) have no department: they are Leadership.
+      const role = u.department || "leadership";
       stmts.push(
         env.DB.prepare(
           "INSERT INTO people (id, name, email, role, active, super_admin, created_at, admin_of, directory_synced_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)",
@@ -95,12 +95,12 @@ export async function directorySync(req: Request, env: Env): Promise<Response> {
       stmts.push(
         env.DB.prepare(
           `UPDATE people SET role = ?, admin_of = ?, active = 1, super_admin = ?, directory_synced_at = ?${p.joined_at ? "" : ", name = ?"} WHERE id = ?`,
-        ).bind(...[u.department || p.role, adminOf, u.superAdmin || p.super_admin ? 1 : 0, now, ...(p.joined_at ? [] : [u.name]), p.id]),
+        ).bind(...[u.department || p.role, adminOf, u.superAdmin || u.email === OWNER ? 1 : 0, now, ...(p.joined_at ? [] : [u.name]), p.id]),
       );
     }
   }
   for (const p of existing.values()) {
-    if (!inSheet.has(p.email) && p.active && !p.super_admin) {
+    if (!inSheet.has(p.email) && p.active && p.email !== OWNER) {
       deactivated++;
       stmts.push(env.DB.prepare("UPDATE people SET active = 0, directory_synced_at = ? WHERE id = ?").bind(now, p.id));
     }

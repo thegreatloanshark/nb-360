@@ -29,8 +29,7 @@ function nb360Build_(rows) {
         if (!allowed.includes(role)) { bad(cell, 'department "'+clean(row[c+2])+'" must be one of '+allowed.join(', ')); continue; }
         p.department = role;
       } else if (role === 'super_admin') {
-        if (email !== NB360_OWNER) { bad(cell, 'only '+NB360_OWNER+' can be Super Admin'); continue; }
-        p.superAdmin = true;
+        p.superAdmin = true; // Leadership table: Super Admin rows get every function (Vertical is ignored)
       } else if (role === 'admin') {
         const raw = clean(row[7]);
         const list = /^all$/i.test(raw) ? allowed.slice() : raw.split(',').map(key).filter(Boolean);
@@ -44,7 +43,7 @@ function nb360Build_(rows) {
   });
   if (invalid.length) throw Error('Fix these NB360 tab entries: '+invalid.join('; ')+'. Snapshot cancelled.');
   const users = Array.from(people.values()).sort((a,b)=>a.email.localeCompare(b.email));
-  if (!users.some(p=>p.superAdmin)) throw Error('Missing Shivankur Super Admin row. Snapshot cancelled.');
+  if (!users.some(p=>p.superAdmin && p.email===NB360_OWNER)) throw Error('Missing Shivankur Super Admin row. Snapshot cancelled.');
   return {users,missing};
 }
 
@@ -57,7 +56,7 @@ function nb360Read_() {
 function previewNB360Directory() {
   const data = nb360Read_();
   const report = {eligible:data.users.length,missingEmailCells:data.missing,
-    admins:data.users.filter(p=>p.adminOf.length).length,superAdmin:NB360_OWNER};
+    admins:data.users.filter(p=>p.adminOf.length).length,superAdmins:data.users.filter(p=>p.superAdmin).map(p=>p.email)};
   console.log(JSON.stringify(report));
   return report;
 }
