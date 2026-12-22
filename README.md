@@ -165,3 +165,10 @@ to `POST /directory/sync` every 5 minutes. NB 360 adds or updates those people, 
 longer on the tab (never the super admin) and sends each new person their one Clerk invite. Admins of a vertical
 act for that ticket team. The secret is `DIRECTORY_SECRET` on the Worker and `NB360_DIRECTORY_SECRET` in the
 script's properties; `setupNB360DirectorySecret` creates it. Changes made in the People tab are overwritten by the next sync.
+
+### Tickets on the NB360 Google Sheet
+
+`apps-script/NB360_Tickets.gs` (same Apps Script project and secret as the directory sync) reads every ticket from
+`POST /directory/tickets` every 5 minutes and keeps one row per ticket on the Internal Tickets tab (gid 795793033):
+new tickets are appended, changed ones updated in place. It writes the header row on an empty tab and refuses to
+write under a different header. DSA (gid 292833829) and Branding Requests (gid 383447809) tabs come with those tickets.

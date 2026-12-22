@@ -6,6 +6,7 @@
  * Clerk invite. Replies {ok, count, added, updated, deactivated, invited}.
  */
 import { type Env, UserError, sendInvite, INVITE_DAYS } from "./api";
+import { PARTNER_CRM_LABEL, TEAM_LABEL, categoryLabel, ticketNo, type TicketTeam } from "../src/nb360/ticketRules";
 
 export const DEPARTMENTS = ["crm", "banking_alliance", "collections", "payouts", "branding", "program_management", "bfa"];
 const OWNER = "shivankur.ghosh@nobroker.in";
@@ -45,11 +46,18 @@ function parse(body: unknown): { capturedAt: number; users: InUser[] } {
   return { capturedAt: b.capturedAt, users };
 }
 
-export async function directorySync(req: Request, env: Env): Promise<Response> {
+/** Null when the request carries the sheet's secret; otherwise the refusal to send. */
+async function refuse(req: Request, env: Env): Promise<Response | null> {
   if (req.method !== "POST") return json({ ok: false, error: "Not found." }, 404);
   if (!env.DIRECTORY_SECRET || env.DIRECTORY_SECRET.length < 32) return json({ ok: false, error: "not_configured" }, 503);
   if (!(await sameSecret(req.headers.get("authorization") ?? "", `Bearer ${env.DIRECTORY_SECRET}`)))
     return json({ ok: false, error: "unauthorized" }, 401);
+  return null;
+}
+
+export async function directorySync(req: Request, env: Env): Promise<Response> {
+  const no = await refuse(req, env);
+  if (no) return no;
 
   let snap: { capturedAt: number; users: InUser[] };
   try {
@@ -127,4 +135,67 @@ export async function directorySync(req: Request, env: Env): Promise<Response> {
   } else inviteNote.push("CLERK_SECRET_KEY is not set, so no invites were sent.");
 
   return json({ ok: true, count: snap.users.length, added, updated, deactivated, invited, inviteNote });
+}
+
+/**
+ * POST /directory/tickets — the sheet's Apps Script reads every ticket (same secret) and keeps one row per
+ * ticket on the Internal Tickets tab, updated as tickets change. Times are ms since epoch; the script turns
+ * them into dates. Each ticket carries `tab`: "internal" now; DSA and Branding tickets get their own later.
+ */
+export async function ticketsExport(req: Request, env: Env): Promise<Response> {
+  const no = await refuse(req, env);
+  if (no) return no;
+  type R = {
+    id: string; number: number; from_team: TicketTeam; to_team: TicketTeam; category: string; other_text: string | null;
+    case_type: string | null; subject: string; description: string; details: string; deadline: number; status: string;
+    waiting_on: string; parent_id: string | null; created_at: number; last_activity_at: number; closed_at: number | null;
+    rating_tat: number | null; rating_quality: number | null; rating_comment: string | null; escalated_at: number | null;
+    escalation_reason: string | null; raiser_name: string | null; raiser_email: string | null; assignee_name: string | null;
+    parent_number: number | null;
+  };
+  const rows = (
+    await env.DB.prepare(
+      `SELECT t.*, r.name AS raiser_name, r.email AS raiser_email, a.name AS assignee_name, p.number AS parent_number
+       FROM tickets t LEFT JOIN people r ON r.id = t.raised_by LEFT JOIN people a ON a.id = t.assignee_id
+       LEFT JOIN tickets p ON p.id = t.parent_id ORDER BY t.number LIMIT 10000`,
+    ).all<R>()
+  ).results;
+  const base = env.APP_URL ?? new URL(req.url).origin;
+  const tickets = rows.map((t) => {
+    let details: { label: string; value: string }[] = [];
+    try {
+      details = JSON.parse(t.details);
+    } catch {}
+    const open = t.status === "open";
+    return {
+      tab: "internal",
+      ticketId: ticketNo(t.number),
+      raisedAt: t.created_at,
+      raisedBy: t.raiser_name ?? "",
+      raiserEmail: t.raiser_email ?? "",
+      fromTeam: TEAM_LABEL[t.from_team] ?? t.from_team,
+      toTeam: TEAM_LABEL[t.to_team] ?? t.to_team,
+      queryType: categoryLabel(t.from_team, t.to_team, t.category) + (t.other_text ? `: ${t.other_text}` : ""),
+      caseType: t.case_type ? t.case_type.toUpperCase() : "",
+      subject: t.subject,
+      description: t.description,
+      partnerCrmId: details.find((d) => d.label === PARTNER_CRM_LABEL)?.value ?? "",
+      details: details.filter((d) => d.label !== PARTNER_CRM_LABEL).map((d) => `${d.label}: ${d.value}`).join("\n"),
+      linkedTo: t.parent_number ? ticketNo(t.parent_number) : "",
+      deadline: t.deadline,
+      status: open ? "Open" : "Closed",
+      waitingOn: open ? (t.waiting_on === "handler" ? TEAM_LABEL[t.to_team] : "Raiser") : "",
+      assignee: t.assignee_name ?? "",
+      overdue: open && t.deadline < Date.now() ? "Yes" : "",
+      escalatedAt: t.escalated_at,
+      escalationReason: t.escalation_reason ?? "",
+      closedAt: t.closed_at,
+      tatRating: t.rating_tat,
+      qualityRating: t.rating_quality,
+      feedback: t.rating_comment ?? "",
+      lastActivityAt: t.last_activity_at,
+      link: `${base}/#tickets:${t.id}`,
+    };
+  });
+  return json({ ok: true, count: tickets.length, tickets });
 }
