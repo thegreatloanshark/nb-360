@@ -28,6 +28,8 @@ export type Env = {
   APP_URL?: string;
   /** Local development only (.dev.vars): act as this email without Access. */
   DEV_EMAIL?: string;
+  /** Shared with the NB360 sheet's Apps Script, which posts the directory to /directory/sync. */
+  DIRECTORY_SECRET?: string;
   /** Comma-separated; overrides ESCALATION_EMAILS. */
   TICKET_ESCALATION_EMAILS?: string;
 };
@@ -47,6 +49,8 @@ type Person = {
   invite_expires_at: number | null;
   joined_at: number | null;
   image_url: string | null;
+  /** JSON list of verticals this person administers (from the NB360 sheet). */
+  admin_of: string;
 };
 type Ctx = { env: Env; email: string | null };
 
@@ -82,7 +86,17 @@ const OVERSIGHT_ROLES = new Set(["leadership", "branding", "staff", "operations"
 const canSeeAll = (p: Person) => OVERSIGHT_ROLES.has(p.role) || !!p.super_admin;
 /** Super admin ("God mode"): acts for every ticket team, sees everything, closes any ticket. */
 const ALL_TEAMS: TicketTeam[] = ["crm", "payouts", "banking_alliance", "collections"];
-const myTeams = (p: Person): TicketTeam[] => (p.super_admin ? ALL_TEAMS : teamsOfRole(p.role));
+/** Admins of a vertical (column H of the NB360 sheet) act for that ticket team too. */
+const adminTeams = (p: Person): TicketTeam[] => {
+  try {
+    const list = JSON.parse(p.admin_of || "[]") as string[];
+    return [...new Set(list.flatMap((r) => teamsOfRole(r)))];
+  } catch {
+    return [];
+  }
+};
+const myTeams = (p: Person): TicketTeam[] =>
+  p.super_admin ? ALL_TEAMS : [...new Set([...teamsOfRole(p.role), ...adminTeams(p)])];
 const link = (id: string) => `#tickets:${id}`;
 const newId = () => crypto.randomUUID();
 
@@ -666,8 +680,8 @@ export const handlers = {
 
 // ---------- People (super admin) ----------
 
-const ROLES = ["crm", "payouts", "banking_alliance", "collections", "branding", "leadership", "staff", "operations"] as const;
-const INVITE_DAYS = 15;
+const ROLES = ["crm", "payouts", "banking_alliance", "collections", "branding", "program_management", "bfa", "leadership", "staff", "operations"] as const;
+export const INVITE_DAYS = 15;
 
 async function requireSuperAdmin(ctx: Ctx) {
   const me = await currentPerson(ctx);
@@ -676,7 +690,7 @@ async function requireSuperAdmin(ctx: Ctx) {
 }
 
 /** One Clerk invitation email per person, valid for 15 days. Clerk refuses a second one for the same email. */
-async function sendInvite(env: Env, email: string) {
+export async function sendInvite(env: Env, email: string) {
   if (!env.CLERK_SECRET_KEY) throw new UserError("Invitations aren't set up yet: the Clerk secret key is missing on the Worker.");
   const res = await fetch("https://api.clerk.com/v1/invitations", {
     method: "POST",
@@ -778,6 +792,8 @@ const ROLE_LABEL: Record<string, string> = {
   banking_alliance: "Banking Alliance",
   collections: "Collections",
   branding: "Branding",
+  program_management: "Program Management",
+  bfa: "BFA",
   leadership: "Leadership",
   staff: "Staff",
   operations: "Operations",

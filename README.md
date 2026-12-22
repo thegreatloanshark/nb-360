@@ -156,3 +156,12 @@ npm run dev:nb360     # terminal 3, http://localhost:5174
 # .env.local needs VITE_CONVEX_URL and VITE_CLERK_PUBLISHABLE_KEY
 npm run typecheck
 ```
+
+### People come from the NB360 Google Sheet
+
+The `NB360` tab (A:C Name, Email ID, Role = department; E:H Name, Email ID, Role = admin / super_admin, Vertical)
+is the source of truth. `apps-script/NB360_Directory.gs` (a standalone Apps Script project) posts the whole tab
+to `POST /directory/sync` every 5 minutes. NB 360 adds or updates those people, removes access for anyone no
+longer on the tab (never the super admin) and sends each new person their one Clerk invite. Admins of a vertical
+act for that ticket team. The secret is `DIRECTORY_SECRET` on the Worker and `NB360_DIRECTORY_SECRET` in the
+script's properties; `setupNB360DirectorySecret` creates it. Changes made in the People tab are overwritten by the next sync.
