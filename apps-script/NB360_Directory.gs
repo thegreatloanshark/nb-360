@@ -12,6 +12,7 @@ function nb360Build_(rows) {
   const key = x => clean(x).toLowerCase().replace(/\s+/g, '_');
   const allowed = ['crm','banking_alliance','collections','payouts','branding','program_management','bfa'];
   const people = new Map(), missing = [], invalid = [];
+  const bad = (cell, why) => invalid.push(cell+' ('+why+')');
   const headers = ['Name','Email ID','Role','','Name','Email ID','Role','Vertical'];
   if (!rows.length || headers.some((h,i) => h && clean(rows[0][i]) !== h))
     throw Error('Unexpected NB360 header. Check A:C and E:H.');
@@ -20,22 +21,28 @@ function nb360Build_(rows) {
       const cell = (c ? 'F' : 'B') + (i+2);
       const name = clean(row[c]), email = clean(row[c+1]).toLowerCase(), role = key(row[c+2]);
       if (!email) { if(name || role) missing.push(cell); continue; }
-      if (!name || !/^[a-z0-9._+-]+@nobroker\.in$/.test(email)) { invalid.push(cell); continue; }
+      if (!name) { bad(cell, 'name is empty'); continue; }
+      if (!/^[a-z0-9._+-]+@nobroker\.in$/.test(email)) { bad(cell, '"'+email+'" is not an @nobroker.in email'); continue; }
       const p = people.get(email) || {name,email,department:'',adminOf:[],superAdmin:false};
       if (!c) {
-        if (p.department || !allowed.includes(role)) { invalid.push(cell); continue; }
+        if (p.department) { bad(cell, 'listed twice in A:C'); continue; }
+        if (!allowed.includes(role)) { bad(cell, 'department "'+clean(row[c+2])+'" must be one of '+allowed.join(', ')); continue; }
         p.department = role;
-      } else if (role === 'super_admin' && email === NB360_OWNER) {
+      } else if (role === 'super_admin') {
+        if (email !== NB360_OWNER) { bad(cell, 'only '+NB360_OWNER+' can be Super Admin'); continue; }
         p.superAdmin = true;
       } else if (role === 'admin') {
-        const list = clean(row[7]).split(',').map(key);
-        if (list.some(x => !allowed.includes(x))) { invalid.push(cell); continue; }
+        const raw = clean(row[7]);
+        const list = /^all$/i.test(raw) ? allowed.slice() : raw.split(',').map(key).filter(Boolean);
+        const unknown = list.filter(x => !allowed.includes(x));
+        if (!list.length) { bad(cell, 'Admin needs a Vertical in column H (or All)'); continue; }
+        if (unknown.length) { bad(cell, 'vertical "'+unknown.join(', ')+'" must be one of '+allowed.join(', ')+' or All'); continue; }
         p.adminOf = [...new Set(p.adminOf.concat(list))].sort();
-      } else { invalid.push(cell); continue; }
+      } else { bad(cell, 'role "'+clean(row[c+2])+'" must be Super Admin or Admin'); continue; }
       people.set(email,p);
     }
   });
-  if (invalid.length) throw Error('Review directory entries near '+invalid.join(', ')+'. Snapshot cancelled.');
+  if (invalid.length) throw Error('Fix these NB360 tab entries: '+invalid.join('; ')+'. Snapshot cancelled.');
   const users = Array.from(people.values()).sort((a,b)=>a.email.localeCompare(b.email));
   if (!users.some(p=>p.superAdmin)) throw Error('Missing Shivankur Super Admin row. Snapshot cancelled.');
   return {users,missing};
