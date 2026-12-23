@@ -289,7 +289,9 @@ async function escalationPeople(env: Env) {
     if (p?.active) to.push(p.id);
     else console.warn(`Ticket escalation: ${email} is not an active person in NB 360; not notified.`);
   }
-  return to;
+  // Every active super admin from the NB360 sheet is told too.
+  const supers = await all<{ id: string }>(env, "SELECT id FROM people WHERE active = 1 AND super_admin = 1");
+  return [...new Set([...to, ...supers.map((p) => p.id)])];
 }
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
