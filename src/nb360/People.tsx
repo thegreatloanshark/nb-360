@@ -9,6 +9,7 @@ const ROLES: { id: string; label: string }[] = [
   { id: "collections", label: "Collections" },
   { id: "program_management", label: "Program Management" },
   { id: "bfa", label: "BFA" },
+  { id: "city_ops", label: "City Ops" },
   { id: "leadership", label: "Leadership (sees every ticket)" },
   { id: "branding", label: "Branding (sees every ticket)" },
   { id: "staff", label: "Staff (sees every ticket)" },

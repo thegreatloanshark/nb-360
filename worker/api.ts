@@ -680,7 +680,7 @@ export const handlers = {
 
 // ---------- People (super admin) ----------
 
-const ROLES = ["crm", "payouts", "banking_alliance", "collections", "branding", "program_management", "bfa", "leadership", "staff", "operations"] as const;
+const ROLES = ["crm", "payouts", "banking_alliance", "collections", "branding", "program_management", "bfa", "city_ops", "leadership", "staff", "operations"] as const;
 export const INVITE_DAYS = 15;
 
 async function requireSuperAdmin(ctx: Ctx) {
@@ -794,6 +794,7 @@ const ROLE_LABEL: Record<string, string> = {
   branding: "Branding",
   program_management: "Program Management",
   bfa: "BFA",
+  city_ops: "City Ops",
   leadership: "Leadership",
   staff: "Staff",
   operations: "Operations",
