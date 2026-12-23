@@ -724,6 +724,34 @@ export async function sendInvite(env: Env, email: string) {
 }
 
 export const peopleHandlers = {
+  /** Super admin: a fresh Clerk invite for someone whose first one expired (or never went out). */
+  "people.reinvite": async (ctx: Ctx, a: { id: string }) => {
+    await requireSuperAdmin(ctx);
+    const p = await one<Person & { clerk_invitation_id: string | null }>(ctx.env, "SELECT * FROM people WHERE id = ?", str(a.id));
+    if (!p || !p.active) throw new UserError("This person doesn't have access. Add them to the NB360 sheet first.");
+    if (p.joined_at) throw new UserError(`${p.name} has already joined.`);
+    const now = Date.now();
+    if (p.invite_expires_at && p.invite_expires_at > now) throw new UserError(`${p.name}'s invite is still valid until ${new Date(p.invite_expires_at).toDateString()}.`);
+    if (!ctx.env.CLERK_SECRET_KEY) throw new UserError("Invitations aren't set up: the Clerk secret key is missing on the Worker.");
+    // Clear the old invitation in Clerk if it is somehow still pending; an expired one can't be revoked.
+    if (p.clerk_invitation_id) {
+      await fetch(`https://api.clerk.com/v1/invitations/${encodeURIComponent(p.clerk_invitation_id)}/revoke`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${ctx.env.CLERK_SECRET_KEY}` },
+      }).catch(() => null);
+    }
+    const invitationId = await sendInvite(ctx.env, p.email);
+    await run(
+      ctx.env,
+      "UPDATE people SET invited_at = ?, invite_expires_at = ?, clerk_invitation_id = ? WHERE id = ?",
+      now,
+      now + INVITE_DAYS * 86_400_000,
+      invitationId,
+      p.id,
+    );
+    return { expiresAt: now + INVITE_DAYS * 86_400_000 };
+  },
+
   /** Read-only: who has access comes from the NB360 sheet (see directory.ts). */
   "people.list": async (ctx: Ctx, _a: Record<string, never>) => {
     await requireSuperAdmin(ctx);
