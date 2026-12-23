@@ -4,7 +4,7 @@
  * "NB360" app, invite-only); every API call carries Clerk's short-lived session token, checked here.
  */
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { type Env, UserError, escalateOverdue, handlers as ticketHandlers, peopleHandlers, profileHandlers } from "./api";
+import { type Env, UserError, escalateOverdue, noticeOverdue, handlers as ticketHandlers, peopleHandlers, profileHandlers } from "./api";
 
 const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers };
 import { ASSETS } from "./assets.gen";
@@ -75,6 +75,13 @@ export default {
   },
 
   async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(escalateOverdue(env).then((n) => n && console.log(`Escalated ${n} overdue ticket(s).`)));
+    ctx.waitUntil(
+      (async () => {
+        const told = await noticeOverdue(env);
+        if (told) console.log(`Told admins about ${told} newly overdue ticket(s).`);
+        const n = await escalateOverdue(env);
+        if (n) console.log(`Escalated ${n} overdue ticket(s).`);
+      })(),
+    );
   },
 } satisfies ExportedHandler<Env>;
