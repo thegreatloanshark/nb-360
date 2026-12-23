@@ -164,7 +164,7 @@ is the source of truth. `apps-script/NB360_Directory.gs` (a standalone Apps Scri
 to `POST /directory/sync` every 5 minutes. NB 360 adds or updates those people, removes access for anyone no
 longer on the tab (never the super admin) and sends each new person their one Clerk invite. Admins of a vertical
 act for that ticket team. The secret is `DIRECTORY_SECRET` on the Worker and `NB360_DIRECTORY_SECRET` in the
-script's properties; `setupNB360DirectorySecret` creates it. Changes made in the People tab are overwritten by the next sync.
+script's properties; `setupNB360DirectorySecret` creates it. The People tab is a read-only view of who has access.
 
 ### Tickets on the NB360 Google Sheet
 
