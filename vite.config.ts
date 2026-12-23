@@ -15,6 +15,14 @@ export default defineConfig(({ mode }) => {
     envDir: __dirname,
     server: { port: app === "nb360" ? 5174 : 5173 },
     // No source maps in deployed builds, so the original source is not shipped.
-    build: { outDir: resolve(__dirname, "dist", app), emptyOutDir: true, sourcemap: false },
+    build: {
+      outDir: resolve(__dirname, "dist", app),
+      emptyOutDir: true,
+      sourcemap: false,
+      // NB 360 also ships the public DSA ticket page (/dsa), a separate small page with no sign-in.
+      ...(app === "nb360" && {
+        rollupOptions: { input: { main: resolve(__dirname, "apps/nb360/index.html"), dsa: resolve(__dirname, "apps/nb360/dsa.html") } },
+      }),
+    },
   };
 });

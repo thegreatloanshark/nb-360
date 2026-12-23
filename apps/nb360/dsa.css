@@ -1,0 +1,26 @@
+/* The public DSA help desk (/dsa). Builds on the shared NB 360 styles. */
+.dsa { max-width: 760px; margin: 0 auto; padding: 20px 16px 40px; }
+.dsa-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; }
+.dsa-top .brand { font-weight: 800; font-size: 18px; letter-spacing: -0.01em; }
+.dsa-top .brand span { color: var(--red); }
+.dsa-hero { margin-bottom: 20px; }
+.dsa-hero h1 { font-size: 26px; line-height: 1.2; margin-bottom: 8px; }
+.dsa-hero p { max-width: 60ch; margin: 0; }
+.dsa-tabs button { font-size: 15px; }
+.dsa-form h3 { margin: 4px 0 -4px; }
+.dsa-pnr { text-align: center; justify-items: center; padding: 28px 20px; }
+.dsa-pnr .actions { justify-content: center; }
+.pnr { font-size: 28px; font-weight: 700; letter-spacing: 0.06em; padding: 12px 20px; border: 2px dashed var(--red); border-radius: 10px; color: var(--red); background: #fff; user-select: all; }
+.dsa-lookup { display: grid; gap: 10px; }
+.lookup-row { display: flex; gap: 8px; }
+.lookup-row input { flex: 1; text-transform: uppercase; }
+.saved { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.saved-ref { display: inline-flex; gap: 6px; align-items: center; }
+.dsa-subject { font-size: 18px; margin: 2px 0; }
+.pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.rating { display: flex; gap: 6px; }
+.rating button { font: inherit; width: 40px; height: 36px; border-radius: 8px; border: 1px solid #d6d6d6; background: #fff; cursor: pointer; }
+.rating button.on { background: var(--red); border-color: var(--red); color: #fff; }
+.dsa-close { border-top: 1px solid var(--line); padding-top: 14px; }
+.dsa-foot { margin-top: 32px; text-align: center; }
+@media (max-width: 520px) { .pnr { font-size: 20px; } .dsa-hero h1 { font-size: 22px; } }

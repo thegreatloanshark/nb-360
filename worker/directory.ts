@@ -6,7 +6,7 @@
  * Clerk invite. Replies {ok, count, added, updated, deactivated, invited}.
  */
 import { type Env, UserError, sendInvite, INVITE_DAYS } from "./api";
-import { PARTNER_CRM_LABEL, TEAM_LABEL, categoryLabel, ticketNo, type TicketTeam } from "../src/nb360/ticketRules";
+import { PARTNER_CRM_LABEL, TEAM_LABEL, categoryLabel, ticketName, type TicketTeam } from "../src/nb360/ticketRules";
 
 export const DEPARTMENTS = ["crm", "banking_alliance", "collections", "payouts", "branding", "program_management", "bfa", "city_ops"];
 const OWNER = "shivankur.ghosh@nobroker.in";
@@ -151,13 +151,14 @@ export async function ticketsExport(req: Request, env: Env): Promise<Response> {
     waiting_on: string; parent_id: string | null; created_at: number; last_activity_at: number; closed_at: number | null;
     rating_tat: number | null; rating_quality: number | null; rating_comment: string | null; escalated_at: number | null;
     escalation_reason: string | null; raiser_name: string | null; raiser_email: string | null; assignee_name: string | null;
-    parent_number: number | null;
+    parent_number: number | null; dsa_name: string | null; dsa_firm: string | null; dsa_mobile: string | null;
+    dsa_email: string | null; dsa_code: string | null;
   };
   const rows = (
     await env.DB.prepare(
       `SELECT t.*, r.name AS raiser_name, r.email AS raiser_email, a.name AS assignee_name, p.number AS parent_number
        FROM tickets t LEFT JOIN people r ON r.id = t.raised_by LEFT JOIN people a ON a.id = t.assignee_id
-       LEFT JOIN tickets p ON p.id = t.parent_id ORDER BY t.number LIMIT 10000`,
+       LEFT JOIN tickets p ON p.id = t.parent_id ORDER BY t.created_at LIMIT 10000`,
     ).all<R>()
   ).results;
   const base = env.APP_URL ?? new URL(req.url).origin;
@@ -168,11 +169,14 @@ export async function ticketsExport(req: Request, env: Env): Promise<Response> {
     } catch {}
     const open = t.status === "open";
     return {
-      tab: "internal",
-      ticketId: ticketNo(t.number),
+      tab: t.number < 0 ? "dsa" : "internal",
+      ticketId: ticketName(t),
       raisedAt: t.created_at,
-      raisedBy: t.raiser_name ?? "",
-      raiserEmail: t.raiser_email ?? "",
+      raisedBy:
+        t.number < 0
+          ? [t.dsa_name, t.dsa_firm, t.dsa_code ? `DSA code ${t.dsa_code}` : ""].filter(Boolean).join(", ")
+          : (t.raiser_name ?? ""),
+      raiserEmail: t.number < 0 ? [t.dsa_mobile, t.dsa_email].filter(Boolean).join(" · ") : (t.raiser_email ?? ""),
       fromTeam: TEAM_LABEL[t.from_team] ?? t.from_team,
       toTeam: TEAM_LABEL[t.to_team] ?? t.to_team,
       queryType: categoryLabel(t.from_team, t.to_team, t.category) + (t.other_text ? `: ${t.other_text}` : ""),
@@ -181,7 +185,7 @@ export async function ticketsExport(req: Request, env: Env): Promise<Response> {
       description: t.description,
       partnerCrmId: details.find((d) => d.label === PARTNER_CRM_LABEL)?.value ?? "",
       details: details.filter((d) => d.label !== PARTNER_CRM_LABEL).map((d) => `${d.label}: ${d.value}`).join("\n"),
-      linkedTo: t.parent_number ? ticketNo(t.parent_number) : "",
+      linkedTo: t.parent_number !== null ? ticketName({ number: t.parent_number }) : "",
       deadline: t.deadline,
       status: open ? "Open" : "Closed",
       waitingOn: open ? (t.waiting_on === "handler" ? TEAM_LABEL[t.to_team] : "Raiser") : "",

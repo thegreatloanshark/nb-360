@@ -441,7 +441,7 @@ function TicketView({
                 </button>
                 {me.canPassOn && (
                   <button className="btn" onClick={() => onPassOn(id)}>
-                    Pass on to Banking Alliance or Collections
+                    Pass on to {me.passOnTo.join(" or ")}
                   </button>
                 )}
                 {me.canClose && (
@@ -596,7 +596,7 @@ function RaiseForm({ parentId, onDone }: { parentId?: Id<"tickets">; onDone: (id
   const parent = useQuery(api.tickets.get, parentId ? { id: parentId } : "skip");
   const create = useMutation(api.tickets.create);
 
-  const [from, setFrom] = useState<TicketTeam | "">(parentId ? "payouts" : "");
+  const [from, setFrom] = useState<TicketTeam | "">("");
   const [to, setTo] = useState<TicketTeam | "">("");
   const [category, setCategory] = useState("");
   const [otherText, setOtherText] = useState("");
@@ -617,11 +617,14 @@ function RaiseForm({ parentId, onDone }: { parentId?: Id<"tickets">; onDone: (id
     setChecked(Object.fromEntries(parent.ticket.details.filter((d) => DETAIL_CHECKLIST.includes(d.label)).map((d) => [d.label, d.value])));
     setExtra(parent.ticket.details.filter((d) => !DETAIL_CHECKLIST.includes(d.label)));
     setDescription(parent.ticket.description);
+    setFrom(parent.ticket.toTeam);
   }, [parent?.ticket._id]);
 
   const fromOpts = options ?? [];
   const fromTeam = from || (fromOpts.length === 1 ? fromOpts[0].from : "");
-  const toOpts = fromOpts.find((o) => o.from === fromTeam)?.to ?? [];
+  // Passing on offers only the teams this ticket may go to next (e.g. a DSA ticket goes from CRM to Payouts).
+  const passTo = parent?.me.passOnTo;
+  const toOpts = (fromOpts.find((o) => o.from === fromTeam)?.to ?? []).filter((o) => !passTo || passTo.includes(o.label));
   const toTeam = to || (toOpts.length === 1 ? toOpts[0].to : "");
   const cats = useMemo(() => toOpts.find((o) => o.to === toTeam)?.categories ?? [], [toOpts, toTeam]);
   const cat = cats.find((c) => c.key === category);

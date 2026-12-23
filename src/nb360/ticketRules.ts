@@ -5,13 +5,15 @@
  * Collections (passing a CRM query on, or its own queries while processing cases); Banking Alliance
  * and Collections only raise to Payouts. CRM and Banking Alliance / Collections never meet.
  */
-export type TicketTeam = "crm" | "payouts" | "banking_alliance" | "collections";
+/** "dsa" is the outside raiser of DSA tickets (public /dsa form); no person belongs to it. */
+export type TicketTeam = "crm" | "payouts" | "banking_alliance" | "collections" | "dsa";
 
 export const TEAM_LABEL: Record<TicketTeam, string> = {
   crm: "CRM",
   payouts: "Payouts",
   banking_alliance: "Banking Alliance",
   collections: "Collections",
+  dsa: "DSA",
 };
 
 /** Who each team may raise a ticket to. */
@@ -20,6 +22,7 @@ export const ROUTES: Record<TicketTeam, TicketTeam[]> = {
   payouts: ["banking_alliance", "collections"],
   banking_alliance: ["payouts"],
   collections: ["payouts"],
+  dsa: ["crm"],
 };
 
 type Category = { key: string; label: string; caseType?: "mis" };
@@ -51,7 +54,26 @@ export const CATEGORIES: Record<string, Category[]> = {
   ],
   "banking_alliance>payouts": [{ key: "more_details", label: "Need more details for a case" }, OTHER],
   "collections>payouts": [{ key: "more_details", label: "Need more details for a case" }, OTHER],
+  // DSA tickets all go to CRM first, who answer or pass them on to Payouts.
+  "dsa>crm": [
+    { key: "payout_status", label: "Payout status" },
+    { key: "payout_amount", label: "Payout amount or calculation" },
+    { key: "case_status", label: "Lead or case status" },
+    { key: "bank_policy", label: "Bank policy or eligibility" },
+    { key: "invoice_payment", label: "Invoice or payment received" },
+    OTHER,
+  ],
 };
+
+/** Who may pass a ticket they're handling on to another team, as a linked ticket. */
+export function passOnTargets(from: TicketTeam, to: TicketTeam): TicketTeam[] {
+  if (from === "crm" && to === "payouts") return ["banking_alliance", "collections"];
+  if (from === "dsa" && to === "crm") return ["payouts"];
+  return [];
+}
+
+/** DSA tickets get this long for a first answer; the DSA doesn't set a deadline. */
+export const DSA_DEADLINE_MS = 2 * 24 * 60 * 60 * 1000;
 
 export function categoriesFor(from: TicketTeam, to: TicketTeam): Category[] {
   return CATEGORIES[`${from}>${to}`] ?? [];
@@ -84,6 +106,8 @@ export function teamsOfRole(role: string): TicketTeam[] {
 
 /** NB Loans ticket: NBLT and a 6-digit sequence, e.g. NBLT000042. */
 export const ticketNo = (n: number) => `NBLT${String(n).padStart(6, "0")}`;
+/** DSA tickets are stored with negative numbers (their own sequence): -1 is DSAT000001. */
+export const ticketName = (t: { number: number }) => (t.number < 0 ? `DSAT${String(-t.number).padStart(6, "0")}` : ticketNo(t.number));
 
 /** A YYYY-MM-DD date as the end of that day, India time. */
 export const endOfDayIst = (d: string) => Date.parse(`${d}T23:59:59+05:30`);

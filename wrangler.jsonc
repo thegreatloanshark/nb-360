@@ -15,8 +15,10 @@
     "CLERK_ISSUER": "https://evolved-snail-2041.clerk.accounts.dev",
     "APP_URL": "https://nb360.nbloans.workers.dev"
   },
+  // The public DSA form (/dsa) allows each visitor 30 calls a minute, so references can't be guessed by brute force.
+  "ratelimits": [{ "name": "DSA_LIMIT", "namespace_id": "3601", "simple": { "limit": 30, "period": 60 } }],
   "observability": { "enabled": true },
-  // Only the one address, which Cloudflare Access protects; no per-version preview addresses that would skip it.
+  // Only the one address; no per-version preview addresses.
   "workers_dev": true,
   "preview_urls": false
 }

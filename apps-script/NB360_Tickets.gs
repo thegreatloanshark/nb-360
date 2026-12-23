@@ -1,11 +1,11 @@
 // NB360 ticket sync. Add this file to the same Apps Script project as NB360_Directory.gs:
 // it uses that file's NB360_SITE, NB360_SHEET_ID and the NB360_DIRECTORY_SECRET script property.
 // Every 5 minutes it reads every ticket from NB 360 and keeps one row per ticket on the
-// Internal Tickets tab: new tickets are added at the bottom, changed tickets are updated in place.
+// Internal Tickets tab (NBLT) and the DSA Tickets tab (DSAT): new tickets are added at the bottom, changed tickets are updated in place.
 // NB 360 stays the record; edits made to these rows by hand are overwritten on the next change.
 // First time: run previewNB360Tickets, then installNB360TicketSync.
 
-const NB360_TABS = {internal: 795793033}; // tab gid; DSA (292833829) and Branding (383447809) come later
+const NB360_TABS = {internal: 795793033, dsa: 292833829}; // tab gid; Branding (383447809) comes later
 
 const NB360_TICKET_COLUMNS = [
   ['Ticket ID','ticketId'], ['Raised on','raisedAt'], ['Raised by','raisedBy'], ['Raiser email','raiserEmail'],
