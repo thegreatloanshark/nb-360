@@ -8,7 +8,7 @@ import type { Handlers } from "../../worker/api";
 
 type Name = keyof Handlers;
 type ArgsOf<N extends Name> = Parameters<Handlers[N]>[1];
-type ResultOf<N extends Name> = Awaited<ReturnType<Handlers[N]>>;
+export type ResultOf<N extends Name> = Awaited<ReturnType<Handlers[N]>>;
 export type Fn<N extends Name> = { name: N };
 /** Ids are plain strings on Cloudflare. */
 export type Id<_T extends string> = string;
@@ -17,8 +17,6 @@ export const api = {
   people: {
     me: { name: "people.me" } as Fn<"people.me">,
     list: { name: "people.list" } as Fn<"people.list">,
-    add: { name: "people.add" } as Fn<"people.add">,
-    update: { name: "people.update" } as Fn<"people.update">,
   },
   profile: {
     get: { name: "profile.get" } as Fn<"profile.get">,

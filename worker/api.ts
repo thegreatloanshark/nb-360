@@ -51,6 +51,7 @@ type Person = {
   image_url: string | null;
   /** JSON list of verticals this person administers (from the NB360 sheet). */
   admin_of: string;
+  directory_synced_at: number | null;
 };
 type Ctx = { env: Env; email: string | null };
 
@@ -692,7 +693,6 @@ export const handlers = {
 
 // ---------- People (super admin) ----------
 
-const ROLES = ["crm", "payouts", "banking_alliance", "collections", "branding", "program_management", "bfa", "city_ops", "leadership", "staff", "operations"] as const;
 export const INVITE_DAYS = 15;
 
 async function requireSuperAdmin(ctx: Ctx) {
@@ -724,17 +724,22 @@ export async function sendInvite(env: Env, email: string) {
 }
 
 export const peopleHandlers = {
+  /** Read-only: who has access comes from the NB360 sheet (see directory.ts). */
   "people.list": async (ctx: Ctx, _a: Record<string, never>) => {
     await requireSuperAdmin(ctx);
-    const rows = await all<Person>(ctx.env, "SELECT * FROM people ORDER BY active DESC, name");
+    const rows = await all<Person>(ctx.env, "SELECT * FROM people ORDER BY active DESC, super_admin DESC, name");
     const now = Date.now();
     return rows.map((p) => ({
       _id: p.id,
       name: p.name,
       email: p.email,
       role: p.role,
+      roleLabel: ROLE_LABEL[p.role] ?? p.role,
+      adminOf: (JSON.parse(p.admin_of || "[]") as string[]).map((r) => ROLE_LABEL[r] ?? r),
       active: !!p.active,
       superAdmin: !!p.super_admin,
+      readsAll: canSeeAll(p),
+      syncedAt: p.directory_synced_at,
       status: p.joined_at
         ? ("joined" as const)
         : p.invite_expires_at && p.invite_expires_at > now
@@ -748,52 +753,6 @@ export const peopleHandlers = {
     }));
   },
 
-  /** Adds a person and sends their one Clerk invitation (15 days, no resend). */
-  "people.add": async (ctx: Ctx, a: { name: string; email: string; role: string }) => {
-    await requireSuperAdmin(ctx);
-    const name = str(a.name).trim();
-    const email = str(a.email).trim().toLowerCase();
-    if (!name) throw new UserError("Add a name.");
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new UserError("Enter a valid email.");
-    if (!ROLES.includes(a.role as (typeof ROLES)[number])) throw new UserError("Choose a team or role.");
-    if (await personByEmail(ctx.env, email)) throw new UserError(`${email} is already in NB 360.`);
-    const id = newId();
-    const now = Date.now();
-    await run(ctx.env, "INSERT INTO people (id, name, email, role, active, super_admin, created_at) VALUES (?, ?, ?, ?, 1, 0, ?)", id, name, email, a.role, now);
-    try {
-      const invitationId = await sendInvite(ctx.env, email);
-      await run(
-        ctx.env,
-        "UPDATE people SET invited_at = ?, invite_expires_at = ?, clerk_invitation_id = ? WHERE id = ?",
-        now,
-        now + INVITE_DAYS * 86_400_000,
-        invitationId,
-        id,
-      );
-      return { invited: true };
-    } catch (e) {
-      // Already has a Clerk account (e.g. added before): they can sign in straight away.
-      if (e instanceof UserError && e.message.includes("already has an account")) return { invited: false, note: e.message };
-      await run(ctx.env, "DELETE FROM people WHERE id = ?", id);
-      throw e;
-    }
-  },
-
-  "people.update": async (ctx: Ctx, a: { id: string; role?: string; active?: boolean }) => {
-    const me = await requireSuperAdmin(ctx);
-    const p = await one<Person>(ctx.env, "SELECT * FROM people WHERE id = ?", str(a.id));
-    if (!p) throw new UserError("Person not found.");
-    if (p.id === me.id) throw new UserError("You can't change your own access.");
-    if (a.role !== undefined && !ROLES.includes(a.role as (typeof ROLES)[number])) throw new UserError("Choose a team or role.");
-    await run(
-      ctx.env,
-      "UPDATE people SET role = ?, active = ? WHERE id = ?",
-      a.role ?? p.role,
-      a.active === undefined ? p.active : a.active ? 1 : 0,
-      p.id,
-    );
-    return null;
-  },
 };
 
 // ---------- Profile (everyone, about themselves) ----------
