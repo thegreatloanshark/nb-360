@@ -17,6 +17,7 @@ export const api = {
   people: {
     me: { name: "people.me" } as Fn<"people.me">,
     list: { name: "people.list" } as Fn<"people.list">,
+    reinvite: { name: "people.reinvite" } as Fn<"people.reinvite">,
   },
   profile: {
     get: { name: "profile.get" } as Fn<"profile.get">,

@@ -1,5 +1,6 @@
-import { api, useQuery, type ResultOf } from "./data";
-import { Empty, Pill, fmtDate, fmtTime } from "../shared/ui";
+import { useState } from "react";
+import { api, useMutation, useQuery, type ResultOf } from "./data";
+import { Empty, Pill, errText, fmtDate, fmtTime } from "../shared/ui";
 
 const SHEET_URL = "https://docs.google.com/spreadsheets/d/14rLzbAurNGG2gFCFT3ETCnlkUMNSL3NCjgsGic91nHE/edit";
 
@@ -75,11 +76,37 @@ function PeopleTable({ title, rows }: { title: string; rows: Row[] }) {
                 )}
                 {p.status === "expired" && <Pill tone="bad">Invite expired</Pill>}
                 {p.status === "not_invited" && <Pill tone="plain">No invite yet</Pill>}
+                {p.active && (p.status === "expired" || p.status === "not_invited") && <Reinvite id={p._id} name={p.name} />}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** One fresh invite (15 days) for someone whose first invite expired. */
+function Reinvite({ id, name }: { id: string; name: string }) {
+  const reinvite = useMutation(api.people.reinvite);
+  const [state, setState] = useState<{ busy?: boolean; msg?: string; ok?: boolean }>({});
+  if (state.ok) return <div className="muted small">{state.msg}</div>;
+  return (
+    <div>
+      <button
+        className="btn small"
+        disabled={state.busy}
+        onClick={() => {
+          setState({ busy: true });
+          reinvite({ id })
+            .then(async (r) => setState({ ok: true, msg: `New invite sent; expires ${fmtDate((await r).expiresAt)}.` }))
+            .catch((e) => setState({ msg: errText(e) }));
+        }}
+        aria-label={`Send ${name} a new invite`}
+      >
+        {state.busy ? "Sending…" : "Send a new invite"}
+      </button>
+      {state.msg && <div className="alert small">{state.msg}</div>}
     </div>
   );
 }
