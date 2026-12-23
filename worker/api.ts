@@ -80,12 +80,9 @@ type TicketRow = {
   escalated_at: number | null;
   escalated_by: string | null;
   escalation_reason: string | null;
+  overdue_notified_at: number | null;
 };
 
-const OVERSIGHT_ROLES = new Set(["leadership", "branding", "staff", "operations"]);
-const canSeeAll = (p: Person) => OVERSIGHT_ROLES.has(p.role) || !!p.super_admin;
-/** Super admin ("God mode"): acts for every ticket team, sees everything, closes any ticket. */
-const ALL_TEAMS: TicketTeam[] = ["crm", "payouts", "banking_alliance", "collections"];
 /** Admins of a vertical (column H of the NB360 sheet) act for that ticket team too. */
 const adminTeams = (p: Person): TicketTeam[] => {
   try {
@@ -95,6 +92,11 @@ const adminTeams = (p: Person): TicketTeam[] => {
     return [];
   }
 };
+const OVERSIGHT_ROLES = new Set(["leadership", "branding", "city_ops", "staff", "operations"]);
+/** Leadership, Branding and City Ops read every ticket; they act only where they have a team (Leadership: their verticals). */
+const canSeeAll = (p: Person) => OVERSIGHT_ROLES.has(p.role) || !!p.super_admin;
+/** Super admin ("God mode"): acts for every ticket team, sees everything, closes any ticket. */
+const ALL_TEAMS: TicketTeam[] = ["crm", "payouts", "banking_alliance", "collections"];
 const myTeams = (p: Person): TicketTeam[] =>
   p.super_admin ? ALL_TEAMS : [...new Set([...teamsOfRole(p.role), ...adminTeams(p)])];
 const link = (id: string) => `#tickets:${id}`;
@@ -139,6 +141,12 @@ async function teamMembers(env: Env, team: TicketTeam): Promise<string[]> {
     (await all<{ id: string }>(env, "SELECT id FROM people WHERE role = ? AND active = 1", role)).map((r) => r.id);
   const ids = await of(team);
   return ids.length || team !== "collections" ? ids : of("banking_alliance");
+}
+
+/** Active admins of any of these ticket teams (Leadership table, column H), super admins excluded. */
+async function verticalAdmins(env: Env, teams: TicketTeam[]): Promise<string[]> {
+  const rows = await all<Person>(env, "SELECT * FROM people WHERE active = 1 AND super_admin = 0 AND admin_of != '[]'");
+  return rows.filter((p) => adminTeams(p).some((t) => teams.includes(t))).map((p) => p.id);
 }
 
 /** Top notifications (Wall Kit style): one row per person, shown newest first. */
@@ -641,7 +649,9 @@ export const handlers = {
     ];
     await notify(
       ctx.env,
-      [...(await escalationPeople(ctx.env)), ...others].filter((p) => p !== me.id),
+      [...(await escalationPeople(ctx.env)), ...(await verticalAdmins(ctx.env, [t.from_team, t.to_team])), ...others].filter(
+        (p) => p !== me.id,
+      ),
       {
         kind: "ticket.escalated",
         title: `${ticketNo(t.number)} escalated by ${me.name} (${TEAM_LABEL[t.from_team]} → ${TEAM_LABEL[t.to_team]}): ${why}`,
@@ -874,7 +884,7 @@ export async function escalateOverdue(env: Env) {
   const to = await escalationPeople(env);
   for (const t of pending) {
     const days = Math.floor((Date.now() - t.deadline) / 86_400_000);
-    await notify(env, to, {
+    await notify(env, [...to, ...(await verticalAdmins(env, [t.from_team, t.to_team]))], {
       kind: "ticket.escalated",
       title: `${ticketNo(t.number)} is ${days} days past its deadline (${TEAM_LABEL[t.from_team]} → ${TEAM_LABEL[t.to_team]}): ${t.subject}`,
       link: link(t.id),
@@ -882,4 +892,23 @@ export async function escalateOverdue(env: Env) {
     await run(env, "UPDATE tickets SET escalated_at = ? WHERE id = ?", Date.now(), t.id);
   }
   return pending.length;
+}
+
+/** Hourly: tell each ticket's vertical admins once when it passes its deadline. */
+export async function noticeOverdue(env: Env) {
+  const due = await all<TicketRow>(
+    env,
+    "SELECT * FROM tickets WHERE status = 'open' AND deadline < ? AND overdue_notified_at IS NULL",
+    Date.now(),
+  );
+  for (const t of due) {
+    const admins = await verticalAdmins(env, [t.from_team, t.to_team]);
+    await notify(env, admins, {
+      kind: "ticket.overdue",
+      title: `${ticketNo(t.number)} is past its deadline (${TEAM_LABEL[t.from_team]} → ${TEAM_LABEL[t.to_team]}): ${t.subject}`,
+      link: link(t.id),
+    });
+    await run(env, "UPDATE tickets SET overdue_notified_at = ? WHERE id = ?", Date.now(), t.id);
+  }
+  return due.length;
 }
