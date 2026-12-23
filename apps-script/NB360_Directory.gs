@@ -10,7 +10,7 @@ const NB360_OWNER = 'shivankur.ghosh@nobroker.in';
 function nb360Build_(rows) {
   const clean = x => String(x || '').trim();
   const key = x => clean(x).toLowerCase().replace(/\s+/g, '_');
-  const allowed = ['crm','banking_alliance','collections','payouts','branding','program_management','bfa'];
+  const allowed = ['crm','banking_alliance','collections','payouts','branding','program_management','bfa','city_ops'];
   const people = new Map(), missing = [], invalid = [];
   const bad = (cell, why) => invalid.push(cell+' ('+why+')');
   const headers = ['Name','Email ID','Role','','Name','Email ID','Role','Vertical'];
@@ -21,6 +21,7 @@ function nb360Build_(rows) {
       const cell = (c ? 'F' : 'B') + (i+2);
       const name = clean(row[c]), email = clean(row[c+1]).toLowerCase(), role = key(row[c+2]);
       if (!email) { if(name || role) missing.push(cell); continue; }
+      if (!c && !role) { missing.push((c ? 'G' : 'C')+(i+2)); continue; } // no Role yet: skipped until it's filled in
       if (!name) { bad(cell, 'name is empty'); continue; }
       if (!/^[a-z0-9._+-]+@nobroker\.in$/.test(email)) { bad(cell, '"'+email+'" is not an @nobroker.in email'); continue; }
       const p = people.get(email) || {name,email,department:'',adminOf:[],superAdmin:false};
@@ -56,7 +57,7 @@ function nb360Read_() {
 function previewNB360Directory() {
   const data = nb360Read_();
   const report = {eligible:data.users.length,missingEmailCells:data.missing,
-    admins:data.users.filter(p=>p.adminOf.length).length,superAdmins:data.users.filter(p=>p.superAdmin).map(p=>p.email)};
+    admins:data.users.filter(p=>p.adminOf.length).length,skippedNoEmailOrRole:data.missing,superAdmins:data.users.filter(p=>p.superAdmin).map(p=>p.email)};
   console.log(JSON.stringify(report));
   return report;
 }

@@ -8,7 +8,7 @@
 import { type Env, UserError, sendInvite, INVITE_DAYS } from "./api";
 import { PARTNER_CRM_LABEL, TEAM_LABEL, categoryLabel, ticketNo, type TicketTeam } from "../src/nb360/ticketRules";
 
-export const DEPARTMENTS = ["crm", "banking_alliance", "collections", "payouts", "branding", "program_management", "bfa"];
+export const DEPARTMENTS = ["crm", "banking_alliance", "collections", "payouts", "branding", "program_management", "bfa", "city_ops"];
 const OWNER = "shivankur.ghosh@nobroker.in";
 const MAX_INVITES_PER_RUN = 20;
 
