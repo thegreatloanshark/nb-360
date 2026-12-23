@@ -4,7 +4,7 @@
  * "NB360" app, invite-only); every API call carries Clerk's short-lived session token, checked here.
  */
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { type Env, UserError, escalateOverdue, noticeOverdue, handlers as ticketHandlers, peopleHandlers, profileHandlers } from "./api";
+import { type Env, UserError, dsaHandlers, escalateOverdue, noticeOverdue, handlers as ticketHandlers, peopleHandlers, profileHandlers } from "./api";
 
 const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers };
 import { ASSETS } from "./assets.gen";
@@ -12,7 +12,8 @@ import { directorySync, ticketsExport } from "./directory";
 
 /** The built page. Hashed files under /assets/ never change; anything else unknown is the app itself. */
 function page(path: string) {
-  const file = ASSETS[path] ?? ASSETS["/index.html"];
+  const isDsa = path === "/dsa" || path.startsWith("/dsa/");
+  const file = ASSETS[path] ?? ASSETS[isDsa ? "/dsa.html" : "/index.html"];
   const immutable = path.startsWith("/assets/") && !!ASSETS[path];
   return new Response(file.body, {
     headers: {
@@ -47,11 +48,35 @@ async function signedInEmail(req: Request, env: Env): Promise<string | null> {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
+/** The public DSA form and status page: no sign-in; the ticket reference is the key. Rate limited per visitor. */
+async function dsaApi(req: Request, env: Env, name: string): Promise<Response> {
+  if (req.method !== "POST" || !Object.hasOwn(dsaHandlers, name)) return json({ error: "Not found." }, 404);
+  const visitor = req.headers.get("cf-connecting-ip") ?? "local";
+  if (env.DSA_LIMIT && !(await env.DSA_LIMIT.limit({ key: visitor })).success) {
+    return json({ error: "Too many tries. Wait a minute and try again." }, 429);
+  }
+  let args: unknown = {};
+  try {
+    args = (await req.json()) ?? {};
+  } catch {
+    return json({ error: "Bad request." }, 400);
+  }
+  try {
+    const fn = dsaHandlers[name as keyof typeof dsaHandlers] as (env: Env, a: unknown) => Promise<unknown>;
+    return json({ data: await fn(env, args) });
+  } catch (e) {
+    if (e instanceof UserError) return json({ error: e.message }, 400);
+    console.error("dsa", name, e);
+    return json({ error: "Something went wrong. Try again." }, 500);
+  }
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === "/directory/sync") return directorySync(req, env);
     if (url.pathname === "/directory/tickets") return ticketsExport(req, env);
+    if (url.pathname.startsWith("/dsa-api/")) return dsaApi(req, env, url.pathname.slice(9));
     if (!url.pathname.startsWith("/api/")) return page(url.pathname);
 
     const name = url.pathname.slice(5) as keyof typeof handlers;

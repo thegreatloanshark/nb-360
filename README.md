@@ -172,3 +172,17 @@ script's properties; `setupNB360DirectorySecret` creates it. The People tab is a
 `POST /directory/tickets` every 5 minutes and keeps one row per ticket on the Internal Tickets tab (gid 795793033):
 new tickets are appended, changed ones updated in place. It writes the header row on an empty tab and refuses to
 write under a different header. DSA (gid 292833829) and Branding Requests (gid 383447809) tabs come with those tickets.
+
+## DSA help desk (public, /dsa)
+
+DSAs raise queries at `https://nb360.nbloans.workers.dev/dsa` without signing in. Every DSA query goes to CRM.
+CRM answers it in NB 360 like any ticket, and can pass it on to Payouts as a linked ticket. The DSA never sees
+that linked ticket or any internal note.
+
+- **Reference:** each query gets a reference like `DSAT000012-K7QM2X`, which works like a flight PNR. It is the
+  DSAT number plus a random suffix, so nobody can find a ticket by counting. Staff see `DSAT000012`.
+- **What the DSA can do with the reference:** see the status and answers, reply, and close the query with the
+  same 0–5 TAT and quality rating as internal tickets. The browser also remembers the references it raised.
+- **Answer target:** 2 days. The usual overdue notices and escalations then apply.
+- **Rate limit:** each visitor gets 30 calls a minute.
+- **On the sheet:** DSA tickets go to the DSA Tickets tab (gid 292833829) via `NB360_Tickets.gs`.
