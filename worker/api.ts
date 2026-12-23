@@ -92,8 +92,8 @@ const adminTeams = (p: Person): TicketTeam[] => {
     return [];
   }
 };
-const OVERSIGHT_ROLES = new Set(["leadership", "branding", "city_ops", "staff", "operations"]);
-/** Leadership, Branding and City Ops read every ticket; they act only where they have a team (Leadership: their verticals). */
+const OVERSIGHT_ROLES = new Set(["leadership", "branding", "city_ops", "program_management", "bfa", "staff", "operations"]);
+/** Leadership, Branding, City Ops, Program Management and BFA read every ticket; they act only where they have a team (Leadership: their verticals). */
 const canSeeAll = (p: Person) => OVERSIGHT_ROLES.has(p.role) || !!p.super_admin;
 /** Super admin ("God mode"): acts for every ticket team, sees everything, closes any ticket. */
 const ALL_TEAMS: TicketTeam[] = ["crm", "payouts", "banking_alliance", "collections"];
