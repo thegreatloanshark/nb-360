@@ -4,11 +4,16 @@ import "../../src/shared/styles.css";
 import "./dsa.css";
 import { installInspectDeterrent } from "../../src/shared/deterrent";
 import { Pill, fmtTime } from "../../src/shared/ui";
-import type { dsaHandlers } from "../../worker/api";
+import { FileList, FilePicker, type Uploaded } from "../../src/shared/files";
+import { INDIA_CITIES } from "../../src/shared/indiaCities";
+import { CloseForm, DsaCode } from "./dsaParts";
+import { DEMO, demoSlug, withDemoBar } from "../../src/shared/demo";
+import type { dsaHandlers } from "../../worker/dsa";
 
 /**
- * The public DSA help desk (/dsa): no sign-in. A DSA raises a query to NoBroker Loans (CRM answers it)
- * and keeps the reference, like a flight PNR, to check the status, reply and close it later.
+ * The DSA help desk, part of VH360: no sign-in. A DSA opens their VH's help link (/h/<code>), raises a query
+ * to NoBroker Loans (CRM answers it) and keeps the reference, like a flight PNR, to check the status, reply
+ * and close it later, on the link or at /dsa. Their VH follows the same query in VH360.
  */
 installInspectDeterrent();
 
@@ -35,12 +40,30 @@ const savedRefs = (): string[] => {
 const remember = (ref: string) => localStorage.setItem(SAVED, JSON.stringify([ref, ...savedRefs().filter((r) => r !== ref)].slice(0, 10)));
 const forget = (ref: string) => localStorage.setItem(SAVED, JSON.stringify(savedRefs().filter((r) => r !== ref)));
 
+// The DSA's own details, so a returning DSA doesn't type them again.
+const ME = "nb360.dsa.me";
+type Me = { name: string; code: string; mobile: string; email: string; city: string };
+const savedMe = (): Me => {
+  try {
+    return { name: "", code: "", mobile: "", email: "", city: "", ...JSON.parse(localStorage.getItem(ME) ?? "{}") };
+  } catch {
+    return { name: "", code: "", mobile: "", email: "", city: "" };
+  }
+};
+
 // The reference lives in the address after #, so it is never sent to the server in a page request.
 const refFromHash = () => decodeURIComponent(location.hash.replace(/^#/, "")).toUpperCase();
+// A VH's help link is /h/<code>; /dsa is the status page alone.
+const slug = DEMO ? demoSlug() : (/^\/h\/([a-z0-9]+)/i.exec(location.pathname)?.[1]?.toLowerCase() ?? "");
 
 function App() {
   const [ref, setRef] = useState(refFromHash());
-  const [tab, setTab] = useState<"raise" | "check">(ref ? "check" : "raise");
+  const [tab, setTab] = useState<"raise" | "check">(ref || !slug ? "check" : "raise");
+  const [opts, setOpts] = useState<Res<"dsa.options"> | null>(null);
+  const [optsErr, setOptsErr] = useState("");
+  useEffect(() => {
+    call("dsa.options", slug ? { slug } : {}).then(setOpts, (e) => setOptsErr((e as Error).message));
+  }, []);
   const [justRaised, setJustRaised] = useState<string | null>(null);
 
   useEffect(() => {
@@ -65,57 +88,61 @@ function App() {
         <div className="brand">
           NoBroker <span>Loans</span>
         </div>
-        <div className="muted small">DSA help desk</div>
+        <div className="muted small">VH360 · DSA help desk</div>
       </header>
 
       <section className="dsa-hero">
-        <h1>Questions about a case or a payout?</h1>
+        <h1>{opts?.vh ? `${opts.vh.name}'s DSA help desk` : "Questions about a case or a payout?"}</h1>
         <p className="muted">
-          Raise a query and keep the reference number, like a flight PNR. Use it here any time to see the answer, reply, or close the
-          query once it's resolved.
+          {slug
+            ? "Raise a query and keep the reference number, like a flight PNR. Use it any time to see the answer, reply, or close the query once it's resolved. Your VH can follow it too."
+            : "Check a query with its reference number: see the answer, reply, or close it once it's resolved. To raise a new query, open your VH's help link."}
         </p>
       </section>
+      {slug && optsErr && <div className="alert">{optsErr}</div>}
 
-      <nav className="tabs dsa-tabs">
-        <button className={tab === "raise" ? "tab on" : "tab"} onClick={() => setTab("raise")}>
-          Raise a query
-        </button>
-        <button className={tab === "check" ? "tab on" : "tab"} onClick={() => setTab("check")}>
-          Check a query
-        </button>
-      </nav>
+      {slug && !optsErr && (
+        <nav className="tabs dsa-tabs">
+          <button className={tab === "raise" ? "tab on" : "tab"} onClick={() => setTab("raise")}>
+            Raise a query
+          </button>
+          <button className={tab === "check" ? "tab on" : "tab"} onClick={() => setTab("check")}>
+            Check a query
+          </button>
+        </nav>
+      )}
 
-      {tab === "raise" &&
+      {tab === "raise" && slug && !optsErr && opts &&
         (justRaised ? (
           <Raised refNo={justRaised} onOpen={() => open(justRaised)} onAnother={() => setJustRaised(null)} />
         ) : (
           <RaiseForm
+            opts={opts}
             onRaised={(r) => {
               remember(r);
               setJustRaised(r);
             }}
           />
         ))}
-      {tab === "check" && <Check refNo={ref} onOpen={open} />}
+      {tab === "check" && <Check refNo={ref} onOpen={open} filesEnabled={!!opts?.filesEnabled} />}
 
-      <footer className="dsa-foot muted small">NoBroker Loans · We aim to answer within 2 days.</footer>
+      <footer className="dsa-foot muted small">NoBroker Loans · VH360 · We aim to answer within 2 days.</footer>
     </div>
   );
 }
 
 // ---------- Raise ----------
 
-function RaiseForm({ onRaised }: { onRaised: (ref: string) => void }) {
-  const [opts, setOpts] = useState<Res<"dsa.options"> | null>(null);
-  const [f, setF] = useState({ name: "", firm: "", mobile: "", email: "", code: "", category: "", otherText: "", subject: "", description: "" });
+function RaiseForm({ opts, onRaised }: { opts: Res<"dsa.options">; onRaised: (ref: string) => void }) {
+  const [me, setMe] = useState<Me>(savedMe());
+  const [f, setF] = useState({ category: "", otherText: "", subject: "", description: "" });
   const [d, setD] = useState({ customer: "", loan: "", bank: "" });
+  const [files, setFiles] = useState<Uploaded[]>([]);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    call("dsa.options").then(setOpts, (e) => setErr((e as Error).message));
-  }, []);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setF({ ...f, [k]: e.target.value });
+  const setM = (k: keyof Me) => (e: React.ChangeEvent<HTMLInputElement>) => setMe({ ...me, [k]: e.target.value });
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -127,7 +154,8 @@ function RaiseForm({ onRaised }: { onRaised: (ref: string) => void }) {
         { label: "Loan account / LAN", value: d.loan },
         { label: "Bank", value: d.bank },
       ];
-      const r = await call("dsa.create", { ...f, details });
+      const r = await call("dsa.create", { slug, ...me, ...f, details, files: files.map((x) => ({ id: x.id, claim: x.claim })) });
+      localStorage.setItem(ME, JSON.stringify(me));
       onRaised(r.ref);
     } catch (e) {
       setErr((e as Error).message);
@@ -138,36 +166,38 @@ function RaiseForm({ onRaised }: { onRaised: (ref: string) => void }) {
 
   return (
     <form className="card stack dsa-form" onSubmit={(e) => void submit(e)}>
-      <h3>About you</h3>
+      <h3>Your details</h3>
       <div className="grid2">
         <label>
           Your name *
-          <input value={f.name} onChange={set("name")} autoComplete="name" required />
+          <input value={me.name} onChange={setM("name")} autoComplete="name" placeholder="As per PAN card" maxLength={120} required />
+        </label>
+        <DsaCode value={me.code} onChange={setM("code")} />
+        <label>
+          Your mobile *
+          <input value={me.mobile} onChange={setM("mobile")} type="tel" inputMode="numeric" pattern="[6-9][0-9]{9}" maxLength={10} placeholder="FastPay number" required />
         </label>
         <label>
-          Mobile number *
-          <input value={f.mobile} onChange={set("mobile")} inputMode="tel" autoComplete="tel" placeholder="98xxxxxxxx" required />
+          Your email *
+          <input value={me.email} onChange={setM("email")} type="email" autoComplete="email" placeholder="FastPay email" maxLength={180} required />
         </label>
         <label>
-          Firm or company
-          <input value={f.firm} onChange={set("firm")} autoComplete="organization" />
-        </label>
-        <label>
-          Email
-          <input value={f.email} onChange={set("email")} type="email" autoComplete="email" />
-        </label>
-        <label>
-          DSA code (if you have one)
-          <input value={f.code} onChange={set("code")} />
+          Your city *
+          <input value={me.city} onChange={setM("city")} list="india-cities" autoComplete="address-level2" placeholder="Search city" maxLength={80} required />
         </label>
       </div>
+      <datalist id="india-cities">
+        {INDIA_CITIES.map((c) => (
+          <option key={c} value={c} />
+        ))}
+      </datalist>
 
       <h3>Your query</h3>
       <label>
         What is it about? *
         <select value={f.category} onChange={set("category")} required>
           <option value="">Choose…</option>
-          {opts?.categories.map((c) => (
+          {opts.categories.map((c) => (
             <option key={c.key} value={c.key}>
               {c.label}
             </option>
@@ -202,6 +232,7 @@ function RaiseForm({ onRaised }: { onRaised: (ref: string) => void }) {
           <input value={d.bank} onChange={(e) => setD({ ...d, bank: e.target.value })} />
         </label>
       </div>
+      {opts.filesEnabled && <FilePicker value={files} onChange={setFiles} disabled={busy} />}
       {err && <div className="alert">{err}</div>}
       <div className="actions start">
         <button className="btn primary" disabled={busy}>
@@ -247,7 +278,7 @@ function Raised({ refNo, onOpen, onAnother }: { refNo: string; onOpen: () => voi
 
 // ---------- Check ----------
 
-function Check({ refNo, onOpen }: { refNo: string; onOpen: (ref: string) => void }) {
+function Check({ refNo, onOpen, filesEnabled }: { refNo: string; onOpen: (ref: string) => void; filesEnabled: boolean }) {
   const [input, setInput] = useState(refNo);
   const [view, setView] = useState<View | null>(null);
   const [err, setErr] = useState("");
@@ -286,6 +317,16 @@ function Check({ refNo, onOpen }: { refNo: string; onOpen: (ref: string) => void
             <button className="btn primary">Check</button>
           </div>
         </label>
+        {DEMO && !view && (
+          <div className="saved">
+            <span className="muted small">Demo references to try:</span>
+            {["DSAT000002-HT8WNA", "DSAT000003-ZB3RXE", "DSAT000005-KR6PLD"].map((r) => (
+              <button key={r} type="button" className="linkish mono" onClick={() => onOpen(r)}>
+                {r}
+              </button>
+            ))}
+          </div>
+        )}
         {saved.length > 0 && !view && (
           <div className="saved">
             <span className="muted small">On this device:</span>
@@ -312,13 +353,17 @@ function Check({ refNo, onOpen }: { refNo: string; onOpen: (ref: string) => void
       </form>
       {loading && <div className="muted">Loading…</div>}
       {err && <div className="alert">{err}</div>}
-      {view && <Status view={view} onChange={setView} />}
+      {view && <Status view={view} onChange={setView} filesEnabled={filesEnabled} />}
     </div>
   );
 }
 
-function Status({ view, onChange }: { view: View; onChange: (v: View) => void }) {
+const FROM: Record<View["messages"][number]["from"], string> = { you: "You", vh: "Your VH", nobroker: "NoBroker Loans", dsa: "DSA" };
+
+function Status({ view, onChange, filesEnabled }: { view: View; onChange: (v: View) => void; filesEnabled: boolean }) {
   const [reply, setReply] = useState("");
+  const [files, setFiles] = useState<Uploaded[]>([]);
+  const refHeaders = async () => ({ "x-ref": view.ref });
   const [closing, setClosing] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -328,8 +373,9 @@ function Status({ view, onChange }: { view: View; onChange: (v: View) => void })
     setBusy(true);
     setErr("");
     try {
-      onChange(await call("dsa.reply", { ref: view.ref, body: reply }));
+      onChange(await call("dsa.reply", { ref: view.ref, body: reply, files: files.map((x) => ({ id: x.id, claim: x.claim })) }));
       setReply("");
+      setFiles([]);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -349,28 +395,35 @@ function Status({ view, onChange }: { view: View; onChange: (v: View) => void })
         </div>
         <div className="pills">
           {!open && <Pill tone="ok">Closed</Pill>}
-          {open && view.waitingOn === "nobroker" && <Pill tone="wait">With NoBroker Loans</Pill>}
-          {open && view.waitingOn === "you" && <Pill tone="bad">Waiting on your reply</Pill>}
+          {open && view.waitingOn === "nobroker" && <Pill tone="wait">{view.kind === "ask" ? "Answered, with NoBroker Loans" : "Being checked"}</Pill>}
+          {open && view.waitingOn === "you" && <Pill tone="bad">{view.kind === "ask" ? "NoBroker Loans needs your answer" : "Waiting on your reply"}</Pill>}
         </div>
       </div>
-      {open && view.waitingOn === "nobroker" && (
+      {open && view.waitingOn === "nobroker" && view.kind === "query" && (
         <div className="muted small">We aim to answer by {fmtTime(view.answerBy)}.</div>
+      )}
+      {open && view.waitingOn === "you" && view.kind === "ask" && (
+        <div className="muted small">Please answer by {fmtTime(view.answerBy)}. Your VH can answer for you too.</div>
       )}
 
       <div className="thread">
-        <div className="msg raiser">
-          <div className="small muted">You</div>
+        <div className={`msg ${view.raisedBy === "nobroker" ? "handler" : "raiser"}`}>
+          <div className="small muted">
+            {FROM[view.raisedBy]} · {fmtTime(view.raisedAt)}
+          </div>
           <div className="pre">{view.description}</div>
           {view.details.length > 0 && (
             <div className="small muted">{view.details.map((d) => `${d.label}: ${d.value}`).join(" · ")}</div>
           )}
+          <FileList files={view.files} headers={refHeaders} />
         </div>
         {view.messages.map((m, i) => (
-          <div key={i} className={`msg ${m.from === "you" ? "raiser" : "handler"}`}>
+          <div key={i} className={`msg ${m.from === "nobroker" ? "handler" : "raiser"}`}>
             <div className="small muted">
-              {m.from === "you" ? "You" : "NoBroker Loans"} · {fmtTime(m.at)}
+              {FROM[m.from]} · {fmtTime(m.at)}
             </div>
             <div className="pre">{m.body}</div>
+            <FileList files={m.files} headers={refHeaders} />
           </div>
         ))}
       </div>
@@ -379,82 +432,31 @@ function Status({ view, onChange }: { view: View; onChange: (v: View) => void })
       {open && !closing && (
         <div className="stack-sm">
           <textarea rows={3} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply to NoBroker Loans" />
+          {filesEnabled && <FilePicker value={files} onChange={setFiles} disabled={busy} />}
           <div className="actions start">
-            <button className="btn primary" disabled={busy || !reply.trim()} onClick={() => void send()}>
+            <button className="btn primary" disabled={busy || (!reply.trim() && !files.length)} onClick={() => void send()}>
               Send reply
             </button>
-            <button className="btn" onClick={() => setClosing(true)}>
-              My query is resolved
-            </button>
+            {view.canClose && (
+              <button className="btn" onClick={() => setClosing(true)}>
+                My query is resolved
+              </button>
+            )}
           </div>
         </div>
       )}
-      {open && closing && <CloseForm refNo={view.ref} onDone={onChange} onCancel={() => setClosing(false)} />}
+      {open && closing && (
+        <CloseForm onSubmit={async (r) => onChange(await call("dsa.close", { ref: view.ref, ...r }))} onCancel={() => setClosing(false)} />
+      )}
       {!open && view.rating && (
         <div className="muted small">
-          You closed this on {fmtTime(view.closedAt!)} and rated speed {view.rating.tat}/5 and quality {view.rating.quality}/5.
+          Closed on {fmtTime(view.closedAt!)}, rated speed {view.rating.tat}/5 and quality {view.rating.quality}/5.
         </div>
       )}
-    </div>
-  );
-}
-
-function Rating({ label, value, onChange }: { label: string; value: number | null; onChange: (n: number) => void }) {
-  return (
-    <div className="stack-sm">
-      <div className="small">{label}</div>
-      <div className="rating" role="radiogroup" aria-label={label}>
-        {[0, 1, 2, 3, 4, 5].map((n) => (
-          <button key={n} type="button" role="radio" aria-checked={value === n} className={value === n ? "on" : ""} onClick={() => onChange(n)}>
-            {n}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function CloseForm({ refNo, onDone, onCancel }: { refNo: string; onDone: (v: View) => void; onCancel: () => void }) {
-  const [tat, setTat] = useState<number | null>(null);
-  const [quality, setQuality] = useState<number | null>(null);
-  const [comment, setComment] = useState("");
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className="stack dsa-close">
-      <h3>Close and rate (0 = poor, 5 = excellent)</h3>
-      <Rating label="How quickly did we answer?" value={tat} onChange={setTat} />
-      <Rating label="How good was the answer?" value={quality} onChange={setQuality} />
-      <label>
-        Anything to add? (optional)
-        <textarea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
-      </label>
-      {err && <div className="alert">{err}</div>}
-      <div className="actions start">
-        <button
-          className="btn primary"
-          disabled={busy || tat === null || quality === null}
-          onClick={() => {
-            setBusy(true);
-            setErr("");
-            call("dsa.close", { ref: refNo, tat: tat!, quality: quality!, comment })
-              .then(onDone)
-              .catch((e) => setErr((e as Error).message))
-              .finally(() => setBusy(false));
-          }}
-        >
-          Close query
-        </button>
-        <button className="btn ghost" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
     </div>
   );
 }
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
+  <React.StrictMode>{withDemoBar(<App />)}</React.StrictMode>,
 );

@@ -18,6 +18,9 @@ import {
   DSA_DEADLINE_MS,
   passOnTargets,
 } from "../src/nb360/ticketRules";
+import { attachFiles, checkFiles, filesOf } from "./files";
+import { dsaDetails, dsaQuery, insertDsaTicket } from "./dsa";
+import type { Vh } from "./vhAuth";
 // Imported as a module (not the ambient globals), so the browser code can import this file's types.
 import type { D1Database } from "@cloudflare/workers-types/index.ts";
 
@@ -31,18 +34,30 @@ export type Env = {
   CLERK_SECRET_KEY?: string;
   /** Where an invitation lands: this site's sign-up page. */
   APP_URL?: string;
-  /** Local development only (.dev.vars): act as this email without Access. */
+  /** "1" on the demo site (nb360-demo): made-up data, no sign-in, /demo/personas lists who to view as. */
+  DEMO?: string;
+  /** Local development and the demo site only: act as this email (or x-dev-email) without signing in. */
   DEV_EMAIL?: string;
   /** Shared with the NB360 sheet's Apps Script, which posts the directory to /directory/sync. */
   DIRECTORY_SECRET?: string;
   /** Comma-separated; overrides ESCALATION_EMAILS. */
   TICKET_ESCALATION_EMAILS?: string;
+  /** R2 bucket nb360-files: ticket attachments. Unset until R2 is switched on; uploads then say so. */
+  FILES?: {
+    put(key: string, value: Uint8Array, o?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
+    get(key: string): Promise<{ body: ReadableStream } | null>;
+    delete(keys: string | string[]): Promise<void>;
+  };
+  /** VH360 sign-in: the Clerk app VHs use (NB Loans Referrals), e.g. https://organic-jennet-2326.clerk.accounts.dev */
+  VH_CLERK_ISSUER?: string;
+  /** Secret: that Clerk app's secret key, used only to read a signing-in VH's verified email. */
+  VH_CLERK_SECRET_KEY?: string;
 };
 
 /** A refusal the person should see, sent as HTTP 400 with its message. */
 export class UserError extends Error {}
 
-type Person = {
+export type Person = {
   id: string;
   name: string;
   email: string;
@@ -58,9 +73,9 @@ type Person = {
   admin_of: string;
   directory_synced_at: number | null;
 };
-type Ctx = { env: Env; email: string | null };
+export type Ctx = { env: Env; email: string | null };
 
-type TicketRow = {
+export type TicketRow = {
   id: string;
   number: number;
   raised_by: string;
@@ -93,6 +108,9 @@ type TicketRow = {
   dsa_mobile: string | null;
   dsa_email: string | null;
   dsa_code: string | null;
+  vh_code: string | null;
+  dsa_city: string | null;
+  raised_via: string | null;
 };
 
 /** Admins of a vertical (column H of the NB360 sheet) act for that ticket team too. */
@@ -111,18 +129,18 @@ const canSeeAll = (p: Person) => OVERSIGHT_ROLES.has(p.role) || !!p.super_admin;
 const ALL_TEAMS: TicketTeam[] = ["crm", "payouts", "banking_alliance", "collections"];
 const myTeams = (p: Person): TicketTeam[] =>
   p.super_admin ? ALL_TEAMS : [...new Set([...teamsOfRole(p.role), ...adminTeams(p)])];
-const link = (id: string) => `#tickets:${id}`;
-const newId = () => crypto.randomUUID();
+export const link = (id: string) => `#tickets:${id}`;
+export const newId = () => crypto.randomUUID();
 
 // ---------- Database helpers ----------
 
-async function all<T>(env: Env, sql: string, ...binds: unknown[]): Promise<T[]> {
+export async function all<T>(env: Env, sql: string, ...binds: unknown[]): Promise<T[]> {
   return (await env.DB.prepare(sql).bind(...binds).all<T>()).results;
 }
-async function one<T>(env: Env, sql: string, ...binds: unknown[]): Promise<T | null> {
+export async function one<T>(env: Env, sql: string, ...binds: unknown[]): Promise<T | null> {
   return env.DB.prepare(sql).bind(...binds).first<T>();
 }
-async function run(env: Env, sql: string, ...binds: unknown[]) {
+export async function run(env: Env, sql: string, ...binds: unknown[]) {
   await env.DB.prepare(sql).bind(...binds).run();
 }
 
@@ -136,7 +154,7 @@ async function currentPerson(ctx: Ctx) {
   return p && p.active ? p : null;
 }
 
-async function requireTicketUser(ctx: Ctx) {
+export async function requireTicketUser(ctx: Ctx) {
   const me = await currentPerson(ctx);
   if (!me) throw new UserError("You do not have access to NB 360.");
   const teams = myTeams(me);
@@ -148,7 +166,7 @@ async function requireTicketUser(ctx: Ctx) {
  * Active people on a ticket team. Collections tickets go to Collections; if nobody is set up as
  * Collections yet, Banking Alliance (its parent function) gets them instead.
  */
-async function teamMembers(env: Env, team: TicketTeam): Promise<string[]> {
+export async function teamMembers(env: Env, team: TicketTeam): Promise<string[]> {
   const of = async (role: string) =>
     (await all<{ id: string }>(env, "SELECT id FROM people WHERE role = ? AND active = 1", role)).map((r) => r.id);
   const ids = await of(team);
@@ -156,7 +174,7 @@ async function teamMembers(env: Env, team: TicketTeam): Promise<string[]> {
 }
 
 /** Active admins of any of these ticket teams (Leadership table, column H), super admins excluded. */
-async function verticalAdmins(env: Env, teams: TicketTeam[]): Promise<string[]> {
+export async function verticalAdmins(env: Env, teams: TicketTeam[]): Promise<string[]> {
   const rows = await all<Person>(env, "SELECT * FROM people WHERE active = 1 AND super_admin = 0 AND admin_of != '[]'");
   return rows.filter((p) => adminTeams(p).some((t) => teams.includes(t))).map((p) => p.id);
 }
@@ -165,7 +183,7 @@ async function verticalAdmins(env: Env, teams: TicketTeam[]): Promise<string[]> 
 export const DSA_PERSON = "p_dsa";
 
 /** Top notifications (Wall Kit style): one row per person, shown newest first. */
-async function notify(env: Env, personIds: string[], n: { kind: string; title: string; link: string }) {
+export async function notify(env: Env, personIds: string[], n: { kind: string; title: string; link: string }) {
   const ids = [...new Set(personIds)].filter((id) => id !== DSA_PERSON);
   if (!ids.length) return;
   const now = Date.now();
@@ -183,37 +201,49 @@ async function notify(env: Env, personIds: string[], n: { kind: string; title: s
   );
 }
 
-async function addMessage(env: Env, ticketId: string, authorId: string, side: "raiser" | "handler", kind: string, body: string) {
+/** Adds a message to a ticket's thread and returns its id. `outside` marks a DSA ('dsa') or VH ('vh:<code>') author. */
+export async function addMessage(
+  env: Env,
+  ticketId: string,
+  authorId: string,
+  side: "raiser" | "handler",
+  kind: string,
+  body: string,
+  outside: string | null = null,
+) {
+  const id = newId();
   await run(
     env,
-    "INSERT INTO ticket_messages (id, ticket_id, author_id, side, kind, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-    newId(),
+    "INSERT INTO ticket_messages (id, ticket_id, author_id, side, kind, body, created_at, outside_author) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    id,
     ticketId,
     authorId,
     side,
     kind,
     body,
     Date.now(),
+    outside,
   );
+  return id;
 }
 
-async function getTicket(env: Env, id: unknown) {
+export async function getTicket(env: Env, id: unknown) {
   if (typeof id !== "string") throw new UserError("Ticket not found.");
   return one<TicketRow>(env, "SELECT * FROM tickets WHERE id = ?", id);
 }
 
-function sideOf(t: TicketRow, teams: TicketTeam[], me: Person): "raiser" | "handler" | null {
+export function sideOf(t: TicketRow, teams: TicketTeam[], me: Person): "raiser" | "handler" | null {
   // A super admin acts for every team, so on a ticket they raised themselves they are the raiser.
   if (me.super_admin && t.raised_by === me.id) return "raiser";
   if (teams.includes(t.to_team)) return "handler";
   if (teams.includes(t.from_team)) return "raiser";
   return null;
 }
-const canView = (t: TicketRow, me: Person, teams: TicketTeam[]) => sideOf(t, teams, me) !== null || canSeeAll(me);
-const detailsOf = (t: TicketRow) => JSON.parse(t.details) as { label: string; value: string }[];
+export const canView = (t: TicketRow, me: Person, teams: TicketTeam[]) => sideOf(t, teams, me) !== null || canSeeAll(me);
+export const detailsOf = (t: TicketRow) => JSON.parse(t.details) as { label: string; value: string }[];
 
 /** A ticket as the list shows it. Names come from one lookup for the whole page. */
-async function summaries(env: Env, rows: TicketRow[]) {
+export async function summaries(env: Env, rows: TicketRow[]) {
   if (!rows.length) return [];
   const personIds = [...new Set(rows.flatMap((t) => [t.raised_by, t.assignee_id]).filter(Boolean))] as string[];
   const people = new Map(
@@ -243,8 +273,9 @@ async function summaries(env: Env, rows: TicketRow[]) {
     category: t.category === "other" ? `Other: ${t.other_text ?? ""}` : categoryLabel(t.from_team, t.to_team, t.category),
     fromTeam: t.from_team,
     toTeam: t.to_team,
-    raiserName: t.ref ? `${t.dsa_name ?? "DSA"}${t.dsa_firm ? `, ${t.dsa_firm}` : ""} (DSA)` : (people.get(t.raised_by)?.name ?? "?"),
-    raiserImage: t.ref ? null : (people.get(t.raised_by)?.image_url ?? null),
+    raiserName: t.from_team === "dsa" ? `${t.dsa_name ?? "DSA"}${t.dsa_firm ? `, ${t.dsa_firm}` : ""} (DSA)` : (people.get(t.raised_by)?.name ?? "?"),
+    raiserImage: t.from_team === "dsa" ? null : (people.get(t.raised_by)?.image_url ?? null),
+    dsa: t.number < 0 ? { name: t.dsa_name, code: t.dsa_code, vhCode: t.vh_code } : null,
     status: t.status,
     waitingOn: t.waiting_on,
     deadline: t.deadline,
@@ -293,12 +324,12 @@ function matches(t: TicketRow, q: string) {
 }
 
 /** The raiser, plus their teammates: anyone on the raising team may follow up; only the raiser closes. */
-async function raiserSide(env: Env, t: TicketRow) {
+export async function raiserSide(env: Env, t: TicketRow) {
   const team = await teamMembers(env, t.from_team);
   return team.includes(t.raised_by) ? team : [t.raised_by, ...team];
 }
 
-async function escalationPeople(env: Env) {
+export async function escalationPeople(env: Env) {
   const emails = (env.TICKET_ESCALATION_EMAILS?.split(",") ?? ESCALATION_EMAILS).map((e) => e.trim().toLowerCase()).filter(Boolean);
   const to: string[] = [];
   for (const email of emails) {
@@ -311,7 +342,7 @@ async function escalationPeople(env: Env) {
   return [...new Set([...to, ...supers.map((p) => p.id)])];
 }
 
-const str = (v: unknown) => (typeof v === "string" ? v : "");
+export const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 // ---------- The API ----------
 
@@ -389,6 +420,7 @@ export const handlers = {
       created_at: number;
       author_name: string | null;
       author_image: string | null;
+      outside_author: string | null;
     }>(
       ctx.env,
       `SELECT m.*, p.name AS author_name, p.image_url AS author_image FROM ticket_messages m LEFT JOIN people p ON p.id = m.author_id
@@ -417,6 +449,11 @@ export const handlers = {
           )
         : [];
     const [summary] = await summaries(ctx.env, [t]);
+    const files = await filesOf(ctx.env, t.id);
+    const vh = t.vh_code ? await one<Vh>(ctx.env, "SELECT * FROM vhs WHERE dsa_code = ?", t.vh_code) : null;
+    // Messages from outside NoBroker: the DSA, or their VH answering for them.
+    const outsideName = (o: string | null) =>
+      o === "dsa" ? `${t.dsa_name ?? "DSA"} (DSA)` : o?.startsWith("vh:") ? `${vh?.name ?? "VH"} (VH)` : null;
     return {
       ticket: {
         ...summary,
@@ -424,10 +461,26 @@ export const handlers = {
         details: detailsOf(t),
         otherText: t.other_text,
         raisedBy: t.raised_by,
-        raiserEmail: t.ref ? [t.dsa_mobile, t.dsa_email].filter(Boolean).join(" · ") : (raiser?.email ?? ""),
+        raiserEmail: t.from_team === "dsa" ? [t.dsa_mobile, t.dsa_email].filter(Boolean).join(" · ") : (raiser?.email ?? ""),
         createdAt: t.created_at,
         closedAt: t.closed_at,
         escalationReason: t.escalation_reason,
+        files: files[""] ?? [],
+        // DSA tickets: who the DSA is, their VH, and the reference the DSA and VH use.
+        outside:
+          t.number < 0
+            ? {
+                ref: t.ref,
+                dsaName: t.dsa_name ?? "",
+                dsaCode: t.dsa_code ?? "",
+                dsaMobile: t.dsa_mobile ?? "",
+                dsaEmail: t.dsa_email ?? "",
+                dsaCity: t.dsa_city ?? "",
+                vhName: vh?.name ?? null,
+                vhMobile: vh?.mobile ?? null,
+                raisedVia: t.raised_via,
+              }
+            : null,
       },
       messages: messages.map((m) => ({
         _id: m.id,
@@ -436,8 +489,9 @@ export const handlers = {
         side: m.side as "raiser" | "handler",
         kind: m.kind as "message" | "closed" | "passed_on" | "assigned" | "escalated",
         body: m.body,
-        authorName: m.author_name ?? "?",
-        authorImage: m.author_image,
+        authorName: outsideName(m.outside_author) ?? m.author_name ?? "?",
+        authorImage: m.outside_author ? null : m.author_image,
+        files: files[m.id] ?? [],
       })),
       linked,
       me: {
@@ -448,6 +502,7 @@ export const handlers = {
         passOnTo: passOnTargets(t.from_team, t.to_team).map((x) => TEAM_LABEL[x]),
         canAssign: assignable.length > 0,
         canEscalate: t.status === "open" && side !== null && !t.escalated_at,
+        filesEnabled: !!ctx.env.FILES,
         id: me.id,
       },
       assignable,
@@ -549,7 +604,7 @@ export const handlers = {
     return id;
   },
 
-  "tickets.reply": async (ctx: Ctx, { id, body }: { id: string; body: string }) => {
+  "tickets.reply": async (ctx: Ctx, { id, body, files }: { id: string; body: string; files?: { id: string; claim: string }[] }) => {
     const { me, teams } = await requireTicketUser(ctx);
     const t = await getTicket(ctx.env, id);
     if (!t) throw new UserError("Ticket not found.");
@@ -557,8 +612,11 @@ export const handlers = {
     if (!side) throw new UserError("Only the two teams on this ticket can reply.");
     if (t.status !== "open") throw new UserError("This ticket is closed. Raise a new one.");
     const text = str(body).trim();
-    if (!text) throw new UserError("Write a reply.");
-    await addMessage(ctx.env, t.id, me.id, side, "message", text);
+    const hasFiles = Array.isArray(files) && files.length > 0;
+    if (!text && !hasFiles) throw new UserError("Write a reply or attach a file.");
+    await checkFiles(ctx.env, files);
+    const mid = await addMessage(ctx.env, t.id, me.id, side, "message", text || "(files attached)");
+    await attachFiles(ctx.env, t.id, mid, files, me.id);
     // Nobody picked it up yet: the first person on the handling team to reply owns it.
     const takeOwner = side === "handler" && !t.assignee_id;
     await run(
@@ -580,6 +638,34 @@ export const handlers = {
       },
     );
     return null;
+  },
+
+  /** CRM asks a DSA: the question lands with the DSA's VH in VH360 (and the DSA can follow it by reference). */
+  "tickets.askDsa": async (
+    ctx: Ctx,
+    a: { vhCode: string; dsa: { name: string; code: string; mobile: string; email: string; city: string }; category: string; otherText?: string; subject: string; description: string; details?: { label: string; value: string }[]; deadline: number; files?: { id: string; claim: string }[] },
+  ) => {
+    const { me, teams } = await requireTicketUser(ctx);
+    if (!teams.includes("crm")) throw new UserError("Only CRM can ask a DSA.");
+    const vh = await one<Vh>(ctx.env, "SELECT * FROM vhs WHERE dsa_code = ? AND active = 1", str(a?.vhCode));
+    if (!vh) throw new UserError("Choose the DSA's VH.");
+    const dsa = dsaDetails(a?.dsa ?? {});
+    const q = dsaQuery("crm", "dsa", a);
+    if (typeof a.deadline !== "number" || !Number.isFinite(a.deadline)) throw new UserError("Set a deadline.");
+    if (a.deadline < Date.now() - 60_000) throw new UserError("The deadline can't be in the past.");
+    const t = await insertDsaTicket(ctx.env, { raisedBy: me.id, from: "crm", to: "dsa", vh, dsa, via: "crm", q, deadline: a.deadline, files: a.files, uploader: me.id });
+    return { id: t.id, ref: t.ref };
+  },
+
+  /** Active VHs, for "Ask a DSA" (CRM). */
+  "tickets.vhs": async (ctx: Ctx, _a: Record<string, never>) => {
+    const { teams } = await requireTicketUser(ctx);
+    if (!teams.includes("crm")) return null;
+    return {
+      vhs: await all<{ code: string; name: string }>(ctx.env, "SELECT dsa_code AS code, name FROM vhs WHERE active = 1 AND role IN ('vh', 'team') ORDER BY name"),
+      categories: categoriesFor("crm", "dsa"),
+      filesEnabled: !!ctx.env.FILES,
+    };
   },
 
   "tickets.close": async (ctx: Ctx, { id, tat, quality, comment }: { id: string; tat: number; quality: number; comment?: string }) => {
@@ -889,7 +975,7 @@ export async function escalateOverdue(env: Env) {
   const cutoff = Date.now() - ESCALATE_AFTER_MS;
   const pending = await all<TicketRow>(
     env,
-    "SELECT * FROM tickets WHERE status = 'open' AND deadline < ? AND escalated_at IS NULL",
+    "SELECT * FROM tickets WHERE status = 'open' AND deadline < ? AND escalated_at IS NULL AND to_team <> 'dsa'",
     cutoff,
   );
   if (!pending.length) return 0;
@@ -910,7 +996,7 @@ export async function escalateOverdue(env: Env) {
 export async function noticeOverdue(env: Env) {
   const due = await all<TicketRow>(
     env,
-    "SELECT * FROM tickets WHERE status = 'open' AND deadline < ? AND overdue_notified_at IS NULL",
+    "SELECT * FROM tickets WHERE status = 'open' AND deadline < ? AND overdue_notified_at IS NULL AND to_team <> 'dsa'",
     Date.now(),
   );
   for (const t of due) {
@@ -925,165 +1011,10 @@ export async function noticeOverdue(env: Env) {
   return due.length;
 }
 
-// ---------- DSA tickets (public: the /dsa form and status page, no sign-in) ----------
-// A DSA raises a ticket to CRM and keeps its reference (like a flight PNR) to check it later.
-// The reference is the only key, so it carries a random suffix; staff work the ticket in NB 360 as usual.
-
-const REF_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I
-function refSuffix() {
-  const b = crypto.getRandomValues(new Uint8Array(6));
-  return [...b].map((x) => REF_ALPHABET[x % REF_ALPHABET.length]).join("");
+/** May this signed-in staff email open this ticket's files? Same rule as opening the ticket. */
+export async function staffMayView(env: Env, email: string, ticketId: string) {
+  const me = await currentPerson({ env, email });
+  if (!me) return false;
+  const t = await getTicket(env, ticketId);
+  return !!t && canView(t, me, myTeams(me));
 }
-const normRef = (v: unknown) => str(v).toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
-
-async function dsaTicket(env: Env, ref: unknown) {
-  const r = normRef(ref);
-  if (!/^DSAT\d{6}-[A-Z0-9]{6}$/.test(r)) throw new UserError("Check the reference: it looks like DSAT000123-AB7KQM.");
-  const t = await one<TicketRow>(env, "SELECT * FROM tickets WHERE ref = ?", r);
-  if (!t) throw new UserError("No ticket has this reference. Check it and try again.");
-  return t;
-}
-
-/** What the DSA sees: never internal notes (assignments, escalations, passing on) or staff names. */
-async function dsaView(env: Env, t: TicketRow) {
-  const msgs = await all<{ side: string; kind: string; body: string; created_at: number }>(
-    env,
-    "SELECT side, kind, body, created_at FROM ticket_messages WHERE ticket_id = ? AND kind IN ('message', 'closed') ORDER BY created_at",
-    t.id,
-  );
-  return {
-    ref: t.ref!,
-    no: ticketName(t),
-    subject: t.subject,
-    category: t.category === "other" ? `Other: ${t.other_text ?? ""}` : categoryLabel(t.from_team, t.to_team, t.category),
-    description: t.description,
-    details: detailsOf(t),
-    status: t.status as "open" | "closed",
-    waitingOn: t.waiting_on === "raiser" ? ("you" as const) : ("nobroker" as const),
-    raisedAt: t.created_at,
-    answerBy: t.deadline,
-    closedAt: t.closed_at,
-    rating: t.rating_tat === null ? null : { tat: t.rating_tat, quality: t.rating_quality },
-    messages: msgs.map((m) => ({
-      from: m.side === "raiser" ? ("you" as const) : ("nobroker" as const),
-      kind: m.kind as "message" | "closed",
-      body: m.body,
-      at: m.created_at,
-    })),
-  };
-}
-
-export const dsaHandlers = {
-  "dsa.options": async () => ({ categories: categoriesFor("dsa", "crm"), answerWithinHours: DSA_DEADLINE_MS / 3_600_000 }),
-
-  "dsa.create": async (
-    env: Env,
-    a: { name: string; firm?: string; mobile: string; email?: string; code?: string; category: string; otherText?: string; subject: string; description: string; details?: { label: string; value: string }[] },
-  ) => {
-    const name = str(a.name).trim().slice(0, 120);
-    const mobile = str(a.mobile).replace(/[^\d+]/g, "");
-    const email = str(a.email).trim().toLowerCase().slice(0, 200);
-    if (!name) throw new UserError("Add your name.");
-    if (!/^(\+?91)?[6-9]\d{9}$/.test(mobile)) throw new UserError("Add a 10-digit Indian mobile number.");
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new UserError("Check the email address, or leave it empty.");
-    if (!categoriesFor("dsa", "crm").some((c) => c.key === a.category)) throw new UserError("Choose what your query is about.");
-    const otherText = str(a.otherText).trim().slice(0, 300);
-    if (a.category === "other" && !otherText) throw new UserError('Describe the issue for "Other".');
-    const subject = str(a.subject).trim().slice(0, 200);
-    if (!subject) throw new UserError("Add a subject.");
-    const description = str(a.description).trim().slice(0, 5000);
-    if (!description) throw new UserError("Describe your query.");
-    const details = (Array.isArray(a.details) ? a.details : [])
-      .slice(0, 20)
-      .map((d) => ({ label: str(d?.label).trim().slice(0, 80), value: str(d?.value).trim().slice(0, 300) }))
-      .filter((d) => d.label && d.value);
-
-    const now = Date.now();
-    const id = newId();
-    // Next DSA number and a random suffix; the unique index on ref turns a clash into a retry.
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const row = await one<{ n: number }>(env, "SELECT MAX(-COALESCE(MIN(number), 0), 0) + 1 AS n FROM tickets");
-      const n = row!.n;
-      const ref = `DSAT${String(n).padStart(6, "0")}-${refSuffix()}`;
-      try {
-        await run(
-          env,
-          `INSERT INTO tickets (id, number, ref, raised_by, from_team, to_team, category, other_text, subject, description, details,
-             deadline, status, waiting_on, created_at, last_activity_at, dsa_name, dsa_firm, dsa_mobile, dsa_email, dsa_code)
-           VALUES (?, ?, ?, ?, 'dsa', 'crm', ?, ?, ?, ?, ?, ?, 'open', 'handler', ?, ?, ?, ?, ?, ?, ?)`,
-          id,
-          -n,
-          ref,
-          DSA_PERSON,
-          a.category,
-          a.category === "other" ? otherText : null,
-          subject,
-          description,
-          JSON.stringify(details),
-          now + DSA_DEADLINE_MS,
-          now,
-          now,
-          name,
-          str(a.firm).trim().slice(0, 120) || null,
-          mobile,
-          email || null,
-          str(a.code).trim().slice(0, 60) || null,
-        );
-      } catch (e) {
-        if (/UNIQUE/i.test(String((e as Error).message))) continue;
-        throw e;
-      }
-      await notify(env, await teamMembers(env, "crm"), {
-        kind: "ticket.new",
-        title: `${ticketName({ number: -n })} from ${name} (DSA): ${subject}`,
-        link: link(id),
-      });
-      return { ref };
-    }
-    throw new UserError("Couldn't save the ticket just now. Try again.");
-  },
-
-  "dsa.status": async (env: Env, a: { ref: string }) => dsaView(env, await dsaTicket(env, a.ref)),
-
-  "dsa.reply": async (env: Env, a: { ref: string; body: string }) => {
-    const t = await dsaTicket(env, a.ref);
-    if (t.status !== "open") throw new UserError("This ticket is closed. Raise a new one if you need more help.");
-    const text = str(a.body).trim().slice(0, 5000);
-    if (!text) throw new UserError("Write a reply.");
-    await addMessage(env, t.id, DSA_PERSON, "raiser", "message", text);
-    await run(env, "UPDATE tickets SET waiting_on = 'handler', last_activity_at = ? WHERE id = ?", Date.now(), t.id);
-    await notify(env, t.assignee_id ? [t.assignee_id] : await teamMembers(env, t.to_team), {
-      kind: "ticket.reply",
-      title: `${ticketName(t)}: ${t.dsa_name ?? "DSA"} (DSA) replied`,
-      link: link(t.id),
-    });
-    return dsaView(env, (await getTicket(env, t.id))!);
-  },
-
-  "dsa.close": async (env: Env, a: { ref: string; tat: number; quality: number; comment?: string }) => {
-    const t = await dsaTicket(env, a.ref);
-    if (t.status !== "open") throw new UserError("This ticket is already closed.");
-    for (const s of [a.tat, a.quality]) {
-      if (!Number.isInteger(s) || s < 0 || s > 5) throw new UserError("Ratings are whole numbers from 0 to 5.");
-    }
-    const now = Date.now();
-    const note = str(a.comment).trim().slice(0, 1000) || null;
-    await run(
-      env,
-      `UPDATE tickets SET status = 'closed', closed_at = ?, last_activity_at = ?, rating_tat = ?, rating_quality = ?, rating_comment = ? WHERE id = ?`,
-      now,
-      now,
-      a.tat,
-      a.quality,
-      note,
-      t.id,
-    );
-    await addMessage(env, t.id, DSA_PERSON, "raiser", "closed", `Closed. TAT ${a.tat}/5, quality of resolution ${a.quality}/5.${note ? ` "${note}"` : ""}`);
-    await notify(env, t.assignee_id ? [t.assignee_id] : await teamMembers(env, t.to_team), {
-      kind: "ticket.closed",
-      title: `${ticketName(t)} closed by ${t.dsa_name ?? "the DSA"} (DSA): TAT ${a.tat}/5, quality ${a.quality}/5`,
-      link: link(t.id),
-    });
-    return dsaView(env, (await getTicket(env, t.id))!);
-  },
-};

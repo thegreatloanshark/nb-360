@@ -54,6 +54,13 @@ export const CATEGORIES: Record<string, Category[]> = {
   ],
   "banking_alliance>payouts": [{ key: "more_details", label: "Need more details for a case" }, OTHER],
   "collections>payouts": [{ key: "more_details", label: "Need more details for a case" }, OTHER],
+  // CRM asks a DSA (it lands with the DSA's VH in VH360, who answers or gets the DSA to).
+  "crm>dsa": [
+    { key: "missing_document", label: "Missing or unclear document" },
+    { key: "case_details", label: "Case details needed" },
+    { key: "payout_details", label: "Bank or payout details needed" },
+    OTHER,
+  ],
   // DSA tickets all go to CRM first, who answer or pass them on to Payouts.
   "dsa>crm": [
     { key: "payout_status", label: "Payout status" },

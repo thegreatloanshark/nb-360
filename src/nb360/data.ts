@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Handlers } from "../../worker/api";
+import { demoHeaders } from "../shared/demo";
 
 type Name = keyof Handlers;
 type ArgsOf<N extends Name> = Parameters<Handlers[N]>[1];
@@ -33,6 +34,8 @@ export const api = {
     close: { name: "tickets.close" } as Fn<"tickets.close">,
     assign: { name: "tickets.assign" } as Fn<"tickets.assign">,
     escalate: { name: "tickets.escalate" } as Fn<"tickets.escalate">,
+    askDsa: { name: "tickets.askDsa" } as Fn<"tickets.askDsa">,
+    vhs: { name: "tickets.vhs" } as Fn<"tickets.vhs">,
   },
   notifications: {
     mine: { name: "notifications.mine" } as Fn<"notifications.mine">,
@@ -52,11 +55,17 @@ export const setTokenGetter = (fn: () => Promise<string | null>) => {
   getToken = fn;
 };
 
+/** Headers to open a ticket's file (GET /files/<id>) as the signed-in person. */
+export async function fileHeaders(): Promise<Record<string, string>> {
+  const token = await getToken();
+  return { ...(token ? { authorization: `Bearer ${token}` } : {}), ...demoHeaders() };
+}
+
 export async function call<N extends Name>(name: N, args: ArgsOf<N>): Promise<ResultOf<N>> {
   const token = await getToken();
   const res = await fetch(`/api/${name}`, {
     method: "POST",
-    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...demoHeaders() },
     body: JSON.stringify(args ?? {}),
     credentials: "same-origin",
   });

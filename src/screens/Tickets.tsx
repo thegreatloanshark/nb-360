@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, useMutation, useQuery, type Id } from "../nb360/data";
+import { api, fileHeaders, useMutation, useQuery, type Id } from "../nb360/data";
 import { DETAIL_CHECKLIST, TEAM_LABEL, type TicketTeam, atIst } from "../nb360/ticketRules";
 import { Avatar, Empty, Pill, errText, fmtDate, fmtDeadline, fmtTime } from "../shared/ui";
+import { FileList, FilePicker, type FileRef, type Uploaded } from "../shared/files";
+import { INDIA_CITIES } from "../shared/indiaCities";
 
 type View = "inbox" | "raised" | "mine" | "all";
 type Sort = "deadline" | "updated" | "created";
@@ -35,6 +37,7 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
   const [pageSize, setPageSize] = useState(10);
   const [ticketId, openTicket] = useTicketFromHash();
   const [raising, setRaising] = useState<{ parentId?: Id<"tickets"> } | null>(null);
+  const [askingDsa, setAskingDsa] = useState(false);
   const data = useQuery(api.tickets.list, { view, status, search: query || undefined, sort, page, pageSize });
   const counts = useQuery(api.tickets.counts, {});
 
@@ -45,6 +48,16 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
   }, [search]);
   const pick = <T,>(set: (v: T) => void) => (v: T) => (set(v), setPage(1));
 
+  if (askingDsa) {
+    return (
+      <AskDsaForm
+        onDone={(id) => {
+          setAskingDsa(false);
+          if (id) openTicket(id);
+        }}
+      />
+    );
+  }
   if (raising) {
     return (
       <RaiseForm
@@ -84,7 +97,7 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
       <div className="bar">
         <div>
           <h1>Tickets</h1>
-          <p className="muted">Queries between CRM, Payouts, Banking Alliance and Collections. Payouts is in the middle of every one.</p>
+          <p className="muted">Queries between CRM, Payouts, Banking Alliance and Collections, and DSA queries (DSAT) from VH360.</p>
         </div>
         <div className="actions">
           <input
@@ -95,6 +108,11 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          {teams.includes("crm") && (
+            <button className="btn" onClick={() => setAskingDsa(true)}>
+              Ask a DSA
+            </button>
+          )}
           {teams.length > 0 && (
             <button className="btn primary" onClick={() => setRaising({})}>
               Raise a ticket
@@ -264,6 +282,7 @@ function TicketView({
   const reply = useMutation(api.tickets.reply);
   const assign = useMutation(api.tickets.assign);
   const [text, setText] = useState("");
+  const [files, setFiles] = useState<Uploaded[]>([]);
   const [closing, setClosing] = useState(false);
   const [escalating, setEscalating] = useState(false);
   const [err, setErr] = useState("");
@@ -352,6 +371,49 @@ function TicketView({
                 )}
               </p>
             )}
+            {t.outside && (
+              <>
+                <h3>{t.fromTeam === "dsa" ? "DSA" : "Asked of a DSA"}</h3>
+                <dl className="details">
+                  <div>
+                    <dt>Name</dt>
+                    <dd>{t.outside.dsaName}</dd>
+                  </div>
+                  <div>
+                    <dt>DSA code</dt>
+                    <dd className="mono">{t.outside.dsaCode}</dd>
+                  </div>
+                  <div>
+                    <dt>Mobile</dt>
+                    <dd>{t.outside.dsaMobile}</dd>
+                  </div>
+                  <div>
+                    <dt>Email</dt>
+                    <dd>{t.outside.dsaEmail}</dd>
+                  </div>
+                  <div>
+                    <dt>City</dt>
+                    <dd>{t.outside.dsaCity}</dd>
+                  </div>
+                  <div>
+                    <dt>VH</dt>
+                    <dd>
+                      {t.outside.vhName ?? "None"}
+                      {t.outside.vhMobile && <span className="muted"> · {t.outside.vhMobile}</span>}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Reference</dt>
+                    <dd className="mono">{t.outside.ref}</dd>
+                  </div>
+                </dl>
+                <p className="muted small">
+                  {t.fromTeam === "dsa"
+                    ? `${t.outside.raisedVia === "vh" ? "Raised by the VH for the DSA" : "Raised by the DSA on their VH's help link"}. The DSA and VH see your replies, never internal notes.`
+                    : "The DSA's VH answers in VH360, or the DSA does with the reference. They see your messages, never internal notes."}
+                </p>
+              </>
+            )}
             {t.escalationReason && (
               <>
                 <h3>Escalated</h3>
@@ -403,10 +465,10 @@ function TicketView({
 
         <div className="card stack">
           <div className="thread">
-            <Message who={t.raiserName} image={t.raiserImage} side="raiser" at={t.createdAt} body={t.description || "(no description)"} lead />
+            <Message who={t.raiserName} image={t.raiserImage} side="raiser" at={t.createdAt} body={t.description || "(no description)"} files={t.files} lead />
             {messages.map((m) =>
               m.kind === "message" ? (
-                <Message key={m._id} who={m.authorName} image={m.authorImage} side={m.side} at={m._creationTime} body={m.body} />
+                <Message key={m._id} who={m.authorName} image={m.authorImage} side={m.side} at={m._creationTime} body={m.body} files={m.files} />
               ) : (
                 <div key={m._id} className="thread-note muted small">
                   {m.authorName}: {m.body} · {fmtTime(m._creationTime)}
@@ -423,15 +485,17 @@ function TicketView({
                 placeholder={me.side === "handler" ? `Reply to ${TEAM_LABEL[t.fromTeam]}` : `Reply to ${TEAM_LABEL[t.toTeam]}`}
                 onChange={(e) => setText(e.target.value)}
               />
+              {me.filesEnabled && <FilePicker value={files} onChange={setFiles} />}
               <div className="actions start">
                 <button
                   className="btn primary"
-                  disabled={!text.trim()}
+                  disabled={!text.trim() && !files.length}
                   onClick={async () => {
                     setErr("");
                     try {
-                      await reply({ id, body: text });
+                      await reply({ id, body: text, files: files.map((f) => ({ id: f.id, claim: f.claim })) });
                       setText("");
+                      setFiles([]);
                     } catch (e) {
                       setErr(errText(e));
                     }
@@ -472,6 +536,7 @@ function Message({
   side,
   at,
   body,
+  files,
   lead,
 }: {
   who: string;
@@ -479,6 +544,7 @@ function Message({
   side: "raiser" | "handler";
   at: number;
   body: string;
+  files?: FileRef[];
   lead?: boolean;
 }) {
   return (
@@ -492,6 +558,7 @@ function Message({
         {lead ? " · raised the ticket" : ""}
       </div>
       <div className="msg-body">{body}</div>
+      {files && <FileList files={files} headers={fileHeaders} />}
     </div>
   );
 }
@@ -807,6 +874,150 @@ function RaiseForm({ parentId, onDone }: { parentId?: Id<"tickets">; onDone: (id
           {parentId ? "Pass on" : "Raise ticket"}
         </button>
       </div>
+    </section>
+  );
+}
+
+/** CRM asks a DSA something (e.g. a missing document). It lands with the DSA's VH in VH360. */
+function AskDsaForm({ onDone }: { onDone: (id?: Id<"tickets">) => void }) {
+  const opts = useQuery(api.tickets.vhs);
+  const ask = useMutation(api.tickets.askDsa);
+  const [vhCode, setVhCode] = useState("");
+  const [dsa, setDsa] = useState({ name: "", code: "", mobile: "", email: "", city: "" });
+  const [category, setCategory] = useState("");
+  const [otherText, setOtherText] = useState("");
+  const [subject, setSubject] = useState("");
+  const [description, setDescription] = useState("");
+  const [deadline, setDeadline] = useState(isoDay(Date.now() + 2 * 86_400_000));
+  const [deadlineTime, setDeadlineTime] = useState("18:00");
+  const [files, setFiles] = useState<Uploaded[]>([]);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const setD = (k: keyof typeof dsa) => (e: React.ChangeEvent<HTMLInputElement>) => setDsa({ ...dsa, [k]: e.target.value });
+
+  async function submit() {
+    setErr("");
+    setBusy(true);
+    try {
+      const r = await ask({
+        vhCode,
+        dsa,
+        category,
+        otherText: category === "other" ? otherText : undefined,
+        subject,
+        description,
+        deadline: atIst(deadline, deadlineTime || "23:59"),
+        files: files.map((f) => ({ id: f.id, claim: f.claim })),
+      });
+      onDone(r.id);
+    } catch (e) {
+      setErr(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (opts === undefined) return <Empty>Loading…</Empty>;
+  return (
+    <section className="stack form-narrow">
+      <button className="btn ghost back" onClick={() => onDone()}>
+        ← Cancel
+      </button>
+      <div>
+        <h1>Ask a DSA</h1>
+        <p className="muted">
+          For something only the DSA can give, like a missing document. It goes to the DSA's VH in VH360, who answers or gets the DSA to,
+          using the reference. You close it once you have what you need.
+        </p>
+      </div>
+      {!opts?.vhs.length ? (
+        <div className="alert">No VHs are set up yet. They come from the NB Referrals Vertical Heads list.</div>
+      ) : (
+        <>
+          <div className="card stack-sm">
+            <h3>The DSA</h3>
+            <label>
+              Their VH
+              <select value={vhCode} onChange={(e) => setVhCode(e.target.value)}>
+                <option value="">Choose…</option>
+                {opts.vhs.map((v) => (
+                  <option key={v.code} value={v.code}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="grid2">
+              <label>
+                Name (as per PAN)
+                <input value={dsa.name} onChange={setD("name")} maxLength={120} />
+              </label>
+              <label>
+                DSA code (NBST ID)
+                <input value={dsa.code} onChange={setD("code")} maxLength={40} />
+              </label>
+              <label>
+                Mobile (FastPay)
+                <input value={dsa.mobile} onChange={setD("mobile")} type="tel" inputMode="numeric" maxLength={10} />
+              </label>
+              <label>
+                Email (FastPay)
+                <input value={dsa.email} onChange={setD("email")} type="email" maxLength={180} />
+              </label>
+              <label>
+                City
+                <input value={dsa.city} onChange={setD("city")} list="india-cities-ask" maxLength={80} />
+              </label>
+            </div>
+            <datalist id="india-cities-ask">
+              {INDIA_CITIES.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </div>
+          <div className="card stack-sm">
+            <label>
+              Query type
+              <select value={category} onChange={(e) => setCategory(e.target.value)}>
+                <option value="">Choose…</option>
+                {opts.categories.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {category === "other" && (
+              <label>
+                Describe the issue
+                <input value={otherText} onChange={(e) => setOtherText(e.target.value)} />
+              </label>
+            )}
+            <label>
+              Subject
+              <input value={subject} onChange={(e) => setSubject(e.target.value)} />
+            </label>
+            <label>
+              Question
+              <textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} />
+            </label>
+            {opts.filesEnabled && <FilePicker value={files} onChange={setFiles} disabled={busy} />}
+            <div className="deadline">
+              <span>Answer needed by (date and time, India time)</span>
+              <div className="actions start">
+                <input type="date" aria-label="Due date" value={deadline} min={isoDay(Date.now())} onChange={(e) => setDeadline(e.target.value)} />
+                <input type="time" aria-label="Due time" value={deadlineTime} step={900} onChange={(e) => setDeadlineTime(e.target.value)} />
+              </div>
+            </div>
+          </div>
+          {err && <div className="alert">{err}</div>}
+          <div className="actions start">
+            <button className="btn primary" disabled={busy} onClick={() => void submit()}>
+              Send to the VH
+            </button>
+          </div>
+        </>
+      )}
     </section>
   );
 }

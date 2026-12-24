@@ -13,8 +13,13 @@
   "vars": {
     // The Clerk app "NB360". Its secret key is a Worker secret: CLERK_SECRET_KEY (used to send invites).
     "CLERK_ISSUER": "https://evolved-snail-2041.clerk.accounts.dev",
-    "APP_URL": "https://nb360.nbloans.workers.dev"
+    "APP_URL": "https://nb360.nbloans.workers.dev",
+    // VH360 (the DSA desk at /vh360): VHs sign in with the Clerk app they use for NB Referrals ("NB Loans Referrals").
+    // Its secret key is a Worker secret: VH_CLERK_SECRET_KEY (used only to read a signing-in VH's verified email).
+    "VH_CLERK_ISSUER": "https://organic-jennet-2326.clerk.accounts.dev"
   },
+  // Ticket attachments. Switched on once R2 is enabled on the account and the bucket exists:
+  // "r2_buckets": [{ "binding": "FILES", "bucket_name": "nb360-files" }],
   // The public DSA form (/dsa) allows each visitor 30 calls a minute, so references can't be guessed by brute force.
   "ratelimits": [{ "name": "DSA_LIMIT", "namespace_id": "3601", "simple": { "limit": 30, "period": 60 } }],
   "observability": { "enabled": true },

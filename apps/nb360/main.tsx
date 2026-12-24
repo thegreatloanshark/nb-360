@@ -9,6 +9,7 @@ import { People } from "../../src/nb360/People";
 import { Profile } from "../../src/nb360/Profile";
 import { Avatar } from "../../src/shared/ui";
 import { Tickets } from "../../src/screens/Tickets";
+import { DEMO, withDemoBar } from "../../src/shared/demo";
 
 /**
  * NB 360: a standalone app on Cloudflare, independent of the NB Hub. For now it is only the query
@@ -181,7 +182,8 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <Boundary>
       <ClerkProvider publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string} afterSignOutUrl="/">
-        <Root />
+        {/* The demo build skips sign-in: the demo bar picks who you are. */}
+        {DEMO ? withDemoBar(<App />) : <Root />}
       </ClerkProvider>
     </Boundary>
   </React.StrictMode>,

@@ -24,3 +24,8 @@
 .dsa-close { border-top: 1px solid var(--line); padding-top: 14px; }
 .dsa-foot { margin-top: 32px; text-align: center; }
 @media (max-width: 520px) { .pnr { font-size: 20px; } .dsa-hero h1 { font-size: 22px; } }
+.dsa-field { position: relative; }
+.dsa-pop { position: absolute; top: 22px; left: 0; z-index: 30; width: min(280px, 100%); padding: 10px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.18); display: grid; gap: 8px; font-weight: 400; }
+.dsa-pop img { display: block; width: auto; max-width: 100%; max-height: min(380px, 58dvh); height: auto; margin: 0 auto; border: 1px solid #eee; border-radius: 8px; }
+@media (max-width: 600px) { .dsa-pop { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, calc(100vw - 32px)); } }
+.dsa-field > span:first-child { white-space: nowrap; }

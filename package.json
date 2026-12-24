@@ -10,6 +10,7 @@
     "build": "npm run typecheck && vite build --mode vh360 && vite build --mode nb360",
     "build:vh360": "vite build --mode vh360",
     "build:nb360": "vite build --mode nb360 && node scripts/embed-assets.mjs",
+    "build:demo": "vite build --mode demo",
     "typecheck": "tsc -p . && tsc -p convex && tsc -p worker",
     "deploy:nb360": "npm run build:nb360 && npm run typecheck && wrangler deploy",
     "db:migrate:local": "wrangler d1 migrations apply nb360 --local",
@@ -19,6 +20,7 @@
     "@clerk/react": "^6.22.1",
     "convex": "^1.51.1",
     "jose": "^6.3.1",
+    "qrcode-generator": "^2.0.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
@@ -27,7 +29,9 @@
     "@types/node": "^26.6.11",
     "@types/react": "^18.3.32",
     "@types/react-dom": "^18.3.7",
+    "@types/sql.js": "^1.16.1",
     "@vitejs/plugin-react": "^6.3.1",
+    "sql.js": "^1.13.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.1",
     "wrangler": "^4.174.0"
