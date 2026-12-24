@@ -306,6 +306,7 @@ export const vhHandlers = {
     return {
       name: vh.name,
       code: vh.dsa_code,
+      email: vh.email,
       helpPath: `/h/${vh.slug}`,
       counts: { open: counts?.open ?? 0, waiting: counts?.waiting ?? 0, overdue: counts?.overdue ?? 0 },
       dsas,

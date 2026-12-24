@@ -1,9 +1,10 @@
 /**
- * POST /directory/vh-sync — the Referrals sheet's Apps Script (NB360_VH_Push.gs) sends the valid rows of its
- * "Vertical Heads" tab here every 5 minutes, so the VH360 DSA desk uses the same VH list as NB Referrals.
- * Header: Authorization: Bearer <DIRECTORY_SECRET>. Body: {capturedAt, rows: [{name, mobile, email, dsaCode, role}]},
- * role "VH" | "Team" | "Super Admin" | "" (blank = no access). VHs missing from the list lose access; each VH keeps
- * the same random help-link code for good. Replies {ok, count, added, updated, deactivated}.
+ * POST /directory/vh-sync — the NB360 sheet's Apps Script (NB360_VH_Push.gs) sends the valid rows of its VH360
+ * tab here every 5 minutes. Header: Authorization: Bearer <DIRECTORY_SECRET>.
+ * Body: {capturedAt, rows: [{name, mobile, email, role}]}, role "VH" | "Team" | "Super Admin" | "" (blank = no access).
+ * VHs are identified by email: vhs.dsa_code holds a key made from the email (vhKey), so a VH whose email changes
+ * becomes a new VH. VHs missing from the list lose access; each VH keeps the same random help-link code for good.
+ * Replies {ok, count, added, updated, deactivated}.
  */
 import { type Env, UserError } from "./api";
 
@@ -14,30 +15,34 @@ const SLUG = "abcdefghjkmnpqrstuvwxyz23456789"; // easy to read off a poster
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
+/** A VH's key, from their email: "VH" + the first 12 hex digits of its SHA-256, upper case. */
+export async function vhKey(email: string) {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email.trim().toLowerCase())));
+  return "VH" + [...d.slice(0, 6)].map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
 export function newSlug() {
   return [...crypto.getRandomValues(new Uint8Array(10))].map((b) => SLUG[b % SLUG.length]).join("");
 }
 
-function parse(body: unknown): { capturedAt: number; rows: InRow[] } {
+async function parse(body: unknown): Promise<{ capturedAt: number; rows: InRow[] }> {
   const b = body as { capturedAt?: unknown; rows?: unknown };
   if (typeof b?.capturedAt !== "number" || !Array.isArray(b.rows)) throw new UserError("Send capturedAt and rows.");
   if (b.rows.length > 1000) throw new UserError("At most 1000 rows.");
-  const codes = new Set<string>(), emails = new Set<string>();
+  const emails = new Set<string>();
   const rows: InRow[] = [];
-  b.rows.forEach((r: Record<string, unknown>, i: number) => {
+  for (const [i, r] of (b.rows as Record<string, unknown>[]).entries()) {
     const name = String(r?.name ?? "").trim().slice(0, 120);
     const mobile = String(r?.mobile ?? "").trim();
     const email = String(r?.email ?? "").trim().toLowerCase();
-    const dsaCode = String(r?.dsaCode ?? "").trim().toUpperCase();
     const role = ROLE[String(r?.role ?? "").trim()];
     if (role === undefined) throw new UserError(`Row ${i + 1}: role must be VH, Team, Super Admin or blank.`);
-    if (!name || !/^\d{10}$/.test(mobile) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^DSA\d{5,20}$/.test(dsaCode))
-      throw new UserError(`Row ${i + 1}: needs a name, 10-digit mobile, email and DSA code.`);
-    if (codes.has(dsaCode) || emails.has(email)) throw new UserError(`Row ${i + 1}: ${dsaCode} or ${email} appears twice.`);
-    codes.add(dsaCode);
+    if (!name || !/^\d{10}$/.test(mobile) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      throw new UserError(`Row ${i + 1}: needs a name, 10-digit mobile and email.`);
+    if (emails.has(email)) throw new UserError(`Row ${i + 1}: ${email} appears twice.`);
     emails.add(email);
-    if (role) rows.push({ name, mobile, email, dsaCode, role });
-  });
+    if (role) rows.push({ name, mobile, email, dsaCode: await vhKey(email), role });
+  }
   return { capturedAt: b.capturedAt, rows };
 }
 
@@ -46,7 +51,7 @@ export async function vhDirectorySync(req: Request, env: Env, refuse: (req: Requ
   if (no) return no;
   let snap: { capturedAt: number; rows: InRow[] };
   try {
-    snap = parse(await req.json());
+    snap = await parse(await req.json());
   } catch (e) {
     return json({ ok: false, error: e instanceof UserError ? e.message : "invalid_json" }, 400);
   }
