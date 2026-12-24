@@ -1,0 +1,142 @@
+/**
+ * Made-up data for the demo site (nb360-demo): SQL that wipes the demo database's people, VHs and tickets and fills
+ * them again, with times relative to now so the demo always looks current. The demo Worker runs it when its
+ * database is empty and on "Reset demo data"; nothing else may call it.
+ */
+export function demoSeed(now: number): string[] {
+const H = 3_600_000, D = 24 * H;
+const q = (v: unknown) => (v === null || v === undefined ? "NULL" : typeof v === "number" ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
+const out: string[] = [];
+const ins = (table: string, row: Record<string, unknown>) => out.push(`INSERT INTO ${table} (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).map(q).join(", ")});`);
+
+out.push("DELETE FROM notifications;", "DELETE FROM attachments;", "DELETE FROM ticket_messages;", "UPDATE tickets SET parent_id = NULL;", "DELETE FROM tickets;", "DELETE FROM vhs;", "DELETE FROM people WHERE id <> 'p_dsa';");
+
+const people = [
+  ["p_kavya", "Kavya Menon", "kavya.menon", "leadership", 1, []],
+  ["p_anita", "Anita Desai", "anita.desai", "leadership", 0, ["crm", "payouts"]],
+  ["p_arjun", "Arjun Rao", "arjun.rao", "crm", 0, ["crm"]],
+  ["p_sneha", "Sneha Kulkarni", "sneha.kulkarni", "crm", 0, []],
+  ["p_imran", "Imran Shaikh", "imran.shaikh", "crm", 0, []],
+  ["p_deepak", "Deepak Nair", "deepak.nair", "payouts", 0, ["payouts"]],
+  ["p_pooja", "Pooja Bhat", "pooja.bhat", "payouts", 0, []],
+  ["p_vivek", "Vivek Iyer", "vivek.iyer", "banking_alliance", 0, ["banking_alliance", "collections"]],
+  ["p_ritu", "Ritu Agarwal", "ritu.agarwal", "collections", 0, []],
+  ["p_farhan", "Farhan Qureshi", "farhan.qureshi", "city_ops", 0, []],
+  ["p_neha", "Neha Joshi", "neha.joshi", "program_management", 0, []],
+  ["p_sanjay", "Sanjay Patil", "sanjay.patil", "bfa", 0, []],
+  ["p_rohan", "Rohan Kapoor", "rohan.kapoor", "branding", 0, []],
+];
+for (const [id, name, user, role, sa, adminOf] of people as [string, string, string, string, number, string[]][])
+  ins("people", { id, name, email: `${user}@demo.nb360`, role, active: 1, super_admin: sa, created_at: now - 40 * D, admin_of: JSON.stringify(adminOf), joined_at: now - 30 * D, directory_synced_at: now });
+
+const vhs = [
+  ["DSA00900001", "Meera Pillai", "meera.pillai", "9800000001", "meerademo"],
+  ["DSA00900002", "Karan Malhotra", "karan.malhotra", "9800000002", "karandemo"],
+  ["DSA00900003", "Lakshmi Reddy", "lakshmi.reddy", "9800000003", "lakshmidemo"],
+];
+for (const [code, name, user, mobile, slug] of vhs) ins("vhs", { dsa_code: code, name, email: `${user}@demo.nb360`, mobile, role: "vh", active: 1, slug, synced_at: now });
+
+const dsas = {
+  suresh: { dsa_name: "Suresh Yadav", dsa_code: "NBST400101", dsa_mobile: "9811100101", dsa_email: "suresh.yadav@example.com", dsa_city: "Pune", vh_code: "DSA00900001" },
+  anjali: { dsa_name: "Anjali Gupta", dsa_code: "NBST400102", dsa_mobile: "9811100102", dsa_email: "anjali.gupta@example.com", dsa_city: "Mumbai", vh_code: "DSA00900001" },
+  manoj: { dsa_name: "Manoj Tiwari", dsa_code: "NBST400205", dsa_mobile: "9811100205", dsa_email: "manoj.tiwari@example.com", dsa_city: "Lucknow", vh_code: "DSA00900002" },
+  divya: { dsa_name: "Divya Krishnan", dsa_code: "NBST400311", dsa_mobile: "9811100311", dsa_email: "divya.k@example.com", dsa_city: "Chennai", vh_code: "DSA00900003" },
+  prakash: { dsa_name: "Prakash Jain", dsa_code: "NBST400312", dsa_mobile: "9811100312", dsa_email: "prakash.jain@example.com", dsa_city: "Hyderabad", vh_code: "DSA00900003" },
+};
+
+let m = 0;
+const msg = (ticket_id: string, author_id: string, side: string, kind: string, body: string, at: number, outside_author: string | null = null) =>
+  ins("ticket_messages", { id: `m_${++m}`, ticket_id, author_id, side, kind, body, created_at: at, outside_author });
+
+function ticket(t: Record<string, any>) {
+  const base = { other_text: null, case_type: null, details: "[]", status: "open", waiting_on: "handler", parent_id: null, assignee_id: null, closed_at: null, rating_tat: null, rating_quality: null, rating_comment: null, escalated_at: null, escalated_by: null, escalation_reason: null, ref: null, raised_via: null };
+  const row: Record<string, any> = { ...base, ...t, details: JSON.stringify(t.details ?? []) };
+  row.last_activity_at ??= row.created_at;
+  ins("tickets", row);
+}
+
+// ---------- Internal tickets (NBLT) ----------
+ticket({ id: "t101", number: 101, raised_by: "p_sneha", from_team: "crm", to_team: "payouts", category: "payout_doubt", subject: "Payout not reflecting for HDFC home loan",
+  description: "Partner says the January payout for this case is missing on FastPay. Disbursed on 12 Jan.", details: [{ label: "LAN ID", value: "HD55102" }, { label: "Bank", value: "HDFC" }, { label: "Partner or DSA", value: "Suresh Yadav" }, { label: "Amount (₹)", value: "18,400" }],
+  deadline: now + 1 * D, waiting_on: "raiser", assignee_id: "p_pooja", created_at: now - 2 * D, last_activity_at: now - 5 * H });
+msg("t101", "p_pooja", "handler", "message", "The case is in the February cycle, not January: disbursal was after the MIS cut-off. Can you confirm the partner's FastPay ID?", now - 5 * H);
+
+ticket({ id: "t102", number: 102, raised_by: "p_imran", from_team: "crm", to_team: "payouts", category: "max_cap", subject: "Maximum cap for ICICI balance transfer",
+  description: "DSA asks what the payout cap is for a ₹2.4 Cr BT case.", details: [{ label: "Bank", value: "ICICI" }, { label: "Amount (₹)", value: "2,40,00,000" }],
+  deadline: now - 1 * D, created_at: now - 3 * D });
+
+ticket({ id: "t103", number: 103, raised_by: "p_deepak", from_team: "payouts", to_team: "banking_alliance", category: "bank_conditions", subject: "Axis Bank conditions for LAP above ₹1 Cr",
+  description: "Do the new Axis conditions apply to cases logged before 1 Dec?", details: [{ label: "Bank", value: "Axis" }],
+  deadline: now + 2 * D, assignee_id: "p_vivek", created_at: now - 1 * D, last_activity_at: now - 20 * H });
+msg("t103", "p_vivek", "handler", "assigned", "Vivek Iyer picked this up.", now - 20 * H);
+
+ticket({ id: "t104", number: 104, raised_by: "p_pooja", from_team: "payouts", to_team: "collections", category: "bank_amount", case_type: "mis", subject: "SBI November MIS: payment not received",
+  description: "Invoice raised on 5 Dec for 14 cases; nothing received yet.", details: [{ label: "Bank", value: "SBI" }, { label: "Amount (₹)", value: "3,12,000" }],
+  deadline: now - 4 * D, created_at: now - 9 * D, last_activity_at: now - 1 * D, escalated_at: now - 1 * D, escalation_reason: "Still open 3 days after the deadline." });
+msg("t104", "p_ritu", "handler", "message", "Following up with SBI's alliance team; they promised an update this week.", now - 3 * D);
+msg("t104", "p_pooja", "raiser", "escalated", "Escalated: still open 3 days after the deadline.", now - 1 * D);
+
+ticket({ id: "t105", number: 105, raised_by: "p_arjun", from_team: "crm", to_team: "payouts", category: "eligibility", subject: "Is the Kotak top-up case eligible?",
+  description: "Top-up on an existing Kotak loan, logged by a new DSA.", details: [{ label: "Bank", value: "Kotak" }, { label: "LAN ID", value: "KT20931" }],
+  deadline: now - 5 * D, status: "closed", assignee_id: "p_deepak", created_at: now - 8 * D, closed_at: now - 6 * D, last_activity_at: now - 6 * D, rating_tat: 5, rating_quality: 4, rating_comment: "Quick and clear." });
+msg("t105", "p_deepak", "handler", "message", "Yes, eligible: top-ups count as new business for Kotak this quarter.", now - 7 * D);
+msg("t105", "p_arjun", "raiser", "closed", "Closed. TAT 5/5, quality of resolution 4/5. \"Quick and clear.\"", now - 6 * D);
+
+ticket({ id: "t106", number: 106, raised_by: "p_ritu", from_team: "collections", to_team: "payouts", category: "more_details", subject: "LAN list for Kotak spot cases",
+  description: "Need the LAN IDs for the 6 spot cases in the December invoice.", deadline: now - 10 * D, status: "closed", assignee_id: "p_pooja",
+  created_at: now - 12 * D, closed_at: now - 10 * D, last_activity_at: now - 10 * D, rating_tat: 3, rating_quality: 4 });
+msg("t106", "p_pooja", "handler", "message", "Shared on the sheet: KT20101 to KT20106.", now - 11 * D);
+msg("t106", "p_ritu", "raiser", "closed", "Closed. TAT 3/5, quality of resolution 4/5.", now - 10 * D);
+
+// ---------- DSA tickets (DSAT): VH360 ----------
+const dsat = (n: number, suffix: string) => `DSAT${String(n).padStart(6, "0")}-${suffix}`;
+ticket({ id: "d1", number: -1, ref: dsat(1, "PQ4K7M"), raised_by: "p_dsa", from_team: "dsa", to_team: "crm", raised_via: "link", category: "payout_status", subject: "February payout not received",
+  description: "Two of my cases were disbursed in February but the payout is not on FastPay yet.", details: [{ label: "Customer name", value: "R. Deshmukh" }, { label: "Bank", value: "HDFC" }],
+  deadline: now + 1 * D, created_at: now - 3 * H, ...dsas.suresh });
+
+ticket({ id: "d2", number: -2, ref: dsat(2, "HT8WNA"), raised_by: "p_dsa", from_team: "dsa", to_team: "crm", raised_via: "link", category: "payout_amount", subject: "Payout lower than expected",
+  description: "I got ₹9,800 for an ICICI case; the grid says 0.6% of ₹22 lakh.", details: [{ label: "Loan account / LAN", value: "IC66120" }, { label: "Bank", value: "ICICI" }],
+  deadline: now + 1 * D, assignee_id: "p_arjun", created_at: now - 1 * D, last_activity_at: now - 6 * H, ...dsas.anjali });
+msg("d2", "p_arjun", "handler", "message", "Thanks Anjali. We're checking the calculation with our Payouts team and will update you here.", now - 20 * H);
+msg("d2", "p_arjun", "handler", "passed_on", "Passed on to Payouts.", now - 20 * H);
+ticket({ id: "t107", number: 107, parent_id: "d2", raised_by: "p_arjun", from_team: "crm", to_team: "payouts", category: "payout_doubt", subject: "Payout lower than expected (DSAT000002)",
+  description: "DSA got ₹9,800; expects 0.6% of ₹22 lakh = ₹13,200.", details: [{ label: "LAN ID", value: "IC66120" }, { label: "Bank", value: "ICICI" }, { label: "Partner or DSA", value: "Anjali Gupta" }],
+  deadline: now + 12 * H, assignee_id: "p_deepak", created_at: now - 20 * H, last_activity_at: now - 6 * H });
+msg("t107", "p_deepak", "handler", "message", "The case had a subvention cut: 0.45% applies. Sharing the working shortly.", now - 6 * H);
+
+ticket({ id: "d3", number: -3, ref: dsat(3, "ZB3RXE"), raised_by: "p_dsa", from_team: "dsa", to_team: "crm", raised_via: "vh", category: "case_status", subject: "Status of Mr. Verma's home loan file",
+  description: "Logged with Bank of Baroda three weeks ago; customer is asking for an update.", details: [{ label: "Customer name", value: "A. Verma" }, { label: "Bank", value: "Bank of Baroda" }],
+  deadline: now + 1 * D, waiting_on: "raiser", assignee_id: "p_sneha", created_at: now - 2 * D, last_activity_at: now - 4 * H, ...dsas.manoj });
+msg("d3", "p_sneha", "handler", "message", "Could you share the application number from the bank's login receipt? We can't find the file by name.", now - 4 * H);
+
+ticket({ id: "d4", number: -4, ref: dsat(4, "MC9TQY"), raised_by: "p_sneha", from_team: "crm", to_team: "dsa", raised_via: "crm", category: "missing_document", subject: "Sanction letter needed for LAN IC77810",
+  description: "Payouts needs the sanction letter to release this payout. Please upload a copy.", deadline: now + 2 * D, created_at: now - 1 * D, ...dsas.divya });
+
+ticket({ id: "d5", number: -5, ref: dsat(5, "KR6PLD"), raised_by: "p_dsa", from_team: "dsa", to_team: "crm", raised_via: "link", category: "bank_policy", subject: "Is a self-employed LAP case eligible with Axis?",
+  description: "Customer has 2 years of ITR.", deadline: now - 4 * D, status: "closed", assignee_id: "p_imran", created_at: now - 6 * D, closed_at: now - 4 * D, last_activity_at: now - 4 * D,
+  rating_tat: 4, rating_quality: 5, ...dsas.prakash });
+msg("d5", "p_imran", "handler", "message", "Axis needs 3 years of ITR for self-employed LAP. With 2 years, try HDFC or ICICI.", now - 5 * D);
+msg("d5", "p_dsa", "raiser", "closed", "Closed by Prakash Jain (DSA). TAT 4/5, quality of resolution 5/5.", now - 4 * D, "dsa");
+
+ticket({ id: "d6", number: -6, ref: dsat(6, "WE2GHU"), raised_by: "p_dsa", from_team: "dsa", to_team: "crm", raised_via: "link", category: "invoice_payment", subject: "Invoice for November cases",
+  description: "Do I need to raise an invoice for my November cases?", deadline: now - 8 * D, status: "closed", assignee_id: "p_arjun", created_at: now - 10 * D, closed_at: now - 8 * D, last_activity_at: now - 8 * D,
+  rating_tat: 5, rating_quality: 5, rating_comment: "Very helpful", ...dsas.suresh });
+msg("d6", "p_arjun", "handler", "message", "No invoice needed from you: payouts go out on FastPay in the third week of the month.", now - 9 * D);
+msg("d6", "p_dsa", "raiser", "closed", "Closed by Meera Pillai (VH). TAT 5/5, quality of resolution 5/5. \"Very helpful\"", now - 8 * D, "vh:DSA00900001");
+
+ticket({ id: "d7", number: -7, ref: dsat(7, "YN5JSF"), raised_by: "p_dsa", from_team: "dsa", to_team: "crm", raised_via: "link", category: "case_status", subject: "File stuck at login for 10 days",
+  description: "SBI file logged on the 2nd, no movement since.", details: [{ label: "Bank", value: "SBI" }], deadline: now - 1 * D, assignee_id: "p_imran", created_at: now - 3 * D, last_activity_at: now - 2 * D, ...dsas.divya });
+msg("d7", "p_imran", "handler", "assigned", "Imran Shaikh picked this up.", now - 2 * D);
+
+// ---------- Notifications ----------
+let n = 0;
+const note = (person_id: string, kind: string, title: string, link: string, at: number, read = false) => ins("notifications", { id: `n_${++n}`, person_id, kind, title, link, created_at: at, read_at: read ? at + H : null });
+for (const p of ["p_arjun", "p_sneha", "p_imran"]) note(p, "ticket.new", "DSAT000001 from Suresh Yadav (DSA, Meera Pillai's): February payout not received", "#tickets:d1", now - 3 * H);
+note("p_sneha", "ticket.reply", "NBLT000101: Payouts replied", "#tickets:t101", now - 5 * H);
+note("p_deepak", "ticket.new", "NBLT000107 from CRM: Payout lower than expected (DSAT000002)", "#tickets:t107", now - 20 * H, true);
+note("p_kavya", "ticket.escalated", "NBLT000104 escalated: still open 3 days after the deadline", "#tickets:t104", now - 1 * D);
+note("p_vivek", "ticket.overdue", "NBLT000104 is past its deadline", "#tickets:t104", now - 4 * D);
+
+out.push(`INSERT INTO sync_state (key, value) VALUES ('vh_directory', ${now}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`);
+return out;
+}

@@ -195,3 +195,21 @@ label.inline select { width: auto; }
 .recent button { width: 100%; display: flex; gap: 8px; align-items: center; justify-content: space-between; background: none; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; cursor: pointer; font: inherit; text-align: left; }
 .recent button:hover { background: #fafafa; }
 .linkish { background: none; border: none; color: var(--red); cursor: pointer; font: inherit; padding: 0; text-decoration: underline; }
+
+/* Attachments (DSA desk, VH360, NB 360 tickets) */
+.btn.small { padding: 5px 10px; font-size: 13px; }
+.files { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 4px; }
+.files li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.file-name { overflow-wrap: anywhere; }
+.files-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.files-pick { display: grid; gap: 6px; }
+
+/* Demo build only: who you're viewing as */
+.demo-bar { position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 16px; background: #1f2430; color: #fff; font-size: 13px; }
+.demo-bar strong { background: #ffcc33; color: #1f2430; padding: 2px 8px; border-radius: 999px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+.demo-bar .demo-note { opacity: 0.8; }
+.demo-bar label { display: flex; gap: 8px; align-items: center; margin-left: auto; color: #fff; font-size: 13px; }
+.demo-bar select { max-width: 70vw; padding: 4px 8px; }
+.demo-bar label { white-space: nowrap; }
+.demo-bar select { color: #1f2430; background: #fff; border-radius: 6px; border: 0; font: inherit; }
+.demo-reset { background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 6px; padding: 4px 10px; font: inherit; cursor: pointer; }

@@ -46,7 +46,7 @@ function parse(body: unknown): { capturedAt: number; users: InUser[] } {
 }
 
 /** Null when the request carries the sheet's secret; otherwise the refusal to send. */
-async function refuse(req: Request, env: Env): Promise<Response | null> {
+export async function refuse(req: Request, env: Env): Promise<Response | null> {
   if (req.method !== "POST") return json({ ok: false, error: "Not found." }, 404);
   if (!env.DIRECTORY_SECRET || env.DIRECTORY_SECRET.length < 32) return json({ ok: false, error: "not_configured" }, 503);
   if (!(await sameSecret(req.headers.get("authorization") ?? "", `Bearer ${env.DIRECTORY_SECRET}`)))
@@ -152,13 +152,13 @@ export async function ticketsExport(req: Request, env: Env): Promise<Response> {
     rating_tat: number | null; rating_quality: number | null; rating_comment: string | null; escalated_at: number | null;
     escalation_reason: string | null; raiser_name: string | null; raiser_email: string | null; assignee_name: string | null;
     parent_number: number | null; dsa_name: string | null; dsa_firm: string | null; dsa_mobile: string | null;
-    dsa_email: string | null; dsa_code: string | null;
+    dsa_email: string | null; dsa_code: string | null; dsa_city: string | null; vh_name: string | null;
   };
   const rows = (
     await env.DB.prepare(
-      `SELECT t.*, r.name AS raiser_name, r.email AS raiser_email, a.name AS assignee_name, p.number AS parent_number
+      `SELECT t.*, r.name AS raiser_name, r.email AS raiser_email, a.name AS assignee_name, p.number AS parent_number, v.name AS vh_name
        FROM tickets t LEFT JOIN people r ON r.id = t.raised_by LEFT JOIN people a ON a.id = t.assignee_id
-       LEFT JOIN tickets p ON p.id = t.parent_id ORDER BY t.created_at LIMIT 10000`,
+       LEFT JOIN tickets p ON p.id = t.parent_id LEFT JOIN vhs v ON v.dsa_code = t.vh_code ORDER BY t.created_at LIMIT 10000`,
     ).all<R>()
   ).results;
   const base = env.APP_URL ?? new URL(req.url).origin;
@@ -172,11 +172,12 @@ export async function ticketsExport(req: Request, env: Env): Promise<Response> {
       tab: t.number < 0 ? "dsa" : "internal",
       ticketId: ticketName(t),
       raisedAt: t.created_at,
+      // DSA tickets: the DSA (with their city and VH) raised it, or CRM asked the DSA.
       raisedBy:
-        t.number < 0
-          ? [t.dsa_name, t.dsa_firm, t.dsa_code ? `DSA code ${t.dsa_code}` : ""].filter(Boolean).join(", ")
-          : (t.raiser_name ?? ""),
-      raiserEmail: t.number < 0 ? [t.dsa_mobile, t.dsa_email].filter(Boolean).join(" · ") : (t.raiser_email ?? ""),
+        t.from_team === "dsa"
+          ? [t.dsa_name, t.dsa_firm, t.dsa_code ? `DSA code ${t.dsa_code}` : "", t.dsa_city, t.vh_name ? `VH ${t.vh_name}` : ""].filter(Boolean).join(", ")
+          : (t.raiser_name ?? "") + (t.to_team === "dsa" ? ` (to ${t.dsa_name ?? "DSA"}, DSA code ${t.dsa_code ?? "?"}${t.vh_name ? `, VH ${t.vh_name}` : ""})` : ""),
+      raiserEmail: t.from_team === "dsa" ? [t.dsa_mobile, t.dsa_email].filter(Boolean).join(" · ") : (t.raiser_email ?? ""),
       fromTeam: TEAM_LABEL[t.from_team] ?? t.from_team,
       toTeam: TEAM_LABEL[t.to_team] ?? t.to_team,
       queryType: categoryLabel(t.from_team, t.to_team, t.category) + (t.other_text ? `: ${t.other_text}` : ""),
@@ -188,7 +189,7 @@ export async function ticketsExport(req: Request, env: Env): Promise<Response> {
       linkedTo: t.parent_number !== null ? ticketName({ number: t.parent_number }) : "",
       deadline: t.deadline,
       status: open ? "Open" : "Closed",
-      waitingOn: open ? (t.waiting_on === "handler" ? TEAM_LABEL[t.to_team] : "Raiser") : "",
+      waitingOn: open ? (t.waiting_on === "handler" ? (t.to_team === "dsa" ? "DSA / VH" : TEAM_LABEL[t.to_team]) : t.from_team === "dsa" ? "DSA / VH" : "Raiser") : "",
       assignee: t.assignee_name ?? "",
       overdue: open && t.deadline < Date.now() ? "Yes" : "",
       escalatedAt: t.escalated_at,

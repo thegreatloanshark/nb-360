@@ -1,0 +1,27 @@
+/* VH360 · DSA desk (/vh360). Builds on the shared styles and the DSA desk's. */
+.vh { max-width: 980px; margin: 0 auto; padding: 16px 16px 40px; }
+.vh-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.vh-top .brand { font-weight: 800; font-size: 18px; }
+.vh-top .brand span { color: var(--red); }
+.vh-top .who { display: flex; gap: 10px; align-items: center; }
+.vh-counts { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 14px; }
+.vh-count { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: #fff; min-width: 110px; }
+.vh-count b { display: block; font-size: 20px; }
+.vh-count.hot b { color: var(--red); }
+.vh-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.vh-filters input { flex: 1; min-width: 180px; }
+.chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.chip.on { background: var(--red); border-color: var(--red); color: #fff; }
+.vh-rows { display: grid; gap: 8px; }
+.vh-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; text-align: left; width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 10px 12px; font: inherit; cursor: pointer; }
+.vh-row:hover { border-color: #c9c9c9; }
+.vh-row .subj { font-weight: 600; overflow-wrap: anywhere; }
+.vh-row .pills { justify-content: flex-end; align-items: flex-start; align-self: start; }
+.vh-dsa { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px 14px; background: #fafafa; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.vh-dsa div span { display: block; }
+.vh-link { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
+.vh-link canvas { width: 180px; height: 180px; border: 1px solid var(--line); border-radius: 10px; image-rendering: pixelated; }
+.vh-link .url { font-size: 15px; overflow-wrap: anywhere; }
+.dsa-pnr-box { justify-items: center; text-align: center; }
+.back { margin-bottom: 8px; }
+@media (max-width: 600px) { .vh-link { grid-template-columns: 1fr; justify-items: center; text-align: center; } .vh-row { grid-template-columns: 1fr; } .vh-row .pills { justify-content: flex-start; } }

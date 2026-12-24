@@ -4,18 +4,26 @@
  * "NB360" app, invite-only); every API call carries Clerk's short-lived session token, checked here.
  */
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { type Env, UserError, dsaHandlers, escalateOverdue, noticeOverdue, handlers as ticketHandlers, peopleHandlers, profileHandlers } from "./api";
+import { type Env, UserError, escalateOverdue, noticeOverdue, handlers as ticketHandlers, peopleHandlers, profileHandlers, staffMayView } from "./api";
+import { dsaHandlers, refMayView, vhHandlers, vhMayView } from "./dsa";
+import { download, dropUnattached, upload } from "./files";
+import { type Vh, signedInVh } from "./vhAuth";
+import { demoSeed } from "./demoSeed";
 
 const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers };
 import { ASSETS } from "./assets.gen";
-import { directorySync, ticketsExport } from "./directory";
+import { directorySync, refuse, ticketsExport } from "./directory";
+import { vhDirectorySync } from "./vhDirectory";
 
 /** The built page. Hashed files under /assets/ never change; anything else unknown is the app itself. */
 function page(path: string) {
-  const isDsa = path === "/dsa" || path.startsWith("/dsa/");
-  const file = ASSETS[path] ?? ASSETS[isDsa ? "/dsa.html" : "/index.html"];
+  // /dsa (status page) and /h/<code> (a VH's help link) are the DSA desk; /vh360 is the VHs' desk.
+  const under = (p: string) => path === p || path.startsWith(`${p}/`);
+  const entry = under("/dsa") || under("/h") ? "/dsa.html" : under("/vh360") ? "/vh.html" : "/index.html";
+  const file = ASSETS[path] ?? ASSETS[entry];
   const immutable = path.startsWith("/assets/") && !!ASSETS[path];
-  return new Response(file.body, {
+  const body = file.b64 ? Uint8Array.from(atob(file.b64), (c) => c.charCodeAt(0)) : file.body;
+  return new Response(body, {
     headers: {
       "content-type": file.type,
       "cache-control": immutable ? "public, max-age=31536000, immutable" : "no-cache",
@@ -71,13 +79,80 @@ async function dsaApi(req: Request, env: Env, name: string): Promise<Response> {
   }
 }
 
+/** VH360: a signed-in VH's calls (POST /vh-api/<name>). */
+async function vhApi(req: Request, env: Env, name: string): Promise<Response> {
+  if (req.method !== "POST" || !Object.hasOwn(vhHandlers, name)) return json({ error: "Not found." }, 404);
+  const auth = await signedInVh(req, env);
+  if ("refusal" in auth) return json({ error: auth.refusal }, 401);
+  let args: unknown = {};
+  try {
+    args = (await req.json()) ?? {};
+  } catch {
+    return json({ error: "Bad request." }, 400);
+  }
+  try {
+    const fn = vhHandlers[name as keyof typeof vhHandlers] as (ctx: { env: Env; vh: Vh }, a: unknown) => Promise<unknown>;
+    return json({ data: await fn({ env, vh: auth.vh }, args) });
+  } catch (e) {
+    if (e instanceof UserError) return json({ error: e.message }, 400);
+    console.error("vh", name, e);
+    return json({ error: "Something went wrong. Try again." }, 500);
+  }
+}
+
+/** GET /files/<id>: a DSA sends x-ref (the ticket's reference), a VH x-vh: 1 and their token, staff their token. */
+async function file(req: Request, env: Env, id: string): Promise<Response> {
+  if (req.method !== "GET") return json({ error: "Not found." }, 404);
+  const ref = req.headers.get("x-ref");
+  if (ref) return download(env, id, (tid) => refMayView(env, ref, tid));
+  if (req.headers.get("x-vh") === "1") {
+    const auth = await signedInVh(req, env);
+    if ("refusal" in auth) return json({ error: auth.refusal }, 401);
+    return download(env, id, (tid) => vhMayView(env, auth.vh, tid));
+  }
+  const email = await signedInEmail(req, env);
+  if (!email) return json({ error: "Sign in again." }, 401);
+  return download(env, id, (tid) => staffMayView(env, email, tid));
+}
+
+/** Demo site only: puts the made-up data back as it was (also on first visit, when the database is empty). */
+async function reseedDemo(env: Env) {
+  await env.DB.batch(demoSeed(Date.now()).map((sql) => env.DB.prepare(sql)));
+  return true;
+}
+
+/** Demo site only: who the demo bar offers to view as. */
+async function demoPersonas(env: Env): Promise<Response> {
+  if (!(await env.DB.prepare("SELECT 1 FROM vhs LIMIT 1").first())) await reseedDemo(env);
+  const staff = (
+    await env.DB.prepare("SELECT name, email, role, super_admin, admin_of FROM people WHERE active = 1 AND id <> 'p_dsa' ORDER BY super_admin DESC, role, name").all<{
+      name: string; email: string; role: string; super_admin: number; admin_of: string;
+    }>()
+  ).results.map((p) => {
+    const admin = JSON.parse(p.admin_of || "[]") as string[];
+    const role = p.role.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).replace("Crm", "CRM").replace("Bfa", "BFA");
+    return { name: p.name, email: p.email, label: p.super_admin ? "Super admin" : admin.length ? `${role}, admin` : role };
+  });
+  const vhs = (await env.DB.prepare("SELECT name, dsa_code AS code, slug FROM vhs WHERE active = 1 ORDER BY name").all<{ name: string; code: string; slug: string }>()).results;
+  return json({ data: { staff, vhs } });
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    if (env.DEMO === "1" && url.pathname === "/demo/personas") return demoPersonas(env);
+    if (env.DEMO === "1" && url.pathname === "/demo/reset" && req.method === "POST") return json({ data: await reseedDemo(env) });
     if (url.pathname === "/directory/sync") return directorySync(req, env);
     if (url.pathname === "/directory/tickets") return ticketsExport(req, env);
+    if (url.pathname === "/directory/vh-sync") return vhDirectorySync(req, env, refuse);
     if (url.pathname.startsWith("/dsa-api/")) return dsaApi(req, env, url.pathname.slice(9));
-    if (!url.pathname.startsWith("/api/")) return page(url.pathname);
+    if (url.pathname.startsWith("/vh-api/")) return vhApi(req, env, url.pathname.slice(8));
+    if (url.pathname === "/upload") return upload(req, env);
+    if (url.pathname.startsWith("/files/")) return file(req, env, url.pathname.slice(7));
+    if (!url.pathname.startsWith("/api/")) {
+      const res = page(url.pathname);
+      return res;
+    }
 
     const name = url.pathname.slice(5) as keyof typeof handlers;
     if (req.method !== "POST" || !Object.hasOwn(handlers, name)) return json({ error: "Not found." }, 404);
@@ -106,6 +181,8 @@ export default {
         if (told) console.log(`Told admins about ${told} newly overdue ticket(s).`);
         const n = await escalateOverdue(env);
         if (n) console.log(`Escalated ${n} overdue ticket(s).`);
+        const dropped = await dropUnattached(env);
+        if (dropped) console.log(`Dropped ${dropped} file(s) never attached.`);
       })(),
     );
   },
