@@ -134,7 +134,7 @@ function App() {
         </div>
         <div className="who">
           <span className="small">
-            {me.name} <span className="muted">· {me.code}</span>
+            {me.name} <span className="muted">· {me.email}</span>
           </span>
           {!DEV_VH && <SignOut />}
         </div>
