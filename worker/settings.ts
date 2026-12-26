@@ -191,6 +191,9 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "ticket.priority": "Changed priority",
   "ticket.deadline": "Changed deadline",
   "invite.send": "Sent an invite",
+  "routing.change": "Changed routing",
+  "person.away": "Changed away status",
+  "template.change": "Changed a saved reply",
 };
 
 const SETTING_LABEL: Record<Key, string> = {

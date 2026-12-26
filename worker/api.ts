@@ -37,6 +37,7 @@ import type { D1Database } from "@cloudflare/workers-types/index.ts";
 
 import { addWorkingDays, targetAt, type Calendar } from "./workTime";
 import { audit, calendarFor, loadSettings, minimumDays, type Settings } from "./settings";
+import { adminTeamsOf, noticeLowRating, routeNew } from "./routing";
 
 export type Env = {
   DB: D1Database;
@@ -86,6 +87,9 @@ export type Person = {
   /** JSON list of verticals this person administers (from the NB360 sheet). */
   admin_of: string;
   directory_synced_at: number | null;
+  away: number;
+  away_note: string | null;
+  away_since: number | null;
 };
 export type Ctx = { env: Env; email: string | null };
 
@@ -148,6 +152,8 @@ export type TicketRow = {
   l3_at: number | null;
   external_wait: string | null;
   external_wait_at: number | null;
+  unassigned_notified_at: number | null;
+  routed: string | null;
 };
 
 /** Admins of a vertical (column H of the NB360 sheet) act for that ticket team too. */
@@ -404,7 +410,7 @@ export async function summaries(env: Env, rows: TicketRow[]) {
   });
 }
 
-type View = "inbox" | "raised" | "mine" | "all";
+type View = "inbox" | "raised" | "mine" | "all" | "queue";
 type Status = "open" | "resolved" | "closed";
 
 /** Every ticket this person's teams are on (either side), or every ticket for the oversight roles. */
@@ -417,6 +423,12 @@ async function scope(env: Env, me: Person, teams: TicketTeam[], view: View, stat
     return all<TicketRow>(env, `SELECT * FROM tickets WHERE ${st}`, ...stBind);
   }
   if (view === "mine") return all<TicketRow>(env, `SELECT * FROM tickets WHERE assignee_id = ? AND ${st}`, me.id, ...stBind);
+  if (view === "queue") {
+    // The admin's queue: open, unassigned tickets to the teams they run.
+    const mine = adminTeamsOf(me);
+    if (!mine.length) throw new UserError("The queue is for team admins.");
+    return all<TicketRow>(env, `SELECT * FROM tickets WHERE to_team IN (${marks(mine.length)}) AND assignee_id IS NULL AND status = 'open'`, ...mine);
+  }
   if (!teams.length) return [];
   const col = view === "inbox" ? "to_team" : "from_team";
   return all<TicketRow>(env, `SELECT * FROM tickets WHERE ${col} IN (${marks(teams.length)}) AND ${st}`, ...teams, ...stBind);
@@ -562,6 +574,8 @@ export const handlers = {
       access: true as const,
       person: { _id: p.id, name: p.name, email: p.email, role: p.role, imageUrl: p.image_url },
       ticketTeams: myTeams(p),
+      adminTeams: adminTeamsOf(p),
+      away: { away: !!p.away, note: p.away_note },
       can: { seeAll: canSeeAll(p), superAdmin: !!p.super_admin },
     };
   },
@@ -571,7 +585,7 @@ export const handlers = {
     a: { view: View; status?: Status; search?: string; sort?: "deadline" | "updated" | "created" | "priority"; page?: number; pageSize?: number },
   ) => {
     const { me, teams } = await requireTicketUser(ctx);
-    if (!["inbox", "raised", "mine", "all"].includes(a.view)) throw new UserError("Unknown view.");
+    if (!["inbox", "raised", "mine", "all", "queue"].includes(a.view)) throw new UserError("Unknown view.");
     const search = str(a.search).trim();
     const status: Status = a.status === "closed" || a.status === "resolved" ? a.status : "open";
     // A search looks through every status: people search by ID to find old ones.
@@ -612,6 +626,7 @@ export const handlers = {
       mine: (await scope(ctx.env, me, teams, "mine", "open")).length,
       inbox: unique.filter((t) => teams.includes(t.to_team)).length,
       toConfirm: toConfirm.length,
+      queue: adminTeamsOf(me).length ? (await scope(ctx.env, me, teams, "queue", "open")).length : null,
     };
   },
 
@@ -656,10 +671,10 @@ export const handlers = {
     const assignable =
       side === "handler" && live
         ? await Promise.all(
-            [...new Set([...(await teamMembers(ctx.env, t.to_team)), ...(me.super_admin ? [me.id] : [])])].map(async (pid) => ({
-              _id: pid,
-              name: (await one<{ name: string }>(ctx.env, "SELECT name FROM people WHERE id = ?", pid))?.name ?? "?",
-            })),
+            [...new Set([...(await teamMembers(ctx.env, t.to_team)), ...(me.super_admin ? [me.id] : [])])].map(async (pid) => {
+              const p = await one<{ name: string; away: number }>(ctx.env, "SELECT name, away FROM people WHERE id = ?", pid);
+              return { _id: pid, name: p?.name ?? "?", away: !!p?.away };
+            }),
           )
         : [];
     const [summary] = await summaries(ctx.env, [t]);
@@ -857,9 +872,9 @@ export const handlers = {
       ctx.env,
       `INSERT INTO tickets (id, number, raised_by, from_team, to_team, category, other_text, case_type, subject, description,
          details, deadline, status, waiting_on, parent_id, created_at, last_activity_at, family, priority, ack_due, first_action_due,
-         case_lan, case_bank, dsa_code, case_invoice_no, case_amount, case_date, duplicate_of)
+         case_lan, case_bank, dsa_code, case_invoice_no, case_amount, case_date, duplicate_of, vh_code)
        VALUES (?, (SELECT MAX(COALESCE(MAX(number), 0), 0) + 1 FROM tickets), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', 'handler', ?, ?, ?,
-         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        RETURNING number`,
       id,
       me.id,
@@ -886,6 +901,7 @@ export const handlers = {
       kase.amount === undefined ? null : Number(kase.amount),
       kase.caseDate ?? null,
       duplicateOf,
+      parent?.vh_code ?? null,
     );
     const number = row!.number;
 
@@ -896,11 +912,7 @@ export const handlers = {
     }
     if (duplicateOf) await addMessage(ctx.env, id, me.id, "raiser", "linked", "Raised although an open ticket matches the same case; linked to it.");
 
-    await notify(ctx.env, await teamMembers(ctx.env, a.toTeam), {
-      kind: "ticket.new",
-      title: `${priority === "P2" ? "" : `${priority} `}${ticketNo(number)} from ${TEAM_LABEL[a.fromTeam]}: ${subject}`,
-      link: link(id),
-    });
+    await routeNew(ctx.env, id, `${priority === "P2" ? "" : `${priority} `}${ticketNo(number)} from ${TEAM_LABEL[a.fromTeam]}: ${subject}`);
     if (priority === "P0") {
       await notify(ctx.env, [...(await teamAdmins(ctx.env, a.toTeam)), ...(await leadershipAdmins(ctx.env, a.toTeam))].filter((p) => p !== me.id), {
         kind: "ticket.p0",
@@ -1139,6 +1151,7 @@ export const handlers = {
       `${t.status === "resolved" ? "Confirmed resolved and closed" : "Closed"}. TAT ${tat}/5, quality of resolution ${quality}/5.${note ? ` "${note}"` : ""}`,
     );
     await audit(ctx.env, { actor: me, action: "ticket.close", ticketId: t.id, target: ticketName(t), old: t.status === "resolved" ? "Resolved" : "Open", new: "Closed", note: `TAT ${tat}/5, quality ${quality}/5` });
+    await noticeLowRating(ctx.env, t, tat, quality, me.name);
     const to = t.assignee_id ? [t.assignee_id] : await teamMembers(ctx.env, t.to_team);
     await notify(ctx.env, to.filter((p) => p !== me.id), {
       kind: "ticket.closed",
@@ -1402,7 +1415,7 @@ export const profileHandlers = {
   },
 };
 
-export type Handlers = typeof handlers & typeof peopleHandlers & typeof profileHandlers & typeof import("./settings").settingsHandlers;
+export type Handlers = typeof handlers & typeof peopleHandlers & typeof profileHandlers & typeof import("./settings").settingsHandlers & typeof import("./routing").routingHandlers;
 
 /** Hourly: open tickets go to L2 one working day past their deadline, and to L3 three working days past. Once per level. */
 export async function escalateOverdue(env: Env) {

@@ -32,6 +32,7 @@ import {
 } from "./api";
 import { REOPEN_DAYS, categoriesFor, categoryLabel, categoryOf, ticketName } from "../src/nb360/ticketRules";
 import { audit, calendarFor, loadSettings, type Settings } from "./settings";
+import { noticeLowRating, routeNew } from "./routing";
 import { addWorkingDays, sameDayDue, toMinutes } from "./workTime";
 
 /** When a DSA query raised now is due: same-day types by closing (before the cut-off), the rest after N working days. */
@@ -228,6 +229,7 @@ export async function outsideClose(env: Env, t: TicketRow, a: { tat: unknown; qu
   );
   await addMessage(env, t.id, DSA_PERSON, "raiser", "closed", `Closed by ${author.label}. TAT ${tat}/5, quality of resolution ${quality}/5.${note ? ` "${note}"` : ""}`, author.outside);
   await audit(env, { actorLabel: author.label, action: "ticket.close", ticketId: t.id, target: ticketName(t), old: t.status === "resolved" ? "Resolved" : "Open", new: "Closed", note: `TAT ${tat}/5, quality ${quality}/5` });
+  await noticeLowRating(env, t, tat, quality, author.label);
   await notify(env, await staffToTell(env, t), {
     kind: "ticket.closed",
     title: `${ticketName(t)} closed by ${author.label}: TAT ${tat}/5, quality ${quality}/5`,
@@ -274,7 +276,7 @@ export const dsaHandlers = {
     const dsa = dsaDetails(a);
     const q = query("dsa", "crm", a);
     const t = await insertDsaTicket(env, { raisedBy: DSA_PERSON, from: "dsa", to: "crm", vh, dsa, via: "link", q, deadline: dsaDeadline(await loadSettings(env), Date.now(), q.category), files: a.files, uploader: "dsa" });
-    await notify(env, await teamMembers(env, "crm"), { kind: "ticket.new", title: `${t.no} from ${dsa.name} (DSA, ${vh.name}'s): ${q.subject}`, link: link(t.id) });
+    await routeNew(env, t.id, `${t.no} from ${dsa.name} (DSA, ${vh.name}'s): ${q.subject}`);
     return { ref: t.ref };
   },
 
@@ -423,7 +425,7 @@ export const vhHandlers = {
     const dsa = dsaDetails(a?.dsa ?? {});
     const q = query("dsa", "crm", a);
     const t = await insertDsaTicket(env, { raisedBy: DSA_PERSON, from: "dsa", to: "crm", vh, dsa, via: "vh", q, deadline: dsaDeadline(await loadSettings(env), Date.now(), q.category), files: a.files, uploader: `vh:${vh.dsa_code}` });
-    await notify(env, await teamMembers(env, "crm"), { kind: "ticket.new", title: `${t.no} from ${vh.name} (VH) for ${dsa.name}: ${q.subject}`, link: link(t.id) });
+    await routeNew(env, t.id, `${t.no} from ${vh.name} (VH) for ${dsa.name}: ${q.subject}`);
     return { ref: t.ref };
   },
 };
