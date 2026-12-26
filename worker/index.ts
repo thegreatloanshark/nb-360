@@ -8,9 +8,10 @@ import { type Env, UserError, escalateOverdue, noticeLateAck, noticeOverdue, han
 import { dsaHandlers, refMayView, vhHandlers, vhMayView } from "./dsa";
 import { download, dropUnattached, upload } from "./files";
 import { type Vh, signedInVh } from "./vhAuth";
+import { settingsHandlers } from "./settings";
 import { demoSeed } from "./demoSeed";
 
-const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers };
+const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers, ...settingsHandlers };
 import { ASSETS } from "./assets.gen";
 import { directorySync, refuse, ticketsExport } from "./directory";
 import { vhDirectorySync } from "./vhDirectory";

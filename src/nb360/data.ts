@@ -24,6 +24,13 @@ export const api = {
     get: { name: "profile.get" } as Fn<"profile.get">,
     update: { name: "profile.update" } as Fn<"profile.update">,
   },
+  settings: {
+    get: { name: "settings.get" } as Fn<"settings.get">,
+    save: { name: "settings.save" } as Fn<"settings.save">,
+  },
+  audit: {
+    list: { name: "audit.list" } as Fn<"audit.list">,
+  },
   tickets: {
     list: { name: "tickets.list" } as Fn<"tickets.list">,
     counts: { name: "tickets.counts" } as Fn<"tickets.counts">,
@@ -37,6 +44,7 @@ export const api = {
     askDsa: { name: "tickets.askDsa" } as Fn<"tickets.askDsa">,
     vhs: { name: "tickets.vhs" } as Fn<"tickets.vhs">,
     similar: { name: "tickets.similar" } as Fn<"tickets.similar">,
+    targets: { name: "tickets.targets" } as Fn<"tickets.targets">,
     resolve: { name: "tickets.resolve" } as Fn<"tickets.resolve">,
     reject: { name: "tickets.reject" } as Fn<"tickets.reject">,
     reopen: { name: "tickets.reopen" } as Fn<"tickets.reopen">,

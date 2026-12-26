@@ -6,6 +6,7 @@
  * Clerk invite. Replies {ok, count, added, updated, deactivated, invited}.
  */
 import { type Env, UserError, sendInvite, INVITE_DAYS } from "./api";
+import { audit } from "./settings";
 import { PARTNER_CRM_LABEL, TEAM_LABEL, categoryLabel, categoryOf, ticketName, type TicketTeam } from "../src/nb360/ticketRules";
 
 export const DEPARTMENTS = ["crm", "banking_alliance", "collections", "payouts", "branding", "program_management", "bfa", "city_ops"];
@@ -126,6 +127,7 @@ export async function directorySync(req: Request, env: Env): Promise<Response> {
           .bind(now, now + INVITE_DAYS * 86_400_000, invitationId, p.id)
           .run();
         invited++;
+        await audit(env, { actorLabel: "NB360 sheet sync (automatic)", action: "invite.send", target: p.email, note: "First invite, on joining the NB360 sheet" });
       } catch (e) {
         if (e instanceof UserError && e.message.includes("already has an account")) {
           await env.DB.prepare("UPDATE people SET invited_at = ? WHERE id = ?").bind(now, p.id).run();

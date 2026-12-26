@@ -192,83 +192,14 @@ export function passOnTargets(from: TicketTeam, to: TicketTeam): TicketTeam[] {
 // ---------- Priority ----------
 
 export type Priority = "P0" | "P1" | "P2" | "P3";
-type Target = { hours?: number; workHours?: number; workDays?: number };
-/** Starting targets chosen on 26 Dec 2026 (acknowledge / first action). Super admins will edit them in settings. */
-export const PRIORITIES: { key: Priority; label: string; ack: Target; first: Target; text: string }[] = [
-  { key: "P0", label: "P0 Critical", ack: { hours: 1 }, first: { hours: 4 }, text: "Acknowledge in 1 hour, first action in 4 hours. Alerts the team admin and Leadership at once." },
-  { key: "P1", label: "P1 High", ack: { workHours: 4 }, first: { workDays: 1 }, text: "Acknowledge in 4 working hours, first action in 1 working day." },
-  { key: "P2", label: "P2 Normal", ack: { workDays: 1 }, first: { workDays: 2 }, text: "Acknowledge in 1 working day, first action in 2 working days." },
-  { key: "P3", label: "P3 Low", ack: { workDays: 2 }, first: { workDays: 5 }, text: "Acknowledge in 2 working days, first action in 5 working days." },
+/** Targets for each priority are backend settings (worker/settings.ts); the screens show only the dates they give. */
+export const PRIORITIES: { key: Priority; label: string }[] = [
+  { key: "P0", label: "P0 Critical" },
+  { key: "P1", label: "P1 High" },
+  { key: "P2", label: "P2 Normal" },
+  { key: "P3", label: "P3 Low" },
 ];
 export const isPriority = (p: unknown): p is Priority => PRIORITIES.some((x) => x.key === p);
-
-// ---------- Working time (India): Monday to Saturday, 10:00–19:00, less holidays ----------
-
-const IST = 5.5 * 3_600_000;
-const DAY = 86_400_000;
-export const OPEN_MIN = 10 * 60;
-export const CLOSE_MIN = 19 * 60;
-const local = (ms: number) => ms + IST;
-const dayStart = (ms: number) => Math.floor(local(ms) / DAY) * DAY - IST; // that India day's 00:00, as UTC ms
-const minuteOf = (ms: number) => Math.floor((local(ms) % DAY) / 60_000);
-const isoOf = (ms: number) => new Date(local(ms)).toISOString().slice(0, 10);
-const isWorkingDay = (ms: number, holidays: string[]) => new Date(local(ms)).getUTCDay() !== 0 && !holidays.includes(isoOf(ms));
-const nextWorkingDay = (start: number, holidays: string[]) => {
-  let d = start + DAY;
-  while (!isWorkingDay(d, holidays)) d += DAY;
-  return d;
-};
-
-/** The first working moment at or after ms. */
-export function nextOpen(ms: number, holidays: string[]): number {
-  const d = dayStart(ms);
-  if (isWorkingDay(d, holidays)) {
-    const m = minuteOf(ms);
-    if (m < OPEN_MIN) return d + OPEN_MIN * 60_000;
-    if (m < CLOSE_MIN) return ms;
-  }
-  return nextWorkingDay(d, holidays) + OPEN_MIN * 60_000;
-}
-export function addWorkingHours(ms: number, hours: number, holidays: string[]): number {
-  let t = nextOpen(ms, holidays);
-  let left = hours * 60;
-  for (;;) {
-    const room = CLOSE_MIN - minuteOf(t);
-    if (left <= room) return t + left * 60_000;
-    left -= room;
-    t = nextWorkingDay(dayStart(t), holidays) + OPEN_MIN * 60_000;
-  }
-}
-/** The same time of day, n working days later (counting from the next working moment). */
-export function addWorkingDays(ms: number, days: number, holidays: string[]): number {
-  const t = nextOpen(ms, holidays);
-  let d = dayStart(t);
-  for (let i = 0; i < days; i++) d = nextWorkingDay(d, holidays);
-  return d + (t - dayStart(t));
-}
-export function targetAt(start: number, t: Target, holidays: string[]) {
-  if (t.hours) return start + t.hours * 3_600_000;
-  if (t.workHours) return addWorkingHours(start, t.workHours, holidays);
-  return addWorkingDays(start, t.workDays ?? 1, holidays);
-}
-export function priorityDue(start: number, p: Priority, holidays: string[]) {
-  const spec = PRIORITIES.find((x) => x.key === p)!;
-  return { ack: targetAt(start, spec.ack, holidays), first: targetAt(start, spec.first, holidays) };
-}
-/** The earliest deadline a raiser may set for this query type. */
-export function minDeadline(now: number, to: TicketTeam, category: string, holidays: string[]) {
-  const days = TEAM_CATEGORIES[to]?.find((c) => c.key === category)?.minDays ?? 0;
-  return days ? addWorkingDays(now, days, holidays) : now;
-}
-/** DSA queries: payout and case status by 7 pm the same working day (if raised by 2 pm), others 2 working days. */
-export function dsaDeadline(now: number, category: string, holidays: string[]) {
-  if (category === "payout_status" || category === "case_status") {
-    const d = dayStart(now);
-    const today = isWorkingDay(d, holidays) && minuteOf(now) < 14 * 60;
-    return (today ? d : nextWorkingDay(d, holidays)) + CLOSE_MIN * 60_000;
-  }
-  return addWorkingDays(now, 2, holidays);
-}
 
 // ---------- Escalation ----------
 

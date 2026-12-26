@@ -27,10 +27,24 @@ import {
   run,
   str,
   teamMembers,
-  holidays,
+  priorityDue,
   reopenTicket,
 } from "./api";
-import { REOPEN_DAYS, categoriesFor, categoryLabel, categoryOf, dsaDeadline, priorityDue, ticketName } from "../src/nb360/ticketRules";
+import { REOPEN_DAYS, categoriesFor, categoryLabel, categoryOf, ticketName } from "../src/nb360/ticketRules";
+import { audit, calendarFor, loadSettings, type Settings } from "./settings";
+import { addWorkingDays, sameDayDue, toMinutes } from "./workTime";
+
+/** When a DSA query raised now is due: same-day types by closing (before the cut-off), the rest after N working days. */
+export function dsaDeadline(st: Settings, now: number, category: string) {
+  const c = calendarFor(st, "crm");
+  return st.dsa.sameDay.includes(category) ? sameDayDue(c, now, toMinutes(st.dsa.cutoff)) : addWorkingDays(c, now, st.dsa.otherDays);
+}
+/** The answer-by date for each query type if raised now, so the form shows a date and not the rule. */
+async function answerBy(env: Env) {
+  const st = await loadSettings(env);
+  const now = Date.now();
+  return Object.fromEntries(categoriesFor("dsa", "crm").map((c) => [c.key, dsaDeadline(st, now, c.key)]));
+}
 import { attachFiles, checkFiles, filesOf } from "./files";
 import type { Vh } from "./vhAuth";
 
@@ -96,7 +110,7 @@ export async function insertDsaTicket(
   for (let attempt = 0; attempt < 5; attempt++) {
     const n = (await one<{ n: number }>(env, "SELECT MAX(-COALESCE(MIN(number), 0), 0) + 1 AS n FROM tickets"))!.n;
     const ref = `DSAT${String(n).padStart(6, "0")}-${refSuffix()}`;
-    const due = priorityDue(now, "P2", await holidays(env));
+    const due = priorityDue(await loadSettings(env), t.to === "dsa" ? "crm" : t.to, now, "P2");
     const family = categoryOf(t.from, t.to, t.q.category)?.family ?? null;
     try {
       await run(
@@ -213,6 +227,7 @@ export async function outsideClose(env: Env, t: TicketRow, a: { tat: unknown; qu
     now, now, tat, quality, note, t.id,
   );
   await addMessage(env, t.id, DSA_PERSON, "raiser", "closed", `Closed by ${author.label}. TAT ${tat}/5, quality of resolution ${quality}/5.${note ? ` "${note}"` : ""}`, author.outside);
+  await audit(env, { actorLabel: author.label, action: "ticket.close", ticketId: t.id, target: ticketName(t), old: t.status === "resolved" ? "Resolved" : "Open", new: "Closed", note: `TAT ${tat}/5, quality ${quality}/5` });
   await notify(env, await staffToTell(env, t), {
     kind: "ticket.closed",
     title: `${ticketName(t)} closed by ${author.label}: TAT ${tat}/5, quality ${quality}/5`,
@@ -246,7 +261,7 @@ export const dsaHandlers = {
     return {
       vh: vh ? { name: vh.name } : null,
       categories: categoriesFor("dsa", "crm"),
-      answerText: "Payout and case status by 7 pm the same working day (if raised by 2 pm); everything else within 2 working days.",
+      answerBy: await answerBy(env),
       filesEnabled: !!env.FILES,
     };
   },
@@ -258,7 +273,7 @@ export const dsaHandlers = {
     const vh = await vhBySlug(env, a.slug);
     const dsa = dsaDetails(a);
     const q = query("dsa", "crm", a);
-    const t = await insertDsaTicket(env, { raisedBy: DSA_PERSON, from: "dsa", to: "crm", vh, dsa, via: "link", q, deadline: dsaDeadline(Date.now(), q.category, await holidays(env)), files: a.files, uploader: "dsa" });
+    const t = await insertDsaTicket(env, { raisedBy: DSA_PERSON, from: "dsa", to: "crm", vh, dsa, via: "link", q, deadline: dsaDeadline(await loadSettings(env), Date.now(), q.category), files: a.files, uploader: "dsa" });
     await notify(env, await teamMembers(env, "crm"), { kind: "ticket.new", title: `${t.no} from ${dsa.name} (DSA, ${vh.name}'s): ${q.subject}`, link: link(t.id) });
     return { ref: t.ref };
   },
@@ -333,6 +348,7 @@ export const vhHandlers = {
       counts: { open: counts?.open ?? 0, waiting: counts?.waiting ?? 0, overdue: counts?.overdue ?? 0 },
       dsas,
       categories: categoriesFor("dsa", "crm"),
+      answerBy: await answerBy(env),
       filesEnabled: !!env.FILES,
     };
   },
@@ -406,7 +422,7 @@ export const vhHandlers = {
   ) => {
     const dsa = dsaDetails(a?.dsa ?? {});
     const q = query("dsa", "crm", a);
-    const t = await insertDsaTicket(env, { raisedBy: DSA_PERSON, from: "dsa", to: "crm", vh, dsa, via: "vh", q, deadline: dsaDeadline(Date.now(), q.category, await holidays(env)), files: a.files, uploader: `vh:${vh.dsa_code}` });
+    const t = await insertDsaTicket(env, { raisedBy: DSA_PERSON, from: "dsa", to: "crm", vh, dsa, via: "vh", q, deadline: dsaDeadline(await loadSettings(env), Date.now(), q.category), files: a.files, uploader: `vh:${vh.dsa_code}` });
     await notify(env, await teamMembers(env, "crm"), { kind: "ticket.new", title: `${t.no} from ${vh.name} (VH) for ${dsa.name}: ${q.subject}`, link: link(t.id) });
     return { ref: t.ref };
   },
