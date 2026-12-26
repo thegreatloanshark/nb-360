@@ -4,7 +4,7 @@
  * "NB360" app, invite-only); every API call carries Clerk's short-lived session token, checked here.
  */
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { type Env, UserError, escalateOverdue, noticeOverdue, handlers as ticketHandlers, peopleHandlers, profileHandlers, staffMayView } from "./api";
+import { type Env, UserError, escalateOverdue, noticeLateAck, noticeOverdue, handlers as ticketHandlers, peopleHandlers, profileHandlers, staffMayView } from "./api";
 import { dsaHandlers, refMayView, vhHandlers, vhMayView } from "./dsa";
 import { download, dropUnattached, upload } from "./files";
 import { type Vh, signedInVh } from "./vhAuth";
@@ -178,7 +178,9 @@ export default {
     ctx.waitUntil(
       (async () => {
         const told = await noticeOverdue(env);
-        if (told) console.log(`Told admins about ${told} newly overdue ticket(s).`);
+        if (told) console.log(`Told teams about ${told} newly overdue ticket(s).`);
+        const late = await noticeLateAck(env);
+        if (late) console.log(`Told admins about ${late} ticket(s) not acknowledged in time.`);
         const n = await escalateOverdue(env);
         if (n) console.log(`Escalated ${n} overdue ticket(s).`);
         const dropped = await dropUnattached(env);

@@ -27,8 +27,10 @@ import {
   run,
   str,
   teamMembers,
+  holidays,
+  reopenTicket,
 } from "./api";
-import { DSA_DEADLINE_MS, categoriesFor, categoryLabel, ticketName } from "../src/nb360/ticketRules";
+import { REOPEN_DAYS, categoriesFor, categoryLabel, categoryOf, dsaDeadline, priorityDue, ticketName } from "../src/nb360/ticketRules";
 import { attachFiles, checkFiles, filesOf } from "./files";
 import type { Vh } from "./vhAuth";
 
@@ -94,14 +96,18 @@ export async function insertDsaTicket(
   for (let attempt = 0; attempt < 5; attempt++) {
     const n = (await one<{ n: number }>(env, "SELECT MAX(-COALESCE(MIN(number), 0), 0) + 1 AS n FROM tickets"))!.n;
     const ref = `DSAT${String(n).padStart(6, "0")}-${refSuffix()}`;
+    const due = priorityDue(now, "P2", await holidays(env));
+    const family = categoryOf(t.from, t.to, t.q.category)?.family ?? null;
     try {
       await run(
         env,
         `INSERT INTO tickets (id, number, ref, raised_by, from_team, to_team, category, other_text, subject, description, details,
-           deadline, status, waiting_on, created_at, last_activity_at, dsa_name, dsa_mobile, dsa_email, dsa_code, dsa_city, vh_code, raised_via)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', 'handler', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           deadline, status, waiting_on, created_at, last_activity_at, dsa_name, dsa_mobile, dsa_email, dsa_code, dsa_city, vh_code, raised_via,
+           family, priority, ack_due, first_action_due)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', 'handler', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'P2', ?, ?)`,
         id, -n, ref, t.raisedBy, t.from, t.to, t.q.category, t.q.otherText, t.q.subject, t.q.description, JSON.stringify(t.q.details),
         t.deadline, now, now, t.dsa.name, t.dsa.mobile, t.dsa.email, t.dsa.code, t.dsa.city, t.vh.dsa_code, t.via,
+        family, due.ack, due.first,
       );
     } catch (e) {
       if (/UNIQUE/i.test(String((e as Error).message))) continue;
@@ -128,7 +134,7 @@ export async function outsideView(env: Env, t: TicketRow, as: "dsa" | "vh") {
   const side = outsideSide(t);
   const msgs = await all<{ id: string; side: string; kind: string; body: string; created_at: number; outside_author: string | null }>(
     env,
-    "SELECT id, side, kind, body, created_at, outside_author FROM ticket_messages WHERE ticket_id = ? AND kind IN ('message', 'closed') ORDER BY created_at",
+    "SELECT id, side, kind, body, created_at, outside_author FROM ticket_messages WHERE ticket_id = ? AND kind IN ('message', 'closed', 'resolved', 'reopened') ORDER BY created_at",
     t.id,
   );
   const files = await filesOf(env, t.id);
@@ -139,7 +145,7 @@ export async function outsideView(env: Env, t: TicketRow, as: "dsa" | "vh") {
     return byVh ? ("vh" as const) : ("you" as const);
   };
   const raisedByVh = t.raised_via === "vh";
-  const waitingOnOutside = t.status === "open" && t.waiting_on === side;
+  const waitingOnOutside = t.status !== "closed" && t.waiting_on === side;
   return {
     ref: t.ref!,
     no: ticketName(t),
@@ -149,18 +155,19 @@ export async function outsideView(env: Env, t: TicketRow, as: "dsa" | "vh") {
     description: t.description,
     details: detailsOf(t),
     files: files[""] ?? [],
-    status: t.status as "open" | "closed",
+    status: t.status,
     waitingOn: waitingOnOutside ? ("you" as const) : ("nobroker" as const),
     raisedAt: t.created_at,
     raisedBy: t.from_team === "crm" ? ("nobroker" as const) : raisedByVh ? (as === "vh" ? ("you" as const) : ("vh" as const)) : as === "vh" ? ("dsa" as const) : ("you" as const),
     answerBy: t.deadline,
     overdue: t.status === "open" && !waitingOnOutside && t.deadline < Date.now(),
     closedAt: t.closed_at,
-    canClose: t.from_team === "dsa" && t.status === "open",
+    canClose: t.from_team === "dsa" && t.status !== "closed",
+    canReopen: t.from_team === "dsa" && t.status === "closed" && !!t.closed_at && Date.now() - t.closed_at < REOPEN_DAYS * 86_400_000,
     rating: t.rating_tat === null ? null : { tat: t.rating_tat, quality: t.rating_quality },
     dsa: { name: t.dsa_name ?? "", code: t.dsa_code ?? "", mobile: t.dsa_mobile ?? "", email: t.dsa_email ?? "", city: t.dsa_city ?? "" },
     vhName: await vhName(env, t.vh_code),
-    messages: msgs.map((m) => ({ from: who(m), kind: m.kind as "message" | "closed", body: m.body, at: m.created_at, files: files[m.id] ?? [] })),
+    messages: msgs.map((m) => ({ from: who(m), kind: m.kind as "message" | "closed" | "resolved" | "reopened", body: m.body, at: m.created_at, files: files[m.id] ?? [] })),
   };
 }
 
@@ -172,7 +179,7 @@ async function staffToTell(env: Env, t: TicketRow) {
 
 /** A reply from the DSA or VH, on whichever side they are. */
 export async function outsideReply(env: Env, t: TicketRow, body: unknown, files: unknown, author: { label: string; outside: string }) {
-  if (t.status !== "open") throw new UserError("This query is closed. Raise a new one if you need more help.");
+  if (t.status === "closed") throw new UserError("This query is closed. Reopen it within 7 days, or raise a new one.");
   const text = str(body).trim().slice(0, 5000);
   const hasFiles = Array.isArray(files) && files.length > 0;
   if (!text && !hasFiles) throw new UserError("Write a reply or attach a file.");
@@ -180,15 +187,22 @@ export async function outsideReply(env: Env, t: TicketRow, body: unknown, files:
   const side = outsideSide(t);
   const mid = await addMessage(env, t.id, DSA_PERSON, side, "message", text || "(files attached)", author.outside);
   await attachFiles(env, t.id, mid, files, author.outside);
-  // A reply from the DSA's side hands the ticket back to NoBroker.
-  await run(env, "UPDATE tickets SET waiting_on = ?, last_activity_at = ? WHERE id = ?", side === "raiser" ? "handler" : "raiser", Date.now(), t.id);
+  // A reply from the DSA's side hands the ticket back to NoBroker; on a resolved query it means it isn't fixed yet.
+  const backToOpen = side === "raiser" && t.status === "resolved";
+  await run(
+    env,
+    `UPDATE tickets SET waiting_on = ?, last_activity_at = ?${backToOpen ? ", status = 'open'" : ""} WHERE id = ?`,
+    side === "raiser" ? "handler" : "raiser",
+    Date.now(),
+    t.id,
+  );
   await notify(env, await staffToTell(env, t), { kind: "ticket.reply", title: `${ticketName(t)}: ${author.label} replied`, link: link(t.id) });
 }
 
 /** The DSA or VH closes a DSA's query with the 0–5 ratings. Whoever closes it rates it. */
 export async function outsideClose(env: Env, t: TicketRow, a: { tat: unknown; quality: unknown; comment?: unknown }, author: { label: string; outside: string }) {
   if (t.from_team !== "dsa") throw new UserError("NoBroker Loans closes the questions it asks.");
-  if (t.status !== "open") throw new UserError("This query is already closed.");
+  if (t.status === "closed") throw new UserError("This query is already closed.");
   const tat = Number(a.tat), quality = Number(a.quality);
   for (const s of [tat, quality]) if (!Number.isInteger(s) || s < 0 || s > 5) throw new UserError("Ratings are whole numbers from 0 to 5.");
   const now = Date.now();
@@ -232,7 +246,7 @@ export const dsaHandlers = {
     return {
       vh: vh ? { name: vh.name } : null,
       categories: categoriesFor("dsa", "crm"),
-      answerWithinHours: DSA_DEADLINE_MS / 3_600_000,
+      answerText: "Payout and case status by 7 pm the same working day (if raised by 2 pm); everything else within 2 working days.",
       filesEnabled: !!env.FILES,
     };
   },
@@ -244,7 +258,7 @@ export const dsaHandlers = {
     const vh = await vhBySlug(env, a.slug);
     const dsa = dsaDetails(a);
     const q = query("dsa", "crm", a);
-    const t = await insertDsaTicket(env, { raisedBy: DSA_PERSON, from: "dsa", to: "crm", vh, dsa, via: "link", q, deadline: Date.now() + DSA_DEADLINE_MS, files: a.files, uploader: "dsa" });
+    const t = await insertDsaTicket(env, { raisedBy: DSA_PERSON, from: "dsa", to: "crm", vh, dsa, via: "link", q, deadline: dsaDeadline(Date.now(), q.category, await holidays(env)), files: a.files, uploader: "dsa" });
     await notify(env, await teamMembers(env, "crm"), { kind: "ticket.new", title: `${t.no} from ${dsa.name} (DSA, ${vh.name}'s): ${q.subject}`, link: link(t.id) });
     return { ref: t.ref };
   },
@@ -260,6 +274,14 @@ export const dsaHandlers = {
   "dsa.close": async (env: Env, a: { ref: string; tat: number; quality: number; comment?: string }) => {
     const t = await byRef(env, a.ref);
     await outsideClose(env, t, a, { label: dsaLabel(t), outside: "dsa" });
+    return outsideView(env, (await getTicket(env, t.id))!, "dsa");
+  },
+
+  /** Within 7 days of closing, the DSA reopens their query. */
+  "dsa.reopen": async (env: Env, a: { ref: string; reason: string }) => {
+    const t = await byRef(env, a.ref);
+    if (t.from_team !== "dsa") throw new UserError("NoBroker Loans closes the questions it asks.");
+    await reopenTicket(env, t, a.reason, { authorId: DSA_PERSON, label: dsaLabel(t), outside: "dsa" });
     return outsideView(env, (await getTicket(env, t.id))!, "dsa");
   },
 };
@@ -287,8 +309,8 @@ export const vhHandlers = {
   "vh.me": async ({ env, vh }: VhCtx) => {
     const counts = await one<{ open: number; waiting: number; overdue: number }>(
       env,
-      `SELECT SUM(status = 'open') AS open,
-              SUM(status = 'open' AND waiting_on = CASE WHEN from_team = 'dsa' THEN 'raiser' ELSE 'handler' END) AS waiting,
+      `SELECT SUM(status <> 'closed') AS open,
+              SUM(status <> 'closed' AND waiting_on = CASE WHEN from_team = 'dsa' THEN 'raiser' ELSE 'handler' END) AS waiting,
               SUM(status = 'open' AND waiting_on <> CASE WHEN from_team = 'dsa' THEN 'raiser' ELSE 'handler' END AND deadline < ?) AS overdue
        FROM tickets WHERE vh_code = ?`,
       Date.now(),
@@ -320,8 +342,8 @@ export const vhHandlers = {
     const mine = "CASE WHEN from_team = 'dsa' THEN 'raiser' ELSE 'handler' END";
     const where = ["vh_code = ?"];
     const binds: unknown[] = [vh.dsa_code];
-    if (view === "waiting") where.push(`status = 'open' AND waiting_on = ${mine}`);
-    if (view === "open") where.push("status = 'open'");
+    if (view === "waiting") where.push(`status <> 'closed' AND waiting_on = ${mine}`);
+    if (view === "open") where.push("status <> 'closed'");
     if (view === "closed") where.push("status = 'closed'");
     const s = str(a?.search).trim().slice(0, 60);
     if (s) {
@@ -338,7 +360,7 @@ export const vhHandlers = {
     const now = Date.now();
     return rows.map((t) => {
       const side = outsideSide(t);
-      const waitingOnYou = t.status === "open" && t.waiting_on === side;
+      const waitingOnYou = t.status !== "closed" && t.waiting_on === side;
       return {
         ref: t.ref!,
         no: ticketName(t),
@@ -346,7 +368,7 @@ export const vhHandlers = {
         subject: t.subject,
         dsaName: t.dsa_name ?? "",
         dsaCode: t.dsa_code ?? "",
-        status: t.status as "open" | "closed",
+        status: t.status,
         waitingOnYou,
         overdue: t.status === "open" && !waitingOnYou && t.deadline < now,
         lastActivity: t.last_activity_at,
@@ -369,6 +391,14 @@ export const vhHandlers = {
     return outsideView(ctx.env, (await getTicket(ctx.env, t.id))!, "vh");
   },
 
+  /** Within 7 days of closing, the VH reopens a DSA's query. */
+  "vh.reopen": async (ctx: VhCtx, a: { ref: string; reason: string }) => {
+    const t = await vhTicket(ctx, a.ref);
+    if (t.from_team !== "dsa") throw new UserError("NoBroker Loans closes the questions it asks.");
+    await reopenTicket(ctx.env, t, a.reason, { authorId: DSA_PERSON, label: vhLabel(ctx.vh), outside: `vh:${ctx.vh.dsa_code}` });
+    return outsideView(ctx.env, (await getTicket(ctx.env, t.id))!, "vh");
+  },
+
   /** The VH raises a query on a DSA's behalf. */
   "vh.raise": async (
     { env, vh }: VhCtx,
@@ -376,7 +406,7 @@ export const vhHandlers = {
   ) => {
     const dsa = dsaDetails(a?.dsa ?? {});
     const q = query("dsa", "crm", a);
-    const t = await insertDsaTicket(env, { raisedBy: DSA_PERSON, from: "dsa", to: "crm", vh, dsa, via: "vh", q, deadline: Date.now() + DSA_DEADLINE_MS, files: a.files, uploader: `vh:${vh.dsa_code}` });
+    const t = await insertDsaTicket(env, { raisedBy: DSA_PERSON, from: "dsa", to: "crm", vh, dsa, via: "vh", q, deadline: dsaDeadline(Date.now(), q.category, await holidays(env)), files: a.files, uploader: `vh:${vh.dsa_code}` });
     await notify(env, await teamMembers(env, "crm"), { kind: "ticket.new", title: `${t.no} from ${vh.name} (VH) for ${dsa.name}: ${q.subject}`, link: link(t.id) });
     return { ref: t.ref };
   },

@@ -104,3 +104,38 @@ export function CloseForm({ onSubmit, onCancel, speedLabel = "How quickly did we
   );
 }
 
+
+/** Reopen a closed query within 7 days, with a reason. */
+export function ReopenForm({ onSubmit, onCancel }: { onSubmit: (reason: string) => Promise<unknown>; onCancel: () => void }) {
+  const [reason, setReason] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="stack dsa-close">
+      <h3>Reopen this query</h3>
+      <label>
+        What still needs fixing?
+        <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      {err && <div className="alert">{err}</div>}
+      <div className="actions start">
+        <button
+          className="btn primary"
+          disabled={busy || !reason.trim()}
+          onClick={() => {
+            setBusy(true);
+            setErr("");
+            onSubmit(reason)
+              .catch((e) => setErr((e as Error).message))
+              .finally(() => setBusy(false));
+          }}
+        >
+          Reopen
+        </button>
+        <button className="btn ghost" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}

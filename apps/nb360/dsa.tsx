@@ -6,7 +6,7 @@ import { installInspectDeterrent } from "../../src/shared/deterrent";
 import { Pill, fmtTime } from "../../src/shared/ui";
 import { FileList, FilePicker, type Uploaded } from "../../src/shared/files";
 import { INDIA_CITIES } from "../../src/shared/indiaCities";
-import { CloseForm, DsaCode } from "./dsaParts";
+import { CloseForm, ReopenForm, DsaCode } from "./dsaParts";
 import { DEMO, demoSlug, withDemoBar } from "../../src/shared/demo";
 import type { dsaHandlers } from "../../worker/dsa";
 
@@ -367,7 +367,8 @@ function Status({ view, onChange, filesEnabled }: { view: View; onChange: (v: Vi
   const [closing, setClosing] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const open = view.status === "open";
+  const open = view.status !== "closed";
+  const [reopening, setReopening] = useState(false);
 
   const send = async () => {
     setBusy(true);
@@ -395,11 +396,15 @@ function Status({ view, onChange, filesEnabled }: { view: View; onChange: (v: Vi
         </div>
         <div className="pills">
           {!open && <Pill tone="ok">Closed</Pill>}
-          {open && view.waitingOn === "nobroker" && <Pill tone="wait">{view.kind === "ask" ? "Answered, with NoBroker Loans" : "Being checked"}</Pill>}
-          {open && view.waitingOn === "you" && <Pill tone="bad">{view.kind === "ask" ? "NoBroker Loans needs your answer" : "Waiting on your reply"}</Pill>}
+          {view.status === "resolved" && <Pill tone="bad">Answered: is it resolved?</Pill>}
+          {view.status === "open" && view.waitingOn === "nobroker" && <Pill tone="wait">{view.kind === "ask" ? "Answered, with NoBroker Loans" : "Being checked"}</Pill>}
+          {view.status === "open" && view.waitingOn === "you" && <Pill tone="bad">{view.kind === "ask" ? "NoBroker Loans needs your answer" : "Waiting on your reply"}</Pill>}
         </div>
       </div>
-      {open && view.waitingOn === "nobroker" && view.kind === "query" && (
+      {view.status === "resolved" && (
+        <div className="muted small">NoBroker Loans says this is resolved. If it is, close and rate it; if not, reply and say what is still wrong.</div>
+      )}
+      {view.status === "open" && view.waitingOn === "nobroker" && view.kind === "query" && (
         <div className="muted small">We aim to answer by {fmtTime(view.answerBy)}.</div>
       )}
       {open && view.waitingOn === "you" && view.kind === "ask" && (
@@ -452,6 +457,16 @@ function Status({ view, onChange, filesEnabled }: { view: View; onChange: (v: Vi
         <div className="muted small">
           Closed on {fmtTime(view.closedAt!)}, rated speed {view.rating.tat}/5 and quality {view.rating.quality}/5.
         </div>
+      )}
+      {view.canReopen && !reopening && (
+        <div className="actions start">
+          <button className="btn" onClick={() => setReopening(true)}>
+            Not fixed? Reopen it
+          </button>
+        </div>
+      )}
+      {view.canReopen && reopening && (
+        <ReopenForm onSubmit={async (reason) => (onChange(await call("dsa.reopen", { ref: view.ref, reason })), setReopening(false))} onCancel={() => setReopening(false)} />
       )}
     </div>
   );

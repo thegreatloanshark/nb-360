@@ -16,9 +16,14 @@ const NB360_TICKET_COLUMNS = [
   ['Escalation reason','escalationReason'], ['Closed on','closedAt'], ['TAT rating (0-5)','tatRating'],
   ['Quality rating (0-5)','qualityRating'], ['Feedback','feedback'], ['Last activity','lastActivityAt'],
   ['Open in NB 360','link'],
+  // Added with Phase 2 (26 Dec 2026). Kept at the end so existing tabs only gain columns.
+  ['Issue family','family'], ['Priority','priority'], ['Escalation level','escalationLevel'], ['L4: waiting on','externalWait'],
+  ['Acknowledge by','ackDue'], ['Acknowledged on','acknowledgedAt'], ['First action by','firstActionDue'], ['First action on','firstActionAt'],
+  ['LAN','lan'], ['Bank','bank'], ['DSA code','dsaCode'], ['Invoice number','invoiceNo'], ['Amount','amount'], ['Original case date','caseDate'],
+  ['Same case as','duplicateOf'], ['Resolved on','resolvedAt'], ['Resolution evidence','resolution'], ['Times reopened','reopenCount'],
 ];
-const NB360_DATE_KEYS = ['raisedAt','deadline','escalatedAt','closedAt','lastActivityAt'];
-const NB360_NUMBER_KEYS = ['tatRating','qualityRating'];
+const NB360_DATE_KEYS = ['raisedAt','deadline','escalatedAt','closedAt','lastActivityAt','ackDue','acknowledgedAt','firstActionDue','firstActionAt','resolvedAt'];
+const NB360_NUMBER_KEYS = ['tatRating','qualityRating','escalationLevel','amount','reopenCount'];
 
 function nb360FetchTickets_() {
   const token = PropertiesService.getScriptProperties().getProperty('NB360_DIRECTORY_SECRET') || '';
@@ -47,6 +52,13 @@ function nb360Tab_(gid) {
     tab.setFrozenRows(1);
   } else {
     const row1 = tab.getRange(1,1,1,width).getDisplayValues()[0];
+    // Columns added later: write their headers once, where row 1 is still empty from that column on.
+    const firstEmpty = row1.findIndex(v => String(v).trim()==='');
+    if (firstEmpty>0 && row1.slice(firstEmpty).every(v => String(v).trim()==='') &&
+        headers.slice(0,firstEmpty).every((h,i) => String(row1[i]).trim()===h)) {
+      tab.getRange(1,firstEmpty+1,1,width-firstEmpty).setValues([headers.slice(firstEmpty)]).setFontWeight('bold');
+      row1.splice(firstEmpty, width-firstEmpty, ...headers.slice(firstEmpty));
+    }
     const bad = headers.findIndex((h,i) => String(row1[i]).trim()!==h);
     if (bad>=0) throw Error('Unexpected header in "'+tab.getName()+'" column '+(bad+1)+': expected "'+headers[bad]+
       '", found "'+row1[bad]+'". Nothing was written. Clear row 1 (or match it) and run again.');

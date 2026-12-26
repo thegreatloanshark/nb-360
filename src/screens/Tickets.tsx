@@ -1,12 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, fileHeaders, useMutation, useQuery, type Id } from "../nb360/data";
-import { DETAIL_CHECKLIST, TEAM_LABEL, type TicketTeam, atIst } from "../nb360/ticketRules";
+import {
+  ANSWERING,
+  CASE_FIELDS,
+  DETAIL_CHECKLIST,
+  TEAM_LABEL,
+  type CaseField,
+  type Priority,
+  type TicketTeam,
+  atIst,
+  minDeadline,
+} from "../nb360/ticketRules";
 import { Avatar, Empty, Pill, errText, fmtDate, fmtDeadline, fmtTime } from "../shared/ui";
 import { FileList, FilePicker, type FileRef, type Uploaded } from "../shared/files";
 import { INDIA_CITIES } from "../shared/indiaCities";
 
 type View = "inbox" | "raised" | "mine" | "all";
-type Sort = "deadline" | "updated" | "created";
+type Sort = "deadline" | "updated" | "created" | "priority";
+type Status = "open" | "resolved" | "closed";
 
 /** The ticket id in the address (#tickets:<id>), so notifications can open a ticket. */
 function useTicketFromHash() {
@@ -28,8 +39,9 @@ function useTicketFromHash() {
 }
 
 export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolean }) {
-  const [view, setView] = useState<View>(teams.length ? "inbox" : "all");
-  const [status, setStatus] = useState<"open" | "closed">("open");
+  const answers = teams.some((t) => ANSWERING.includes(t));
+  const [view, setView] = useState<View>(answers ? "inbox" : teams.length ? "raised" : "all");
+  const [status, setStatus] = useState<Status>("open");
   const [sort, setSort] = useState<Sort>("deadline");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -74,19 +86,20 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
   }
 
   const views: { id: View; label: string; show: boolean }[] = [
-    { id: "inbox", label: "To us", show: teams.length > 0 },
-    { id: "mine", label: "Assigned to me", show: teams.length > 0 },
+    { id: "inbox", label: "To us", show: answers },
+    { id: "mine", label: "Assigned to me", show: answers },
     { id: "raised", label: "Raised by us", show: teams.length > 0 },
     { id: "all", label: "All tickets", show: seeAll },
   ];
   const tiles = counts
     ? [
-        { label: teams.length ? "Open, to us" : "Open", value: teams.length ? counts.inbox : counts.open, go: () => (pick(setView)(teams.length ? "inbox" : "all"), setStatus("open")) },
+        { label: answers ? "Open, to us" : "Open", value: answers ? counts.inbox : counts.open, go: () => (pick(setView)(answers ? "inbox" : teams.length ? "raised" : "all"), setStatus("open")) },
         { label: "Overdue", value: counts.overdue, tone: counts.overdue ? "bad" : "", go: () => (setSort("deadline"), setStatus("open")) },
         ...(teams.length
           ? [
               { label: "Waiting on my team", value: counts.waitingOnMe, tone: counts.waitingOnMe ? "wait" : "", go: () => setStatus("open") },
-              { label: "Assigned to me", value: counts.mine, go: () => (pick(setView)("mine"), setStatus("open")) },
+              ...(answers ? [{ label: "Assigned to me", value: counts.mine, go: () => (pick(setView)("mine"), setStatus("open")) }] : []),
+              { label: "Resolved, to confirm", value: counts.toConfirm, tone: counts.toConfirm ? "wait" : "", go: () => (pick(setView)("raised"), setStatus("resolved")) },
             ]
           : []),
       ]
@@ -97,13 +110,13 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
       <div className="bar">
         <div>
           <h1>Tickets</h1>
-          <p className="muted">Queries between CRM, Payouts, Banking Alliance and Collections, and DSA queries (DSAT) from VH360.</p>
+          <p className="muted">Queries between the ticket teams (NBLT), and DSA queries (DSAT) from VH360, under the 12 issue families.</p>
         </div>
         <div className="actions">
           <input
             className="search"
             type="search"
-            placeholder="Search NBLT000012, LAN ID, partner CRM ID…"
+            placeholder="Search NBLT000012, LAN, invoice, DSA code…"
             aria-label="Search tickets"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -144,9 +157,9 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
         {query ? (
           <span className="muted small">Searching open and closed tickets</span>
         ) : (
-          (["open", "closed"] as const).map((s) => (
+          (["open", "resolved", "closed"] as const).map((s) => (
             <button key={s} className={status === s ? "chip on" : "chip"} onClick={() => pick(setStatus)(s)}>
-              {s === "open" ? "Open" : "Closed"}
+              {s === "open" ? "Open" : s === "resolved" ? "Resolved, to confirm" : "Closed"}
             </button>
           ))
         )}
@@ -156,6 +169,7 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
             <option value="deadline">Deadline (overdue first)</option>
             <option value="updated">Last updated</option>
             <option value="created">Newest raised</option>
+            <option value="priority">Priority (P0 first)</option>
           </select>
         </label>
       </div>
@@ -163,7 +177,7 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
       {data === undefined ? (
         <Empty>Loading…</Empty>
       ) : data.total === 0 ? (
-        <Empty>{query ? `No ticket matches “${query}”.` : status === "open" ? "No open tickets here." : "No closed tickets yet."}</Empty>
+        <Empty>{query ? `No ticket matches “${query}”.` : status === "open" ? "No open tickets here." : status === "resolved" ? "Nothing waiting for confirmation." : "No closed tickets yet."}</Empty>
       ) : (
         <>
           <div className="tbl-wrap card">
@@ -184,7 +198,7 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
                 {data.rows.map((t) => (
                   <tr key={t._id} onClick={() => openTicket(t._id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && openTicket(t._id)}>
                     <td>
-                      <strong className="mono">{t.no}</strong> {t.subject}
+                      <PriorityPill p={t.priority} /> <strong className="mono">{t.no}</strong> {t.subject}
                       <div className="muted small">
                         by{" "}
                         <span className="person">
@@ -192,9 +206,13 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
                           {t.raiserName}
                         </span>
                         {t.partnerCrmId && <span className="tag">{t.partnerCrmId}</span>}
+                        {t.lan && <span className="tag">LAN {t.lan}</span>}
                       </div>
                     </td>
-                    <td className="small">{t.category}</td>
+                    <td className="small">
+                      {t.family && <span className="mono muted">{t.family} </span>}
+                      {t.category}
+                    </td>
                     <td className="small">
                       {TEAM_LABEL[t.fromTeam]} → {TEAM_LABEL[t.toTeam]}
                     </td>
@@ -214,23 +232,7 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
                       <span className={t.overdue ? "late" : ""}>{fmtDeadline(t.deadline)}</span>
                     </td>
                     <td className="pills">
-                      {t.status === "closed" ? (
-                        <>
-                          <Pill tone="plain">Closed</Pill>
-                          {t.rating && (
-                            <span className="small muted">
-                              TAT {t.rating.tat}/5 · Q {t.rating.quality}/5
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <Pill tone={t.waitingOn === "handler" ? "wait" : "ok"}>
-                          Waiting on {t.waitingOn === "handler" ? TEAM_LABEL[t.toTeam] : TEAM_LABEL[t.fromTeam]}
-                        </Pill>
-                      )}
-                      {t.overdue && <Pill tone="bad">Overdue</Pill>}
-                      {t.escalated && <Pill tone="p0">Escalated</Pill>}
-                      {t.openChildren > 0 && <Pill tone="plain">Passed on</Pill>}
+                      <StatusPills t={t} />
                     </td>
                   </tr>
                 ))}
@@ -284,8 +286,12 @@ function TicketView({
   const [text, setText] = useState("");
   const [files, setFiles] = useState<Uploaded[]>([]);
   const [closing, setClosing] = useState(false);
-  const [escalating, setEscalating] = useState(false);
+  const [form, setForm] = useState<"" | "resolve" | "reject" | "reopen" | "escalate">("");
   const [err, setErr] = useState("");
+  const resolve = useMutation(api.tickets.resolve);
+  const reject = useMutation(api.tickets.reject);
+  const reopen = useMutation(api.tickets.reopen);
+  const escalate = useMutation(api.tickets.escalate);
 
   if (data === undefined) return <Empty>Loading…</Empty>;
   if (data === null) {
@@ -315,7 +321,9 @@ function TicketView({
       </button>
       <div className="bar">
         <div>
-          <div className="muted small mono">{t.no}</div>
+          <div className="muted small mono">
+            {t.no} · {t.familyName}
+          </div>
           <h1>{t.subject}</h1>
           <p className="muted">
             {TEAM_LABEL[t.fromTeam]} → {TEAM_LABEL[t.toTeam]} · {t.category}
@@ -323,15 +331,8 @@ function TicketView({
           </p>
         </div>
         <div className="pills">
-          {t.status === "closed" ? (
-            <Pill tone="plain">Closed</Pill>
-          ) : (
-            <Pill tone={t.waitingOn === "handler" ? "wait" : "ok"}>
-              Waiting on {t.waitingOn === "handler" ? TEAM_LABEL[t.toTeam] : TEAM_LABEL[t.fromTeam]}
-            </Pill>
-          )}
-          {t.overdue && <Pill tone="bad">Overdue</Pill>}
-          {t.escalated && <Pill tone="p0">Escalated</Pill>}
+          <PriorityPill p={t.priority} always />
+          <StatusPills t={t} />
         </div>
       </div>
 
@@ -414,27 +415,77 @@ function TicketView({
                 </p>
               </>
             )}
-            {t.escalationReason && (
-              <>
-                <h3>Escalated</h3>
-                <p className="late">{t.escalationReason}</p>
-              </>
-            )}
-            <h3>Case details</h3>
-            {t.details.length ? (
+            <h3>Priority</h3>
+            <PriorityEditor id={id} value={t.priority} canEdit={me.canSetPriority} />
+            {t.status !== "closed" && (
               <dl className="details">
-                {t.details.map((d, i) => (
-                  <div key={i}>
-                    <dt>{d.label}</dt>
-                    <dd>{d.value}</dd>
+                <div>
+                  <dt>Acknowledge by</dt>
+                  <dd className={!t.acknowledgedAt && t.ackDue && Date.now() > t.ackDue ? "late" : ""}>
+                    {t.ackDue ? fmtTime(t.ackDue) : "—"}
+                    {t.acknowledgedAt && <span className="muted"> · done {fmtTime(t.acknowledgedAt)}</span>}
+                  </dd>
+                </div>
+                <div>
+                  <dt>First action by</dt>
+                  <dd className={!t.firstActionAt && t.firstActionDue && Date.now() > t.firstActionDue ? "late" : ""}>
+                    {t.firstActionDue ? fmtTime(t.firstActionDue) : "—"}
+                    {t.firstActionAt && <span className="muted"> · done {fmtTime(t.firstActionAt)}</span>}
+                  </dd>
+                </div>
+              </dl>
+            )}
+            <h3>Deadline</h3>
+            <DeadlineEditor id={id} value={t.deadline} late={t.overdue} canEdit={me.canSetDeadline} />
+            <h3>Escalation</h3>
+            <p className={t.level > 1 ? "late" : ""}>
+              {t.level === 1 ? "L1: with the team" : t.level === 2 ? `L2: with the ${TEAM_LABEL[t.toTeam]} admin` : "L3: with Leadership"}
+              {t.escalationReason && <span className="muted"> · {t.escalationReason}</span>}
+            </p>
+            <ExternalEditor id={id} value={t.externalWait} canEdit={me.canMarkExternal} />
+            <h3>Case</h3>
+            {CASE_FIELDS.some((f) => t.case[f.key]) ? (
+              <dl className="details">
+                {CASE_FIELDS.filter((f) => t.case[f.key]).map((f) => (
+                  <div key={f.key}>
+                    <dt>{f.label}</dt>
+                    <dd className={f.key === "amount" ? "" : "mono"}>{f.key === "amount" ? `₹${Number(t.case.amount).toLocaleString("en-IN")}` : t.case[f.key]}</dd>
                   </div>
                 ))}
               </dl>
             ) : (
-              <p className="muted small">None given.</p>
+              <p className="muted small">No case identifiers given.</p>
             )}
-            <h3>Deadline</h3>
-            <p className={t.overdue ? "late" : ""}>{fmtDeadline(t.deadline)}</p>
+            {t.details.length > 0 && (
+              <>
+                <h3>Other details</h3>
+                <dl className="details">
+                  {t.details.map((d, i) => (
+                    <div key={i}>
+                      <dt>{d.label}</dt>
+                      <dd>{d.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </>
+            )}
+            {t.resolution && (
+              <>
+                <h3>Resolution</h3>
+                <dl className="details">
+                  {t.resolution.evidence.map((e) => (
+                    <div key={e.label}>
+                      <dt>{e.label}</dt>
+                      <dd>{e.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="muted small">
+                  {t.resolution.note && `${t.resolution.note} · `}Marked resolved{t.resolvedByName ? ` by ${t.resolvedByName}` : ""}
+                  {t.resolvedAt ? ` on ${fmtTime(t.resolvedAt)}` : ""}
+                </p>
+              </>
+            )}
             {t.rating && (
               <>
                 <h3>Rating</h3>
@@ -451,11 +502,20 @@ function TicketView({
               {linked.map((l) => (
                 <button key={l._id} className="row" onClick={() => onOpen(l._id)}>
                   <span>
-                    <span className="mono small">{l.no}</span> {l.relation === "parent" ? "Passed on from" : "Passed on to"}{" "}
-                    {l.relation === "parent" ? TEAM_LABEL[l.fromTeam] : TEAM_LABEL[l.toTeam]}: {l.subject}
+                    <span className="mono small">{l.no}</span>{" "}
+                    {l.relation === "parent"
+                      ? `Passed on from ${TEAM_LABEL[l.fromTeam]}`
+                      : l.relation === "child"
+                        ? `Passed on to ${TEAM_LABEL[l.toTeam]}`
+                        : l.relation === "duplicate_of"
+                          ? "Same case as"
+                          : "Same case, raised later"}
+                    : {l.subject}
                   </span>
                   <span className="pills">
-                    <Pill tone={l.status === "closed" ? "plain" : "wait"}>{l.status === "closed" ? "Closed" : "Open"}</Pill>
+                    <Pill tone={l.status === "closed" ? "plain" : l.status === "resolved" ? "ok" : "wait"}>
+                      {l.status === "closed" ? "Closed" : l.status === "resolved" ? "Resolved" : "Open"}
+                    </Pill>
                   </span>
                 </button>
               ))}
@@ -505,25 +565,63 @@ function TicketView({
                 </button>
                 {me.canPassOn && (
                   <button className="btn" onClick={() => onPassOn(id)}>
-                    Pass on to {me.passOnTo.join(" or ")}
+                    {me.passOnTo.length === 1 ? `Pass on to ${me.passOnTo[0]}` : "Pass on to another team"}
                   </button>
+                )}
+                {me.canResolve && (
+                  <button className="btn" onClick={() => setForm("resolve")}>
+                    Mark resolved
+                  </button>
+                )}
+                {me.canConfirm && (
+                  <>
+                    <button className="btn primary" onClick={() => setClosing(true)}>
+                      Confirm and close
+                    </button>
+                    <button className="btn" onClick={() => setForm("reject")}>
+                      Not resolved
+                    </button>
+                  </>
                 )}
                 {me.canClose && (
-                  <button className="btn" onClick={() => setClosing(true)}>
-                    Close ticket
+                  <button className="btn ghost" onClick={() => setClosing(true)}>
+                    Close without a resolution
                   </button>
                 )}
-                {me.canEscalate && (
-                  <button className="btn danger" onClick={() => setEscalating(true)}>
-                    Escalate
+                {me.escalateTo && (
+                  <button className="btn danger" onClick={() => setForm("escalate")}>
+                    Escalate to L{me.escalateTo}
                   </button>
                 )}
               </div>
             </div>
           )}
-          {closing && <CloseForm id={id} onDone={() => setClosing(false)} />}
-          {escalating && <EscalateForm id={id} onDone={() => setEscalating(false)} />}
-          {t.status === "open" && !me.canReply && <p className="muted small">You can read this ticket; only the two teams on it can reply.</p>}
+          {me.canReopen && (
+            <div className="actions start">
+              <button className="btn" onClick={() => setForm("reopen")}>
+                Reopen
+              </button>
+            </div>
+          )}
+          {closing && <CloseForm id={id} confirming={t.status === "resolved"} onDone={() => setClosing(false)} />}
+          {form === "resolve" && <ResolveForm id={id} labels={me.evidence} family={t.familyName} onSubmit={resolve} onDone={() => setForm("")} />}
+          {form === "reject" && (
+            <ReasonForm title="Not resolved" label="What is still wrong?" button="Send it back" onSubmit={(reason) => reject({ id, reason })} onDone={() => setForm("")} />
+          )}
+          {form === "reopen" && (
+            <ReasonForm title="Reopen this ticket" label="Why does it need reopening?" button="Reopen" onSubmit={(reason) => reopen({ id, reason })} onDone={() => setForm("")} />
+          )}
+          {form === "escalate" && (
+            <ReasonForm
+              title={`Escalate to L${me.escalateTo}`}
+              note={me.escalateTo === 2 ? `${TEAM_LABEL[t.toTeam]}'s admin is told, with your reason.` : "The vertical's Leadership admin and the super admins are told, with your reason."}
+              label="Why are you escalating?"
+              button="Escalate"
+              onSubmit={(reason) => escalate({ id, reason })}
+              onDone={() => setForm("")}
+            />
+          )}
+          {t.status !== "closed" && !me.canReply && <p className="muted small">You can read this ticket; only the two teams on it can reply.</p>}
         </div>
       </div>
     </section>
@@ -578,33 +676,252 @@ function Score({ label, value, onChange }: { label: string; value: number | null
   );
 }
 
-function EscalateForm({ id, onDone }: { id: Id<"tickets">; onDone: () => void }) {
-  const escalate = useMutation(api.tickets.escalate);
+function PriorityPill({ p, always }: { p: Priority; always?: boolean }) {
+  if (p === "P2" && !always) return null;
+  return <Pill tone={p === "P0" ? "p0" : p === "P1" ? "bad" : "plain"}>{p}</Pill>;
+}
+
+type Summary = {
+  status: Status;
+  waitingOn: "handler" | "raiser";
+  toTeam: TicketTeam;
+  fromTeam: TicketTeam;
+  overdue: boolean;
+  ackLate: boolean;
+  level: number;
+  externalWait: string | null;
+  openChildren: number;
+  duplicate: boolean;
+  reopenCount: number;
+  rating: { tat: number; quality: number } | null;
+};
+function StatusPills({ t }: { t: Summary }) {
+  return (
+    <>
+      {t.status === "closed" ? (
+        <>
+          <Pill tone="plain">Closed</Pill>
+          {t.rating && (
+            <span className="small muted">
+              TAT {t.rating.tat}/5 · Q {t.rating.quality}/5
+            </span>
+          )}
+        </>
+      ) : t.status === "resolved" ? (
+        <Pill tone="ok">Resolved: {TEAM_LABEL[t.fromTeam]} to confirm</Pill>
+      ) : (
+        <Pill tone={t.waitingOn === "handler" ? "wait" : "ok"}>Waiting on {t.waitingOn === "handler" ? TEAM_LABEL[t.toTeam] : TEAM_LABEL[t.fromTeam]}</Pill>
+      )}
+      {t.ackLate && <Pill tone="bad">Not acknowledged</Pill>}
+      {t.overdue && <Pill tone="bad">Overdue</Pill>}
+      {t.level > 1 && t.status !== "closed" && <Pill tone="p0">L{t.level}</Pill>}
+      {t.externalWait && t.status === "open" && <Pill tone="wait">L4: {t.externalWait}</Pill>}
+      {t.openChildren > 0 && <Pill tone="plain">Passed on</Pill>}
+      {t.duplicate && <Pill tone="plain">Same case</Pill>}
+      {t.reopenCount > 0 && <Pill tone="plain">Reopened</Pill>}
+    </>
+  );
+}
+
+function PriorityEditor({ id, value, canEdit }: { id: Id<"tickets">; value: Priority; canEdit: boolean }) {
+  const options = useQuery(api.tickets.options, canEdit ? {} : "skip");
+  const setPriority = useMutation(api.tickets.setPriority);
+  const [next, setNext] = useState<Priority | "">("");
+  const [reason, setReason] = useState("");
+  const [err, setErr] = useState("");
+  if (!canEdit) return <p>{value}</p>;
+  return (
+    <div className="stack-sm">
+      <div className="assign">
+        <select aria-label="Priority" value={next || value} onChange={(e) => setNext(e.target.value === value ? "" : (e.target.value as Priority))}>
+          {(options?.priorities ?? []).map((p) => (
+            <option key={p.key} value={p.key}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      {next && (
+        <>
+          <input aria-label="Reason" placeholder="Why does the priority change?" value={reason} onChange={(e) => setReason(e.target.value)} />
+          {err && <div className="alert">{err}</div>}
+          <div className="actions start">
+            <button
+              className="btn primary"
+              disabled={!reason.trim()}
+              onClick={async () => {
+                try {
+                  await setPriority({ id, priority: next, reason });
+                  setNext("");
+                  setReason("");
+                } catch (e) {
+                  setErr(errText(e));
+                }
+              }}
+            >
+              Change to {next}
+            </button>
+            <button className="btn ghost" onClick={() => (setNext(""), setErr(""))}>
+              Cancel
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function DeadlineEditor({ id, value, late, canEdit }: { id: Id<"tickets">; value: number; late: boolean; canEdit: boolean }) {
+  const setDeadline = useMutation(api.tickets.setDeadline);
+  const [editing, setEditing] = useState(false);
+  const [day, setDay] = useState(isoDay(value));
+  const [time, setTime] = useState(new Date(value + 5.5 * 3600_000).toISOString().slice(11, 16));
   const [reason, setReason] = useState("");
   const [err, setErr] = useState("");
   return (
+    <div className="stack-sm">
+      <p className={late ? "late" : ""}>
+        {fmtDeadline(value)}{" "}
+        {canEdit && !editing && (
+          <button className="btn ghost small" onClick={() => setEditing(true)}>
+            Change
+          </button>
+        )}
+      </p>
+      {editing && (
+        <>
+          <div className="actions start">
+            <input type="date" aria-label="New due date" value={day} min={isoDay(Date.now())} onChange={(e) => setDay(e.target.value)} />
+            <input type="time" aria-label="New due time" value={time} step={900} onChange={(e) => setTime(e.target.value)} />
+          </div>
+          <input aria-label="Reason" placeholder="Why does the deadline change? (shown in the thread)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          {err && <div className="alert">{err}</div>}
+          <div className="actions start">
+            <button
+              className="btn primary"
+              disabled={!reason.trim()}
+              onClick={async () => {
+                try {
+                  await setDeadline({ id, deadline: atIst(day, time || "23:59"), reason });
+                  setEditing(false);
+                  setReason("");
+                } catch (e) {
+                  setErr(errText(e));
+                }
+              }}
+            >
+              Save deadline
+            </button>
+            <button className="btn ghost" onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** L4: a bank or vendor must act. */
+function ExternalEditor({ id, value, canEdit }: { id: Id<"tickets">; value: string | null; canEdit: boolean }) {
+  const mark = useMutation(api.tickets.external);
+  const [editing, setEditing] = useState(false);
+  const [party, setParty] = useState("");
+  const [err, setErr] = useState("");
+  const save = async (p: string) => {
+    try {
+      await mark({ id, party: p });
+      setEditing(false);
+      setParty("");
+    } catch (e) {
+      setErr(errText(e));
+    }
+  };
+  return (
+    <div className="stack-sm">
+      {value ? (
+        <p>
+          L4: waiting on <strong>{value}</strong>{" "}
+          {canEdit && (
+            <button className="btn ghost small" onClick={() => void save("")}>
+              Clear
+            </button>
+          )}
+        </p>
+      ) : (
+        canEdit &&
+        !editing && (
+          <div>
+            <button className="btn ghost small" onClick={() => setEditing(true)}>
+              Waiting on a bank or vendor (L4)
+            </button>
+          </div>
+        )
+      )}
+      {editing && (
+        <div className="actions start">
+          <input aria-label="Bank or vendor" placeholder="e.g. Bank of Maharashtra CPC" value={party} onChange={(e) => setParty(e.target.value)} />
+          <button className="btn primary" disabled={!party.trim()} onClick={() => void save(party)}>
+            Mark L4
+          </button>
+          <button className="btn ghost" onClick={() => setEditing(false)}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {err && <div className="alert">{err}</div>}
+    </div>
+  );
+}
+
+function ResolveForm({
+  id,
+  labels,
+  family,
+  onSubmit,
+  onDone,
+}: {
+  id: Id<"tickets">;
+  labels: string[];
+  family: string;
+  onSubmit: (a: { id: Id<"tickets">; evidence: { label: string; value: string }[]; note?: string }) => Promise<unknown>;
+  onDone: () => void;
+}) {
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [note, setNote] = useState("");
+  const [err, setErr] = useState("");
+  const ready = labels.every((l) => values[l]?.trim());
+  return (
     <div className="card stack-sm rate">
-      <h3>Escalate this ticket</h3>
-      <p className="muted small">Shivankur Ghosh and Adityaman Patra are notified, with your reason. A ticket is escalated once.</p>
+      <h3>Mark resolved</h3>
+      <p className="muted small">
+        {family}: give the evidence below. The raiser then confirms and closes it, or sends it back.
+      </p>
+      {labels.map((l) => (
+        <label key={l}>
+          {l}
+          <input value={values[l] ?? ""} onChange={(e) => setValues({ ...values, [l]: e.target.value })} />
+        </label>
+      ))}
       <label>
-        Why are you escalating?
-        <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Partner payout blocked for a week" />
+        Note (optional)
+        <input value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       {err && <div className="alert">{err}</div>}
       <div className="actions start">
         <button
           className="btn primary"
-          disabled={!reason.trim()}
+          disabled={!ready}
           onClick={async () => {
             try {
-              await escalate({ id, reason });
+              await onSubmit({ id, evidence: labels.map((label) => ({ label, value: values[label] ?? "" })), note: note || undefined });
               onDone();
             } catch (e) {
               setErr(errText(e));
             }
           }}
         >
-          Escalate
+          Mark resolved
         </button>
         <button className="btn ghost" onClick={onDone}>
           Cancel
@@ -614,7 +931,56 @@ function EscalateForm({ id, onDone }: { id: Id<"tickets">; onDone: () => void })
   );
 }
 
-function CloseForm({ id, onDone }: { id: Id<"tickets">; onDone: () => void }) {
+function ReasonForm({
+  title,
+  note,
+  label,
+  button,
+  onSubmit,
+  onDone,
+}: {
+  title: string;
+  note?: string;
+  label: string;
+  button: string;
+  onSubmit: (reason: string) => Promise<unknown>;
+  onDone: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [err, setErr] = useState("");
+  return (
+    <div className="card stack-sm rate">
+      <h3>{title}</h3>
+      {note && <p className="muted small">{note}</p>}
+      <label>
+        {label}
+        <input value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      {err && <div className="alert">{err}</div>}
+      <div className="actions start">
+        <button
+          className="btn primary"
+          disabled={!reason.trim()}
+          onClick={async () => {
+            try {
+              await onSubmit(reason);
+              onDone();
+            } catch (e) {
+              setErr(errText(e));
+            }
+          }}
+        >
+          {button}
+        </button>
+        <button className="btn ghost" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CloseForm({ id, confirming, onDone }: { id: Id<"tickets">; confirming?: boolean; onDone: () => void }) {
   const close = useMutation(api.tickets.close);
   const [tat, setTat] = useState<number | null>(null);
   const [quality, setQuality] = useState<number | null>(null);
@@ -622,8 +988,8 @@ function CloseForm({ id, onDone }: { id: Id<"tickets">; onDone: () => void }) {
   const [err, setErr] = useState("");
   return (
     <div className="card stack-sm rate">
-      <h3>Close and rate how it was handled</h3>
-      <p className="muted small">0 is worst, 5 is best. Only you can close this ticket.</p>
+      <h3>{confirming ? "Confirm it's resolved, and rate how it was handled" : "Close and rate how it was handled"}</h3>
+      <p className="muted small">0 is worst, 5 is best. Only you can close this ticket; a rating of 2 or less alerts the team's Leadership admin.</p>
       <Score label="Turnaround time (TAT)" value={tat} onChange={setTat} />
       <Score label="Quality of resolution" value={quality} onChange={setQuality} />
       <label>
@@ -666,60 +1032,93 @@ function RaiseForm({ parentId, onDone }: { parentId?: Id<"tickets">; onDone: (id
   const [from, setFrom] = useState<TicketTeam | "">("");
   const [to, setTo] = useState<TicketTeam | "">("");
   const [category, setCategory] = useState("");
+  const [family, setFamily] = useState("");
   const [otherText, setOtherText] = useState("");
   const [caseType, setCaseType] = useState<"" | "mis" | "spot">("");
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
+  const [kase, setKase] = useState<Partial<Record<CaseField, string>>>({});
   const [checked, setChecked] = useState<Record<string, string>>({});
   const [extra, setExtra] = useState<{ label: string; value: string }[]>([]);
+  const [priority, setPriority] = useState<Priority>("P2");
   const [deadline, setDeadline] = useState(isoDay(Date.now() + 2 * 86_400_000));
   const [deadlineTime, setDeadlineTime] = useState("18:00");
+  const [raiseAnyway, setRaiseAnyway] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // Passing on: start from the CRM ticket's subject and details.
+  // Passing on: start from the ticket's subject, case and details.
   useEffect(() => {
     if (!parent) return;
     setSubject(parent.ticket.subject);
+    setKase(parent.ticket.case);
     setChecked(Object.fromEntries(parent.ticket.details.filter((d) => DETAIL_CHECKLIST.includes(d.label)).map((d) => [d.label, d.value])));
     setExtra(parent.ticket.details.filter((d) => !DETAIL_CHECKLIST.includes(d.label)));
     setDescription(parent.ticket.description);
+    setPriority(parent.ticket.priority);
     setFrom(parent.ticket.toTeam);
   }, [parent?.ticket._id]);
 
-  const fromOpts = options ?? [];
+  const fromOpts = options?.teams ?? [];
+  const holidays = options?.holidays ?? [];
   const fromTeam = from || (fromOpts.length === 1 ? fromOpts[0].from : "");
-  // Passing on offers only the teams this ticket may go to next (e.g. a DSA ticket goes from CRM to Payouts).
+  // Passing on offers only the teams this ticket may go to next.
   const passTo = parent?.me.passOnTo;
   const toOpts = (fromOpts.find((o) => o.from === fromTeam)?.to ?? []).filter((o) => !passTo || passTo.includes(o.label));
   const toTeam = to || (toOpts.length === 1 ? toOpts[0].to : "");
   const cats = useMemo(() => toOpts.find((o) => o.to === toTeam)?.categories ?? [], [toOpts, toTeam]);
   const cat = cats.find((c) => c.key === category);
+  const needs = cat?.needs ?? [];
+  const families = options?.families ?? [];
+  const groups = families.map((f) => ({ f, cats: cats.filter((c) => c.family === f.code) })).filter((g) => g.cats.length);
+  const earliest = toTeam && category ? minDeadline(Date.now(), toTeam as TicketTeam, category, holidays) : Date.now();
+  const days = cat?.minDays ?? 0;
+
   useEffect(() => {
-    if (cat && "caseType" in cat && cat.caseType) setCaseType(cat.caseType);
-  }, [cat?.key]);
+    if (cat?.caseType) setCaseType(cat.caseType);
+    // Move the deadline up to the team's minimum when the query type needs more time.
+    if (cat && atIst(deadline, deadlineTime || "23:59") < earliest) {
+      setDeadline(isoDay(earliest));
+      setDeadlineTime(new Date(earliest + 5.5 * 3600_000).toISOString().slice(11, 16));
+    }
+  }, [cat?.key, toTeam]);
+
+  // Open tickets about the same case or invoice, checked a moment after typing stops.
+  const caseKey = JSON.stringify({ lan: kase.lan, bank: kase.bank, dsaCode: kase.dsaCode, invoiceNo: kase.invoiceNo });
+  const [checkKey, setCheckKey] = useState(caseKey);
+  useEffect(() => {
+    const t = setTimeout(() => setCheckKey(caseKey), 400);
+    return () => clearTimeout(t);
+  }, [caseKey]);
+  const k = JSON.parse(checkKey) as Partial<Record<CaseField, string>>;
+  const checkable = !!((k.lan?.trim() && k.bank?.trim() && k.dsaCode?.trim()) || k.invoiceNo?.trim());
+  const similarAll = useQuery(api.tickets.similar, checkable ? k : "skip");
+  const similar = (similarAll ?? []).filter((x) => x._id !== parentId);
+  useEffect(() => setRaiseAnyway(false), [checkKey]);
 
   async function submit() {
     setErr("");
     if (!fromTeam || !toTeam) return setErr("Choose who the ticket is to.");
     if (!category) return setErr("Choose a query type.");
+    if (similar.length && !raiseAnyway) return setErr("An open ticket matches this case. Open it and add to it, or tick “Raise anyway”.");
     setBusy(true);
     try {
-      const details = [
-        ...DETAIL_CHECKLIST.filter((l) => l in checked).map((l) => ({ label: l, value: checked[l] })),
-        ...extra,
-      ];
+      const details = [...DETAIL_CHECKLIST.filter((l) => l in checked).map((l) => ({ label: l, value: checked[l] })), ...extra];
       const id = await create({
         fromTeam: fromTeam as TicketTeam,
         toTeam: toTeam as TicketTeam,
         category,
+        family: category === "other" ? family : undefined,
         otherText: category === "other" ? otherText : undefined,
         caseType: caseType || undefined,
         subject,
         description,
         details,
+        case: kase,
+        priority,
         deadline: atIst(deadline, deadlineTime || "23:59"),
         parentId,
+        duplicateOf: similar.length && raiseAnyway ? similar[0]._id : undefined,
       });
       onDone(id);
     } catch (e) {
@@ -776,27 +1175,48 @@ function RaiseForm({ parentId, onDone }: { parentId?: Id<"tickets">; onDone: (id
             Query type
             <select value={category} onChange={(e) => setCategory(e.target.value)} disabled={!toTeam}>
               <option value="">Choose…</option>
-              {cats.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.label}
+              {groups.map((g) => (
+                <optgroup key={g.f.code} label={`${g.f.code} ${g.f.label}`}>
+                  {g.cats.map((c) => (
+                    <option key={c.key} value={c.key}>
+                      {c.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+              {cats.some((c) => c.key === "other") && <option value="other">Other (describe the issue)</option>}
+            </select>
+          </label>
+          <label>
+            Priority
+            <select value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
+              {(options?.priorities ?? []).map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label}
                 </option>
               ))}
             </select>
           </label>
-          <label>
-            Case type
-            <select value={caseType} onChange={(e) => setCaseType(e.target.value as "" | "mis" | "spot")}>
-              <option value="">Not needed</option>
-              <option value="mis">MIS</option>
-              <option value="spot">Spot</option>
-            </select>
-          </label>
         </div>
+        <p className="muted small">{options?.priorities.find((p) => p.key === priority)?.text}</p>
         {category === "other" && (
-          <label>
-            Describe the issue
-            <input value={otherText} onChange={(e) => setOtherText(e.target.value)} placeholder="What is this query about?" />
-          </label>
+          <div className="grid2">
+            <label>
+              Which area?
+              <select value={family} onChange={(e) => setFamily(e.target.value)}>
+                <option value="">Choose…</option>
+                {families.map((f) => (
+                  <option key={f.code} value={f.code}>
+                    {f.code} {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Describe the issue
+              <input value={otherText} onChange={(e) => setOtherText(e.target.value)} placeholder="What is this query about?" />
+            </label>
+          </div>
         )}
         <label>
           Subject
@@ -809,8 +1229,61 @@ function RaiseForm({ parentId, onDone }: { parentId?: Id<"tickets">; onDone: (id
       </div>
 
       <div className="card stack-sm">
-        <h3>Case details</h3>
-        <p className="muted small">Tick what you are giving, then fill it in. Add anything else below.</p>
+        <h3>Case</h3>
+        <p className="muted small">
+          {needs.length
+            ? `This query type needs: ${CASE_FIELDS.filter((f) => needs.includes(f.key)).map((f) => f.label).join(", ")}.`
+            : "Give what you have: it links tickets about the same case."}
+        </p>
+        <div className="grid2">
+          {CASE_FIELDS.map((f) => (
+            <label key={f.key}>
+              {f.label}
+              {needs.includes(f.key) ? " *" : ""}
+              <input
+                type={f.key === "caseDate" ? "date" : "text"}
+                inputMode={f.key === "amount" ? "decimal" : undefined}
+                value={kase[f.key] ?? ""}
+                max={f.key === "caseDate" ? isoDay(Date.now()) : undefined}
+                onChange={(e) => setKase({ ...kase, [f.key]: e.target.value })}
+              />
+            </label>
+          ))}
+          <label>
+            Case type
+            <select value={caseType} onChange={(e) => setCaseType(e.target.value as "" | "mis" | "spot")}>
+              <option value="">Not needed</option>
+              <option value="mis">MIS</option>
+              <option value="spot">Spot</option>
+            </select>
+          </label>
+        </div>
+        {similar.length > 0 && (
+          <div className="alert stack-sm">
+            <strong>
+              {similar.length === 1 ? "An open ticket is" : `${similar.length} open tickets are`} about the same case. Add to it rather than raising another.
+            </strong>
+            {similar.map((x) => (
+              <div key={x._id} className="actions start">
+                <span>
+                  <span className="mono">{x.no}</span> {TEAM_LABEL[x.fromTeam]} → {TEAM_LABEL[x.toTeam]}: {x.subject}
+                </span>
+                {x.canOpen ? (
+                  <button className="btn small" onClick={() => onDone(x._id)}>
+                    Open it
+                  </button>
+                ) : (
+                  <span className="muted small">(not on your team's list)</span>
+                )}
+              </div>
+            ))}
+            <label className="check">
+              <input type="checkbox" checked={raiseAnyway} onChange={(e) => setRaiseAnyway(e.target.checked)} />
+              Raise anyway, linked to {similar[0].no}, so the case is counted once
+            </label>
+          </div>
+        )}
+        <h3>Other details</h3>
         {DETAIL_CHECKLIST.map((label) => (
           <div key={label} className="detail-row">
             <label className="check">
@@ -859,13 +1332,17 @@ function RaiseForm({ parentId, onDone }: { parentId?: Id<"tickets">; onDone: (id
 
       <div className="card stack-sm">
         <div className="deadline">
-          <span>Answer needed by (date and time, India time)</span>
+          <span>Resolve by (date and time, India time)</span>
           <div className="actions start">
-            <input type="date" aria-label="Due date" value={deadline} min={isoDay(Date.now())} onChange={(e) => setDeadline(e.target.value)} />
+            <input type="date" aria-label="Due date" value={deadline} min={isoDay(earliest)} onChange={(e) => setDeadline(e.target.value)} />
             <input type="time" aria-label="Due time" value={deadlineTime} step={900} onChange={(e) => setDeadlineTime(e.target.value)} />
           </div>
         </div>
-        <p className="muted small">If the ticket is still open 3 days after this deadline, Shivankur Ghosh and Adityaman Patra are notified.</p>
+        <p className="muted small">
+          {days > 0 && `${TEAM_LABEL[toTeam as TicketTeam]} needs at least ${days} working day${days === 1 ? "" : "s"} for this: the earliest is ${fmtDeadline(earliest)}. `}
+          Working days are Monday to Saturday, 10 am to 7 pm. One working day past the deadline the ticket goes to the team admin (L2); three, to
+          Leadership (L3).
+        </p>
       </div>
 
       {err && <div className="alert">{err}</div>}
