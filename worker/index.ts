@@ -9,9 +9,10 @@ import { dsaHandlers, refMayView, vhHandlers, vhMayView } from "./dsa";
 import { download, dropUnattached, upload } from "./files";
 import { type Vh, signedInVh } from "./vhAuth";
 import { settingsHandlers } from "./settings";
+import { noticeUnassigned, routingHandlers, weeklySummary } from "./routing";
 import { demoSeed } from "./demoSeed";
 
-const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers, ...settingsHandlers };
+const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers, ...settingsHandlers, ...routingHandlers };
 import { ASSETS } from "./assets.gen";
 import { directorySync, refuse, ticketsExport } from "./directory";
 import { vhDirectorySync } from "./vhDirectory";
@@ -184,6 +185,10 @@ export default {
         if (late) console.log(`Told admins about ${late} ticket(s) not acknowledged in time.`);
         const n = await escalateOverdue(env);
         if (n) console.log(`Escalated ${n} overdue ticket(s).`);
+        const un = await noticeUnassigned(env);
+        if (un) console.log(`Told admins about ${un} ticket(s) still unassigned.`);
+        const wk = await weeklySummary(env);
+        if (wk) console.log(`Sent the weekly summary for ${wk} team(s).`);
         const dropped = await dropUnattached(env);
         if (dropped) console.log(`Dropped ${dropped} file(s) never attached.`);
       })(),

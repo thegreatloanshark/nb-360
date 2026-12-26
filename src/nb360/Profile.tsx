@@ -34,6 +34,7 @@ export function Profile({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             <Identity person={data.person} />
+            <Away />
             <Stats stats={data.stats} />
             <Recent rows={data.recent} onOpen={onClose} />
             <Password />
@@ -296,5 +297,41 @@ function SignOutButton() {
     <button className="btn" onClick={() => void signOut({ redirectUrl: "/" })}>
       Sign out
     </button>
+  );
+}
+
+/** Away: routing skips you, so new tickets go to your team admin's queue until you're back. */
+function Away() {
+  const me = useQuery(api.people.me);
+  const setAway = useMutation(api.routing.setAway);
+  const [note, setNote] = useState("");
+  const [err, setErr] = useState("");
+  if (!me?.access) return null;
+  const away = me.away.away;
+  return (
+    <section className="stack-sm">
+      <h3>Availability</h3>
+      <p className="muted small">
+        {away ? `You're marked away${me.away.note ? `: ${me.away.note}` : ""}. New tickets go to your team admin's queue.` : "You're available. Mark yourself away when you're on leave, so new tickets go to your team admin's queue."}
+      </p>
+      <div className="actions start">
+        {!away && <input aria-label="Away note" placeholder="Note (optional), e.g. On leave till Monday" value={note} onChange={(e) => setNote(e.target.value)} />}
+        <button
+          className="btn"
+          onClick={async () => {
+            setErr("");
+            try {
+              await setAway({ away: !away, note });
+              setNote("");
+            } catch (e) {
+              setErr(errText(e));
+            }
+          }}
+        >
+          {away ? "I'm back" : "Mark me away"}
+        </button>
+      </div>
+      {err && <div className="alert">{err}</div>}
+    </section>
   );
 }

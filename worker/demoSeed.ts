@@ -171,6 +171,16 @@ note("p_anita", "ticket.p0", "P0 NBLT000110 to Payouts from Imran Shaikh: Payout
 note("p_pooja", "ticket.resolved", "NBLT000108 marked resolved by BFA: confirm and close it, or say it isn't fixed", "#tickets:t108", now - 3 * H);
 note("p_vivek", "ticket.overdue", "NBLT000104 is past its deadline", "#tickets:t104", now - 4 * D);
 
+// Phase 2b: CRM routes by VH, Payouts by bank; Imran is away; saved replies for CRM and Payouts.
+out.push("DELETE FROM routing;", "DELETE FROM reply_templates;", "DELETE FROM audit_log;");
+ins("routing", { team: "crm", mode: "vh", rules: JSON.stringify({ DSA00900001: "p_sneha", DSA00900002: "p_imran", DSA00900003: "p_arjun" }), updated_at: now - 5 * D, updated_by: "p_arjun" });
+ins("routing", { team: "payouts", mode: "bank", rules: JSON.stringify({ "hdfc bank": "p_pooja", "axis bank": "p_pooja", "icici bank": "p_deepak" }), updated_at: now - 6 * D, updated_by: "p_deepak" });
+out.push(`UPDATE people SET away = 1, away_note = 'On leave till Monday', away_since = ${now - 1 * D} WHERE id = 'p_imran';`);
+ins("reply_templates", { id: "rt1", team: "crm", title: "Passed to Payouts", body: "Thanks for writing in. We've asked our Payouts team to check this case and will update you here as soon as we hear back.", updated_at: now - 4 * D, updated_by: "p_arjun" });
+ins("reply_templates", { id: "rt2", team: "crm", title: "Need the LAN", body: "Could you share the loan account number (LAN) and the bank for this case? We'll check it as soon as we have them.", updated_at: now - 4 * D, updated_by: "p_arjun" });
+ins("reply_templates", { id: "rt3", team: "payouts", title: "Payout under process", body: "This payout is being processed. We'll share the UTR and credit date here once the bank confirms.", updated_at: now - 6 * D, updated_by: "p_deepak" });
+note("p_arjun", "ticket.queue", "In your queue (Imran Shaikh is away): DSAT000003 from Manoj Tiwari (DSA, Karan Malhotra's)", "#tickets", now - 2 * H);
+
 out.push(`INSERT INTO sync_state (key, value) VALUES ('vh_directory', ${now}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`);
 return out;
 }

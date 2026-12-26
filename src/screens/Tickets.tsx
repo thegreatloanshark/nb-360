@@ -14,7 +14,7 @@ import { Avatar, Empty, Pill, errText, fmtDate, fmtDeadline, fmtTime } from "../
 import { FileList, FilePicker, type FileRef, type Uploaded } from "../shared/files";
 import { INDIA_CITIES } from "../shared/indiaCities";
 
-type View = "inbox" | "raised" | "mine" | "all";
+type View = "inbox" | "raised" | "mine" | "all" | "queue";
 type Sort = "deadline" | "updated" | "created" | "priority";
 type Status = "open" | "resolved" | "closed";
 
@@ -87,6 +87,7 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
   const views: { id: View; label: string; show: boolean }[] = [
     { id: "inbox", label: "To us", show: answers },
     { id: "mine", label: "Assigned to me", show: answers },
+    { id: "queue", label: "Queue", show: counts?.queue != null },
     { id: "raised", label: "Raised by us", show: teams.length > 0 },
     { id: "all", label: "All tickets", show: seeAll },
   ];
@@ -98,6 +99,7 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
           ? [
               { label: "Waiting on my team", value: counts.waitingOnMe, tone: counts.waitingOnMe ? "wait" : "", go: () => setStatus("open") },
               ...(answers ? [{ label: "Assigned to me", value: counts.mine, go: () => (pick(setView)("mine"), setStatus("open")) }] : []),
+              ...(counts.queue != null ? [{ label: "Unassigned, my teams", value: counts.queue, tone: counts.queue ? "wait" : "", go: () => (pick(setView)("queue"), setStatus("open")) }] : []),
               { label: "Resolved, to confirm", value: counts.toConfirm, tone: counts.toConfirm ? "wait" : "", go: () => (pick(setView)("raised"), setStatus("resolved")) },
             ]
           : []),
@@ -350,6 +352,7 @@ function TicketView({
                   {assignable.map((p) => (
                     <option key={p._id} value={p._id}>
                       {p.name}
+                      {p.away ? " (away)" : ""}
                     </option>
                   ))}
                 </select>
@@ -549,6 +552,7 @@ function TicketView({
                 placeholder={me.side === "handler" ? `Reply to ${TEAM_LABEL[t.fromTeam]}` : `Reply to ${TEAM_LABEL[t.toTeam]}`}
                 onChange={(e) => setText(e.target.value)}
               />
+              {me.side === "handler" && <SavedReplies team={t.toTeam} onPick={(body) => setText(text.trim() ? `${text.trimEnd()}\n\n${body}` : body)} />}
               {me.filesEnabled && <FilePicker value={files} onChange={setFiles} />}
               <div className="actions start">
                 <button
@@ -1502,5 +1506,29 @@ function AskDsaForm({ onDone }: { onDone: (id?: Id<"tickets">) => void }) {
         </>
       )}
     </section>
+  );
+}
+
+/** The answering team's saved replies (edited by its admins on the Routing tab): picking one adds it to the reply. */
+function SavedReplies({ team, onPick }: { team: TicketTeam; onPick: (body: string) => void }) {
+  const t = useQuery(api.templates.list, { team });
+  if (!t?.rows.length) return null;
+  return (
+    <select
+      aria-label="Use a saved reply"
+      value=""
+      onChange={(e) => {
+        const row = t.rows.find((r) => r._id === e.target.value);
+        if (row) onPick(row.body);
+      }}
+      style={{ maxWidth: 360 }}
+    >
+      <option value="">Use a saved reply…</option>
+      {t.rows.map((r) => (
+        <option key={r._id} value={r._id}>
+          {r.title}
+        </option>
+      ))}
+    </select>
   );
 }

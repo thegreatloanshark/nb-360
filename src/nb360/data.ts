@@ -31,6 +31,16 @@ export const api = {
   audit: {
     list: { name: "audit.list" } as Fn<"audit.list">,
   },
+  routing: {
+    get: { name: "routing.get" } as Fn<"routing.get">,
+    save: { name: "routing.save" } as Fn<"routing.save">,
+    setAway: { name: "people.setAway" } as Fn<"people.setAway">,
+  },
+  templates: {
+    list: { name: "templates.list" } as Fn<"templates.list">,
+    save: { name: "templates.save" } as Fn<"templates.save">,
+    remove: { name: "templates.delete" } as Fn<"templates.delete">,
+  },
   tickets: {
     list: { name: "tickets.list" } as Fn<"tickets.list">,
     counts: { name: "tickets.counts" } as Fn<"tickets.counts">,

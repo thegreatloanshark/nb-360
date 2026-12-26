@@ -7,6 +7,7 @@ import { api, setTokenGetter, useQuery } from "../../src/nb360/data";
 import { TopNotifications } from "../../src/nb360/TopNotifications";
 import { People } from "../../src/nb360/People";
 import { AuditLog, SettingsScreen } from "../../src/nb360/Admin";
+import { RoutingScreen } from "../../src/nb360/Routing";
 import { Profile } from "../../src/nb360/Profile";
 import { Avatar } from "../../src/shared/ui";
 import { Tickets } from "../../src/screens/Tickets";
@@ -84,10 +85,10 @@ function Root() {
   );
 }
 
-/** Super admins also get People, Settings and the audit log. */
-const PAGES = ["tickets", "people", "settings", "audit"] as const;
+/** Team admins also get Routing; super admins also get People, Settings and the audit log. */
+const PAGES = ["tickets", "routing", "people", "settings", "audit"] as const;
 type Page = (typeof PAGES)[number];
-const PAGE_LABEL: Record<Page, string> = { tickets: "Tickets", people: "People", settings: "Settings", audit: "Audit log" };
+const PAGE_LABEL: Record<Page, string> = { tickets: "Tickets", routing: "Routing", people: "People", settings: "Settings", audit: "Audit log" };
 const pageOf = (): Page => (PAGES as readonly string[]).find((p) => p !== "tickets" && location.hash === `#${p}`) as Page | undefined ?? "tickets";
 
 function App() {
@@ -123,7 +124,8 @@ function App() {
       </Centered>
     );
   }
-  const shown: Page = me.can.superAdmin ? page : "tickets";
+  const allowed: Page[] = PAGES.filter((p) => p === "tickets" || (p === "routing" ? me.adminTeams.length > 0 : me.can.superAdmin));
+  const shown: Page = allowed.includes(page) ? page : "tickets";
   return (
     <div className="app">
       <header className="top">
@@ -141,14 +143,14 @@ function App() {
         </div>
       </header>
       <TopNotifications />
-      {me.can.superAdmin && (
+      {allowed.length > 1 && (
         <nav className="tabs" role="tablist">
-          {PAGES.map((id) => (
+          {allowed.map((id) => (
             <button
               key={id}
               role="tab"
-              aria-selected={page === id}
-              className={page === id ? "tab on" : "tab"}
+              aria-selected={shown === id}
+              className={shown === id ? "tab on" : "tab"}
               onClick={() => (location.hash = id)}
             >
               {PAGE_LABEL[id]}
@@ -157,7 +159,9 @@ function App() {
         </nav>
       )}
       <main>
-        {shown === "people" ? (
+        {shown === "routing" ? (
+          <RoutingScreen first={me.adminTeams[0]} />
+        ) : shown === "people" ? (
           <People />
         ) : shown === "settings" ? (
           <SettingsScreen />
