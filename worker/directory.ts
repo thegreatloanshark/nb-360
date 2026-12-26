@@ -6,7 +6,7 @@
  * Clerk invite. Replies {ok, count, added, updated, deactivated, invited}.
  */
 import { type Env, UserError, sendInvite, INVITE_DAYS } from "./api";
-import { PARTNER_CRM_LABEL, TEAM_LABEL, categoryLabel, ticketName, type TicketTeam } from "../src/nb360/ticketRules";
+import { PARTNER_CRM_LABEL, TEAM_LABEL, categoryLabel, categoryOf, ticketName, type TicketTeam } from "../src/nb360/ticketRules";
 
 export const DEPARTMENTS = ["crm", "banking_alliance", "collections", "payouts", "branding", "program_management", "bfa", "city_ops"];
 const OWNER = "shivankur.ghosh@nobroker.in";
@@ -153,12 +153,16 @@ export async function ticketsExport(req: Request, env: Env): Promise<Response> {
     escalation_reason: string | null; raiser_name: string | null; raiser_email: string | null; assignee_name: string | null;
     parent_number: number | null; dsa_name: string | null; dsa_firm: string | null; dsa_mobile: string | null;
     dsa_email: string | null; dsa_code: string | null; dsa_city: string | null; vh_name: string | null;
+    family: string | null; priority: string; esc_level: number; external_wait: string | null; ack_due: number | null;
+    acknowledged_at: number | null; first_action_due: number | null; first_action_at: number | null; case_lan: string | null;
+    case_bank: string | null; case_invoice_no: string | null; case_amount: number | null; case_date: string | null;
+    duplicate_number: number | null; resolved_at: number | null; resolution: string | null; reopen_count: number;
   };
   const rows = (
     await env.DB.prepare(
-      `SELECT t.*, r.name AS raiser_name, r.email AS raiser_email, a.name AS assignee_name, p.number AS parent_number, v.name AS vh_name
+      `SELECT t.*, r.name AS raiser_name, r.email AS raiser_email, a.name AS assignee_name, p.number AS parent_number, v.name AS vh_name, d.number AS duplicate_number
        FROM tickets t LEFT JOIN people r ON r.id = t.raised_by LEFT JOIN people a ON a.id = t.assignee_id
-       LEFT JOIN tickets p ON p.id = t.parent_id LEFT JOIN vhs v ON v.dsa_code = t.vh_code ORDER BY t.created_at LIMIT 10000`,
+       LEFT JOIN tickets p ON p.id = t.parent_id LEFT JOIN tickets d ON d.id = t.duplicate_of LEFT JOIN vhs v ON v.dsa_code = t.vh_code ORDER BY t.created_at LIMIT 10000`,
     ).all<R>()
   ).results;
   const base = env.APP_URL ?? new URL(req.url).origin;
@@ -168,6 +172,11 @@ export async function ticketsExport(req: Request, env: Env): Promise<Response> {
       details = JSON.parse(t.details);
     } catch {}
     const open = t.status === "open";
+    let evidence = "";
+    try {
+      const r = t.resolution ? (JSON.parse(t.resolution) as { evidence: { label: string; value: string }[]; note: string }) : null;
+      evidence = r ? [...r.evidence.map((e) => `${e.label}: ${e.value}`), r.note].filter(Boolean).join("\n") : "";
+    } catch {}
     return {
       tab: t.number < 0 ? "dsa" : "internal",
       ticketId: ticketName(t),
@@ -188,7 +197,7 @@ export async function ticketsExport(req: Request, env: Env): Promise<Response> {
       details: details.filter((d) => d.label !== PARTNER_CRM_LABEL).map((d) => `${d.label}: ${d.value}`).join("\n"),
       linkedTo: t.parent_number !== null ? ticketName({ number: t.parent_number }) : "",
       deadline: t.deadline,
-      status: open ? "Open" : "Closed",
+      status: open ? "Open" : t.status === "resolved" ? "Resolved (to confirm)" : "Closed",
       waitingOn: open ? (t.waiting_on === "handler" ? (t.to_team === "dsa" ? "DSA / VH" : TEAM_LABEL[t.to_team]) : t.from_team === "dsa" ? "DSA / VH" : "Raiser") : "",
       assignee: t.assignee_name ?? "",
       overdue: open && t.deadline < Date.now() ? "Yes" : "",
@@ -200,6 +209,24 @@ export async function ticketsExport(req: Request, env: Env): Promise<Response> {
       feedback: t.rating_comment ?? "",
       lastActivityAt: t.last_activity_at,
       link: `${base}/#tickets:${t.id}`,
+      family: t.family ?? categoryOf(t.from_team, t.to_team, t.category)?.family ?? "",
+      priority: t.priority,
+      escalationLevel: t.esc_level,
+      externalWait: t.external_wait ?? "",
+      ackDue: t.ack_due,
+      acknowledgedAt: t.acknowledged_at,
+      firstActionDue: t.first_action_due,
+      firstActionAt: t.first_action_at,
+      lan: t.case_lan ?? "",
+      bank: t.case_bank ?? "",
+      dsaCode: t.dsa_code ?? "",
+      invoiceNo: t.case_invoice_no ?? "",
+      amount: t.case_amount,
+      caseDate: t.case_date ?? "",
+      duplicateOf: t.duplicate_number !== null ? ticketName({ number: t.duplicate_number }) : "",
+      resolvedAt: t.resolved_at,
+      resolution: evidence,
+      reopenCount: t.reopen_count,
     };
   });
   return json({ ok: true, count: tickets.length, tickets });

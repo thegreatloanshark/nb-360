@@ -36,6 +36,13 @@ export const api = {
     escalate: { name: "tickets.escalate" } as Fn<"tickets.escalate">,
     askDsa: { name: "tickets.askDsa" } as Fn<"tickets.askDsa">,
     vhs: { name: "tickets.vhs" } as Fn<"tickets.vhs">,
+    similar: { name: "tickets.similar" } as Fn<"tickets.similar">,
+    resolve: { name: "tickets.resolve" } as Fn<"tickets.resolve">,
+    reject: { name: "tickets.reject" } as Fn<"tickets.reject">,
+    reopen: { name: "tickets.reopen" } as Fn<"tickets.reopen">,
+    setPriority: { name: "tickets.setPriority" } as Fn<"tickets.setPriority">,
+    setDeadline: { name: "tickets.setDeadline" } as Fn<"tickets.setDeadline">,
+    external: { name: "tickets.external" } as Fn<"tickets.external">,
   },
   notifications: {
     mine: { name: "notifications.mine" } as Fn<"notifications.mine">,

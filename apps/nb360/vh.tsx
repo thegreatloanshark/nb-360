@@ -9,7 +9,7 @@ import { installInspectDeterrent } from "../../src/shared/deterrent";
 import { Pill, fmtTime } from "../../src/shared/ui";
 import { FileList, FilePicker, type Uploaded } from "../../src/shared/files";
 import { INDIA_CITIES } from "../../src/shared/indiaCities";
-import { CloseForm, DsaCode, Pnr } from "./dsaParts";
+import { CloseForm, ReopenForm, DsaCode, Pnr } from "./dsaParts";
 import type { vhHandlers } from "../../worker/dsa";
 import { DEMO, demoVh, withDemoBar } from "../../src/shared/demo";
 
@@ -247,7 +247,8 @@ function Queries({ me, onOpen }: { me: Me; onOpen: (ref: string) => void }) {
             <span className="pills">
               {r.kind === "ask" && <Pill tone="plain">NoBroker asks</Pill>}
               {r.status === "closed" && <Pill tone="ok">Closed</Pill>}
-              {r.waitingOnYou && <Pill tone="bad">Waiting on you</Pill>}
+              {r.waitingOnYou && r.status === "open" && <Pill tone="bad">Waiting on you</Pill>}
+              {r.status === "resolved" && <Pill tone="bad">Answered: confirm</Pill>}
               {r.status === "open" && !r.waitingOnYou && <Pill tone="wait">Being checked</Pill>}
               {r.overdue && <Pill tone="bad">Past target</Pill>}
             </span>
@@ -267,6 +268,7 @@ function Detail({ refNo, filesEnabled, onBack }: { refNo: string; filesEnabled: 
   const [files, setFiles] = useState<Uploaded[]>([]);
   const [busy, setBusy] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [reopening, setReopening] = useState(false);
   useEffect(() => {
     setView(null);
     call("vh.get", { ref: refNo }).then(setView, (e) => setErr((e as Error).message));
@@ -307,6 +309,7 @@ function Detail({ refNo, filesEnabled, onBack }: { refNo: string; filesEnabled: 
             </div>
             <div className="pills">
               {view.status === "closed" && <Pill tone="ok">Closed</Pill>}
+              {view.status === "resolved" && <Pill tone="bad">Answered: is it resolved?</Pill>}
               {view.status === "open" && view.waitingOn === "you" && <Pill tone="bad">Waiting on you</Pill>}
               {view.status === "open" && view.waitingOn === "nobroker" && <Pill tone="wait">Being checked</Pill>}
               {view.overdue && <Pill tone="bad">Past target</Pill>}
@@ -363,7 +366,10 @@ function Detail({ refNo, filesEnabled, onBack }: { refNo: string; filesEnabled: 
             ))}
           </div>
 
-          {view.status === "open" && !closing && (
+          {view.status === "resolved" && (
+            <div className="muted small">NoBroker Loans says this is resolved. Close and rate it, or reply with what is still wrong.</div>
+          )}
+          {view.status !== "closed" && !closing && (
             <div className="stack-sm">
               <textarea rows={3} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply to NoBroker Loans" />
               {filesEnabled && <FilePicker value={files} onChange={setFiles} disabled={busy} />}
@@ -379,7 +385,7 @@ function Detail({ refNo, filesEnabled, onBack }: { refNo: string; filesEnabled: 
               </div>
             </div>
           )}
-          {view.status === "open" && closing && (
+          {view.status !== "closed" && closing && (
             <CloseForm
               speedLabel="How quickly did NoBroker Loans answer?"
               qualityLabel="How good was the answer?"
@@ -391,6 +397,16 @@ function Detail({ refNo, filesEnabled, onBack }: { refNo: string; filesEnabled: 
             <div className="muted small">
               Closed on {fmtTime(view.closedAt!)}, rated speed {view.rating.tat}/5 and quality {view.rating.quality}/5.
             </div>
+          )}
+          {view.canReopen && !reopening && (
+            <div className="actions start">
+              <button className="btn" onClick={() => setReopening(true)}>
+                Not fixed? Reopen it
+              </button>
+            </div>
+          )}
+          {view.canReopen && reopening && (
+            <ReopenForm onSubmit={async (reason) => (setView(await call("vh.reopen", { ref: refNo, reason })), setReopening(false))} onCancel={() => setReopening(false)} />
           )}
           <details className="small">
             <summary className="muted">Share with the DSA</summary>
