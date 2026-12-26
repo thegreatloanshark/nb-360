@@ -9,7 +9,6 @@ import {
   type Priority,
   type TicketTeam,
   atIst,
-  minDeadline,
 } from "../nb360/ticketRules";
 import { Avatar, Empty, Pill, errText, fmtDate, fmtDeadline, fmtTime } from "../shared/ui";
 import { FileList, FilePicker, type FileRef, type Uploaded } from "../shared/files";
@@ -442,6 +441,11 @@ function TicketView({
               {t.level === 1 ? "L1: with the team" : t.level === 2 ? `L2: with the ${TEAM_LABEL[t.toTeam]} admin` : "L3: with Leadership"}
               {t.escalationReason && <span className="muted"> · {t.escalationReason}</span>}
             </p>
+            {t.levelDue && t.level < 3 && (
+              <p className="muted small">
+                If still open: {t.level < 2 && <>L2 on {fmtDeadline(t.levelDue.l2)}, </>}L3 on {fmtDeadline(t.levelDue.l3)}
+              </p>
+            )}
             <ExternalEditor id={id} value={t.externalWait} canEdit={me.canMarkExternal} />
             <h3>Case</h3>
             {CASE_FIELDS.some((f) => t.case[f.key]) ? (
@@ -1060,7 +1064,6 @@ function RaiseForm({ parentId, onDone }: { parentId?: Id<"tickets">; onDone: (id
   }, [parent?.ticket._id]);
 
   const fromOpts = options?.teams ?? [];
-  const holidays = options?.holidays ?? [];
   const fromTeam = from || (fromOpts.length === 1 ? fromOpts[0].from : "");
   // Passing on offers only the teams this ticket may go to next.
   const passTo = parent?.me.passOnTo;
@@ -1071,17 +1074,20 @@ function RaiseForm({ parentId, onDone }: { parentId?: Id<"tickets">; onDone: (id
   const needs = cat?.needs ?? [];
   const families = options?.families ?? [];
   const groups = families.map((f) => ({ f, cats: cats.filter((c) => c.family === f.code) })).filter((g) => g.cats.length);
-  const earliest = toTeam && category ? minDeadline(Date.now(), toTeam as TicketTeam, category, holidays) : Date.now();
-  const days = cat?.minDays ?? 0;
+  // Dates from the backend's working-time settings; the rules behind them are never shown.
+  const targets = useQuery(api.tickets.targets, toTeam ? { toTeam: toTeam as TicketTeam, category: category || undefined, priority } : "skip");
+  const earliest = targets?.earliest ?? Date.now();
 
   useEffect(() => {
     if (cat?.caseType) setCaseType(cat.caseType);
-    // Move the deadline up to the team's minimum when the query type needs more time.
-    if (cat && atIst(deadline, deadlineTime || "23:59") < earliest) {
-      setDeadline(isoDay(earliest));
-      setDeadlineTime(new Date(earliest + 5.5 * 3600_000).toISOString().slice(11, 16));
+  }, [cat?.key]);
+  // Move the deadline up to the earliest allowed when the query type needs more time.
+  useEffect(() => {
+    if (targets && atIst(deadline, deadlineTime || "23:59") < targets.earliest) {
+      setDeadline(isoDay(targets.earliest));
+      setDeadlineTime(new Date(targets.earliest + 5.5 * 3600_000).toISOString().slice(11, 16));
     }
-  }, [cat?.key, toTeam]);
+  }, [targets?.earliest]);
 
   // Open tickets about the same case or invoice, checked a moment after typing stops.
   const caseKey = JSON.stringify({ lan: kase.lan, bank: kase.bank, dsaCode: kase.dsaCode, invoiceNo: kase.invoiceNo });
@@ -1198,7 +1204,11 @@ function RaiseForm({ parentId, onDone }: { parentId?: Id<"tickets">; onDone: (id
             </select>
           </label>
         </div>
-        <p className="muted small">{options?.priorities.find((p) => p.key === priority)?.text}</p>
+        {targets && (
+          <p className="muted small">
+            Acknowledge by {fmtDeadline(targets.ackDue)} · first action by {fmtDeadline(targets.firstActionDue)}
+          </p>
+        )}
         {category === "other" && (
           <div className="grid2">
             <label>
@@ -1338,11 +1348,7 @@ function RaiseForm({ parentId, onDone }: { parentId?: Id<"tickets">; onDone: (id
             <input type="time" aria-label="Due time" value={deadlineTime} step={900} onChange={(e) => setDeadlineTime(e.target.value)} />
           </div>
         </div>
-        <p className="muted small">
-          {days > 0 && `${TEAM_LABEL[toTeam as TicketTeam]} needs at least ${days} working day${days === 1 ? "" : "s"} for this: the earliest is ${fmtDeadline(earliest)}. `}
-          Working days are Monday to Saturday, 10 am to 7 pm. One working day past the deadline the ticket goes to the team admin (L2); three, to
-          Leadership (L3).
-        </p>
+        {targets && targets.earliest > Date.now() + 60_000 && <p className="muted small">Earliest you can set: {fmtDeadline(targets.earliest)}.</p>}
       </div>
 
       {err && <div className="alert">{err}</div>}

@@ -6,6 +6,7 @@ import { installInspectDeterrent } from "../../src/shared/deterrent";
 import { api, setTokenGetter, useQuery } from "../../src/nb360/data";
 import { TopNotifications } from "../../src/nb360/TopNotifications";
 import { People } from "../../src/nb360/People";
+import { AuditLog, SettingsScreen } from "../../src/nb360/Admin";
 import { Profile } from "../../src/nb360/Profile";
 import { Avatar } from "../../src/shared/ui";
 import { Tickets } from "../../src/screens/Tickets";
@@ -71,6 +72,7 @@ function Root() {
             {WHO} Sign in with the email you were invited with and your password.
           </p>
           <SignIn routing="hash" withSignUp={false} forceRedirectUrl="/" />
+          <p className="muted small">Activity in NB 360 is recorded for quality and audit.</p>
         </Centered>
       </Show>
       <Show when="signed-in">
@@ -82,12 +84,18 @@ function Root() {
   );
 }
 
+/** Super admins also get People, Settings and the audit log. */
+const PAGES = ["tickets", "people", "settings", "audit"] as const;
+type Page = (typeof PAGES)[number];
+const PAGE_LABEL: Record<Page, string> = { tickets: "Tickets", people: "People", settings: "Settings", audit: "Audit log" };
+const pageOf = (): Page => (PAGES as readonly string[]).find((p) => p !== "tickets" && location.hash === `#${p}`) as Page | undefined ?? "tickets";
+
 function App() {
   const me = useQuery(api.people.me);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [page, setPage] = useState<"tickets" | "people">(() => (location.hash === "#people" ? "people" : "tickets"));
+  const [page, setPage] = useState<Page>(pageOf);
   useEffect(() => {
-    const onHash = () => setPage(location.hash === "#people" ? "people" : "tickets");
+    const onHash = () => setPage(pageOf());
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -115,7 +123,7 @@ function App() {
       </Centered>
     );
   }
-  const people = me.can.superAdmin && page === "people";
+  const shown: Page = me.can.superAdmin ? page : "tickets";
   return (
     <div className="app">
       <header className="top">
@@ -135,7 +143,7 @@ function App() {
       <TopNotifications />
       {me.can.superAdmin && (
         <nav className="tabs" role="tablist">
-          {(["tickets", "people"] as const).map((id) => (
+          {PAGES.map((id) => (
             <button
               key={id}
               role="tab"
@@ -143,12 +151,22 @@ function App() {
               className={page === id ? "tab on" : "tab"}
               onClick={() => (location.hash = id)}
             >
-              {id === "tickets" ? "Tickets" : "People"}
+              {PAGE_LABEL[id]}
             </button>
           ))}
         </nav>
       )}
-      <main>{people ? <People /> : <Tickets teams={me.ticketTeams} seeAll={me.can.seeAll} />}</main>
+      <main>
+        {shown === "people" ? (
+          <People />
+        ) : shown === "settings" ? (
+          <SettingsScreen />
+        ) : shown === "audit" ? (
+          <AuditLog />
+        ) : (
+          <Tickets teams={me.ticketTeams} seeAll={me.can.seeAll} />
+        )}
+      </main>
       {profileOpen && <Profile onClose={() => setProfileOpen(false)} />}
     </div>
   );

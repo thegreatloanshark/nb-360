@@ -126,7 +126,7 @@ function App() {
         ))}
       {tab === "check" && <Check refNo={ref} onOpen={open} filesEnabled={!!opts?.filesEnabled} />}
 
-      <footer className="dsa-foot muted small">NoBroker Loans · VH360 · We aim to answer within 2 days.</footer>
+      <footer className="dsa-foot muted small">NoBroker Loans · VH360</footer>
     </div>
   );
 }
@@ -204,6 +204,7 @@ function RaiseForm({ opts, onRaised }: { opts: Res<"dsa.options">; onRaised: (re
           ))}
         </select>
       </label>
+      {f.category && opts.answerBy[f.category] && <div className="muted small">Expected answer by {fmtTime(opts.answerBy[f.category])}.</div>}
       {f.category === "other" && (
         <label>
           Describe the issue *

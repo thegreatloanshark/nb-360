@@ -536,6 +536,7 @@ function Raise({ me, onOpen, onRaised }: { me: Me; onOpen: (ref: string) => void
           ))}
         </select>
       </label>
+      {f.category && me.answerBy[f.category] && <div className="muted small">Expected answer by {fmtTime(me.answerBy[f.category])}.</div>}
       {f.category === "other" && (
         <label>
           Describe the issue *

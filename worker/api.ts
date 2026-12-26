@@ -9,11 +9,11 @@ import {
   L2_AFTER_DAYS,
   L3_AFTER_DAYS,
   PARTNER_CRM_LABEL,
+  ANSWERING,
   PRIORITIES,
   REOPEN_DAYS,
   ROUTES,
   TEAM_LABEL,
-  addWorkingDays,
   type CaseValues,
   type FamilyCode,
   type Priority,
@@ -24,8 +24,6 @@ import {
   familyName,
   familyOf,
   isPriority,
-  minDeadline,
-  priorityDue,
   teamsOfRole,
   ticketNo,
   ticketName,
@@ -36,6 +34,9 @@ import { dsaDetails, dsaQuery, insertDsaTicket } from "./dsa";
 import type { Vh } from "./vhAuth";
 // Imported as a module (not the ambient globals), so the browser code can import this file's types.
 import type { D1Database } from "@cloudflare/workers-types/index.ts";
+
+import { addWorkingDays, targetAt, type Calendar } from "./workTime";
+import { audit, calendarFor, loadSettings, minimumDays, type Settings } from "./settings";
 
 export type Env = {
   DB: D1Database;
@@ -233,15 +234,19 @@ export async function leadershipAdmins(env: Env, team: TicketTeam): Promise<stri
   return [...(lead.length ? lead : of).map((p) => p.id), ...(await escalationPeople(env))];
 }
 
-/** Holidays (YYYY-MM-DD) for working-day targets, from settings. Empty until the list is added. */
-export async function holidays(env: Env): Promise<string[]> {
-  const row = await one<{ value: string }>(env, "SELECT value FROM settings WHERE key = 'holidays'");
-  try {
-    const list = JSON.parse(row?.value ?? "[]");
-    return Array.isArray(list) ? list.filter((d): d is string => typeof d === "string") : [];
-  } catch {
-    return [];
-  }
+/** Acknowledge and first-action targets for a ticket raised at `start` to `team`. The clock never resets. */
+export function priorityDue(st: Settings, team: TicketTeam, start: number, p: Priority) {
+  const c = calendarFor(st, team);
+  return { ack: targetAt(c, start, st.priorities[p].ack), first: targetAt(c, start, st.priorities[p].first) };
+}
+/** The earliest deadline a raiser may set for this query type. */
+export function minDeadline(st: Settings, now: number, to: TicketTeam, category: string) {
+  const days = minimumDays(st, to, category);
+  return days ? addWorkingDays(calendarFor(st, to), now, days) : now;
+}
+/** When an open ticket past `deadline` reaches L2 and L3. */
+export function levelDues(c: Calendar, deadline: number) {
+  return { l2: addWorkingDays(c, deadline, L2_AFTER_DAYS), l3: addWorkingDays(c, deadline, L3_AFTER_DAYS) };
 }
 
 /** India time, e.g. "Tue 29 Dec, 3:30 pm". */
@@ -507,6 +512,7 @@ export async function reopenTicket(env: Env, t: TicketRow, reason: unknown, by: 
     t.id,
   );
   await addMessage(env, t.id, by.authorId, "raiser", "reopened", `Reopened by ${by.label}: ${why}`, by.outside);
+  await audit(env, { actorId: by.authorId === DSA_PERSON ? null : by.authorId, actorLabel: by.label, action: "ticket.reopen", ticketId: t.id, target: ticketName(t), old: "Closed", new: "Open", note: why });
   await notify(env, t.assignee_id ? [t.assignee_id] : await teamMembers(env, t.to_team), {
     kind: "ticket.reopened",
     title: `${ticketName(t)} reopened by ${by.label}: ${why}`,
@@ -534,6 +540,7 @@ export async function raiseLevel(env: Env, t: TicketRow, level: number, how: { b
   const days = Math.max(0, Math.floor((now - t.deadline) / 86_400_000));
   if (how.by) await addMessage(env, t.id, how.by.id, how.side ?? "raiser", "escalated", `Escalated to ${target}: ${how.why}`);
   else await addMessage(env, t.id, DSA_PERSON, "handler", "escalated", `Escalated to ${target}: past its deadline by ${days} day${days === 1 ? "" : "s"}.`);
+  await audit(env, { actor: how.by ?? null, actorLabel: "NB 360 (automatic)", action: "ticket.escalate", ticketId: t.id, target: ticketName(t), old: `L${t.esc_level}`, new: `L${level}`, note: how.why ?? "Past its deadline" });
   const to = level === 2 ? await teamAdmins(env, t.to_team) : await leadershipAdmins(env, t.to_team);
   const others = how.by ? [...(t.assignee_id ? [t.assignee_id] : await teamMembers(env, t.to_team)), ...(how.side === "handler" ? await raiserSide(env, t) : [])] : t.assignee_id ? [t.assignee_id] : [];
   await notify(env, [...to, ...others].filter((p) => p !== how.by?.id), {
@@ -686,6 +693,8 @@ export const handlers = {
         firstActionAt: t.first_action_at,
         l2At: t.l2_at,
         l3At: t.l3_at,
+        // When an open ticket would move up, as dates only.
+        levelDue: t.status === "open" && t.to_team !== "dsa" ? levelDues(calendarFor(await loadSettings(ctx.env), t.to_team), t.deadline) : null,
         resolvedAt: t.resolved_at,
         resolvedByName: resolvedBy?.name ?? null,
         resolution,
@@ -752,8 +761,18 @@ export const handlers = {
       })),
       families: FAMILIES,
       priorities: PRIORITIES,
-      holidays: await holidays(ctx.env),
     };
+  },
+
+  /** The dates a new ticket would get, so the form shows dates and not the rules behind them. */
+  "tickets.targets": async (ctx: Ctx, a: { toTeam: TicketTeam; category?: string; priority?: Priority }) => {
+    await requireTicketUser(ctx);
+    if (!ANSWERING.includes(a?.toTeam)) return null;
+    const st = await loadSettings(ctx.env);
+    const now = Date.now();
+    const p = isPriority(a.priority) ? a.priority : "P2";
+    const due = priorityDue(st, a.toTeam, now, p);
+    return { ackDue: due.ack, firstActionDue: due.first, earliest: a.category ? minDeadline(st, now, a.toTeam, a.category) : now };
   },
 
   /** Open tickets about the same case (LAN, bank and DSA code) or the same invoice, so the raiser can add to one. */
@@ -806,12 +825,9 @@ export const handlers = {
     if (typeof a.deadline !== "number" || !Number.isFinite(a.deadline)) throw new UserError("Set a deadline.");
     const now = Date.now();
     if (a.deadline < now - 60_000) throw new UserError("The deadline can't be in the past.");
-    const hol = await holidays(ctx.env);
-    const earliest = minDeadline(now, a.toTeam, a.category, hol);
-    if (!me.super_admin && a.deadline < earliest - 60_000) {
-      const days = cat.minDays ?? 0;
-      throw new UserError(`${TEAM_LABEL[a.toTeam]} needs at least ${days} working day${days === 1 ? "" : "s"} for this. The earliest deadline is ${fmtIst(earliest)}.`);
-    }
+    const st = await loadSettings(ctx.env);
+    const earliest = minDeadline(st, now, a.toTeam, a.category);
+    if (!me.super_admin && a.deadline < earliest - 60_000) throw new UserError(`The earliest deadline for this query type is ${fmtIst(earliest)}.`);
     const caseType = a.caseType === "mis" || a.caseType === "spot" ? a.caseType : (cat.caseType ?? null);
 
     let parent: TicketRow | null = null;
@@ -835,7 +851,7 @@ export const handlers = {
     }
 
     const id = newId();
-    const due = priorityDue(now, priority, hol);
+    const due = priorityDue(st, a.toTeam, now, priority);
     // The number is taken in the same statement as the insert, so two tickets never share one.
     const row = await one<{ number: number }>(
       ctx.env,
@@ -1035,7 +1051,7 @@ export const handlers = {
     const why = str(a.reason).trim();
     if (!why) throw new UserError("Say why the priority changes.");
     // Targets count from when the ticket was raised: the clock never resets.
-    const due = priorityDue(t.created_at, a.priority, await holidays(ctx.env));
+    const due = priorityDue(await loadSettings(ctx.env), t.to_team, t.created_at, a.priority);
     await run(
       ctx.env,
       "UPDATE tickets SET priority = ?, ack_due = ?, first_action_due = ?, ack_late_notified_at = NULL, last_activity_at = ? WHERE id = ?",
@@ -1046,6 +1062,7 @@ export const handlers = {
       t.id,
     );
     await addMessage(ctx.env, t.id, me.id, sideOf(t, teams, me) ?? "handler", "priority", `Priority ${t.priority} → ${a.priority}: ${why}`);
+    await audit(ctx.env, { actor: me, action: "ticket.priority", ticketId: t.id, target: ticketName(t), old: t.priority, new: a.priority, note: why });
     const to = [...(await raiserSide(ctx.env, t)), ...(t.assignee_id ? [t.assignee_id] : [])];
     if (a.priority === "P0") to.push(...(await teamAdmins(ctx.env, t.to_team)), ...(await leadershipAdmins(ctx.env, t.to_team)));
     await notify(ctx.env, to.filter((p) => p !== me.id), {
@@ -1068,6 +1085,7 @@ export const handlers = {
     if (!why) throw new UserError("Say why the deadline changes.");
     await run(ctx.env, "UPDATE tickets SET deadline = ?, overdue_notified_at = NULL, last_activity_at = ? WHERE id = ?", a.deadline, Date.now(), t.id);
     await addMessage(ctx.env, t.id, me.id, sideOf(t, teams, me) ?? "handler", "deadline", `Deadline ${fmtIst(t.deadline)} → ${fmtIst(a.deadline)}: ${why}`);
+    await audit(ctx.env, { actor: me, action: "ticket.deadline", ticketId: t.id, target: ticketName(t), old: fmtIst(t.deadline), new: fmtIst(a.deadline), note: why });
     const to = [...(await raiserSide(ctx.env, t)), ...(t.assignee_id ? [t.assignee_id] : await teamMembers(ctx.env, t.to_team))];
     await notify(ctx.env, to.filter((p) => p !== me.id), { kind: "ticket.deadline", title: `${ticketName(t)}: deadline now ${fmtIst(a.deadline)}`, link: link(t.id) });
     return null;
@@ -1120,6 +1138,7 @@ export const handlers = {
       "closed",
       `${t.status === "resolved" ? "Confirmed resolved and closed" : "Closed"}. TAT ${tat}/5, quality of resolution ${quality}/5.${note ? ` "${note}"` : ""}`,
     );
+    await audit(ctx.env, { actor: me, action: "ticket.close", ticketId: t.id, target: ticketName(t), old: t.status === "resolved" ? "Resolved" : "Open", new: "Closed", note: `TAT ${tat}/5, quality ${quality}/5` });
     const to = t.assignee_id ? [t.assignee_id] : await teamMembers(ctx.env, t.to_team);
     await notify(ctx.env, to.filter((p) => p !== me.id), {
       kind: "ticket.closed",
@@ -1150,7 +1169,9 @@ export const handlers = {
     }
     if (target === t.assignee_id) return null;
     const who = target ? await one<Person>(ctx.env, "SELECT * FROM people WHERE id = ?", target) : null;
+    const was = t.assignee_id ? await one<{ name: string }>(ctx.env, "SELECT name FROM people WHERE id = ?", t.assignee_id) : null;
     await run(ctx.env, "UPDATE tickets SET assignee_id = ?, last_activity_at = ? WHERE id = ?", target, Date.now(), t.id);
+    await audit(ctx.env, { actor: me, action: "ticket.assign", ticketId: t.id, target: ticketName(t), old: was?.name ?? "Unassigned", new: who?.name ?? "Unassigned" });
     if (who) await handlerActed(ctx.env, t, false);
     await addMessage(
       ctx.env,
@@ -1216,9 +1237,9 @@ export const handlers = {
 
 export const INVITE_DAYS = 15;
 
-async function requireSuperAdmin(ctx: Ctx) {
+export async function requireSuperAdmin(ctx: Ctx) {
   const me = await currentPerson(ctx);
-  if (!me?.super_admin) throw new UserError("Only the super admin manages people.");
+  if (!me?.super_admin) throw new UserError("Only a super admin can do this.");
   return me;
 }
 
@@ -1247,7 +1268,7 @@ export async function sendInvite(env: Env, email: string) {
 export const peopleHandlers = {
   /** Super admin: a fresh Clerk invite for someone whose first one expired (or never went out). */
   "people.reinvite": async (ctx: Ctx, a: { id: string }) => {
-    await requireSuperAdmin(ctx);
+    const me = await requireSuperAdmin(ctx);
     const p = await one<Person & { clerk_invitation_id: string | null }>(ctx.env, "SELECT * FROM people WHERE id = ?", str(a.id));
     if (!p || !p.active) throw new UserError("This person doesn't have access. Add them to the NB360 sheet first.");
     if (p.joined_at) throw new UserError(`${p.name} has already joined.`);
@@ -1262,6 +1283,7 @@ export const peopleHandlers = {
       }).catch(() => null);
     }
     const invitationId = await sendInvite(ctx.env, p.email);
+    await audit(ctx.env, { actor: me, action: "invite.send", target: `${p.name} <${p.email}>`, note: "New invite after the first one expired" });
     await run(
       ctx.env,
       "UPDATE people SET invited_at = ?, invite_expires_at = ?, clerk_invitation_id = ? WHERE id = ?",
@@ -1380,16 +1402,17 @@ export const profileHandlers = {
   },
 };
 
-export type Handlers = typeof handlers & typeof peopleHandlers & typeof profileHandlers;
+export type Handlers = typeof handlers & typeof peopleHandlers & typeof profileHandlers & typeof import("./settings").settingsHandlers;
 
 /** Hourly: open tickets go to L2 one working day past their deadline, and to L3 three working days past. Once per level. */
 export async function escalateOverdue(env: Env) {
   const now = Date.now();
-  const hol = await holidays(env);
+  const st = await loadSettings(env);
   const pending = await all<TicketRow>(env, "SELECT * FROM tickets WHERE status = 'open' AND deadline < ? AND esc_level < 3 AND to_team <> 'dsa'", now);
   let n = 0;
   for (const t of pending) {
-    const level = now >= addWorkingDays(t.deadline, L3_AFTER_DAYS, hol) ? 3 : now >= addWorkingDays(t.deadline, L2_AFTER_DAYS, hol) ? 2 : t.esc_level;
+    const at = levelDues(calendarFor(st, t.to_team), t.deadline);
+    const level = now >= at.l3 ? 3 : now >= at.l2 ? 2 : t.esc_level;
     if (level > t.esc_level) {
       await raiseLevel(env, t, level, {});
       n++;
@@ -1423,10 +1446,12 @@ export async function noticeOverdue(env: Env) {
     "SELECT * FROM tickets WHERE status = 'open' AND deadline < ? AND overdue_notified_at IS NULL AND to_team <> 'dsa'",
     Date.now(),
   );
+  const st = due.length ? await loadSettings(env) : null;
   for (const t of due) {
+    const l2 = levelDues(calendarFor(st!, t.to_team), t.deadline).l2;
     await notify(env, t.assignee_id ? [t.assignee_id] : await teamMembers(env, t.to_team), {
       kind: "ticket.overdue",
-      title: `${ticketName(t)} is past its deadline (${TEAM_LABEL[t.from_team]} → ${TEAM_LABEL[t.to_team]}). It goes to the team admin 1 working day later: ${t.subject}`,
+      title: `${ticketName(t)} is past its deadline (${TEAM_LABEL[t.from_team]} → ${TEAM_LABEL[t.to_team]}). If still open on ${fmtIst(l2)}, it goes to the team admin: ${t.subject}`,
       link: link(t.id),
     });
     await run(env, "UPDATE tickets SET overdue_notified_at = ? WHERE id = ?", Date.now(), t.id);
