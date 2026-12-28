@@ -107,6 +107,7 @@ export type Person = {
   role: string;
   active: number;
   super_admin: number;
+  audit_viewer: number;
   created_at: number;
   invited_at: number | null;
   invite_expires_at: number | null;
@@ -687,7 +688,7 @@ export const handlers = {
       ticketTeams: myTeams(p),
       adminTeams: adminTeamsOf(p),
       away: { away: !!p.away, note: p.away_note },
-      can: { seeAll: canSeeAll(p) || cityScoped(p), superAdmin: !!p.super_admin, reports: reportScope(p) !== null, tracker: canReadTracker(p), finance: canFinance(p) },
+      can: { seeAll: canSeeAll(p) || cityScoped(p), superAdmin: !!p.super_admin, audit: !!p.audit_viewer && !ctx.viewAs, reports: reportScope(p) !== null, tracker: canReadTracker(p), finance: canFinance(p) },
       locations: locationsOf(p),
       cityScoped: cityScoped(p),
       viewingAs: ctx.viewAs ? { by: ctx.viewAs.name } : null,
@@ -1440,6 +1441,13 @@ export const handlers = {
 // ---------- People (super admin) ----------
 
 export const INVITE_DAYS = 15;
+
+/** The Audit log is for its one named reader (people.audit_viewer), and not while viewing as someone else. */
+export async function requireAuditViewer(ctx: Ctx) {
+  const me = await currentPerson(ctx);
+  if (!me?.audit_viewer || ctx.viewAs) throw new UserError("The Audit log is only open to its named reader.");
+  return me;
+}
 
 export async function requireSuperAdmin(ctx: Ctx) {
   const me = await currentPerson(ctx);

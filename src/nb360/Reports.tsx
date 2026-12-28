@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { api, useQuery, type ResultOf } from "./data";
 import { Empty } from "../shared/ui";
+import { ReportMaps } from "./ReportMaps";
 
 type Report = ResultOf<"reports.get">;
 type Row = Report["totals"];
@@ -16,6 +17,8 @@ const score = (n: number | null) => (n === null ? "—" : `${n}/5`);
 export function ReportsScreen() {
   const [period, setPeriod] = useState<"week" | "month">("week");
   const [start, setStart] = useState<number | undefined>(undefined);
+  const [view, setView] = useState<"figures" | "maps">(location.hash === "#reports:maps" ? "maps" : "figures");
+  const show = (v: "figures" | "maps") => (setView(v), history.replaceState(null, "", v === "maps" ? "#reports:maps" : "#reports"));
   const r = useQuery(api.reports.get, { period, start });
 
   return (
@@ -28,6 +31,13 @@ export function ReportsScreen() {
         </p>
       </div>
       <div className="bar">
+        <div className="chips" role="tablist" aria-label="View">
+          {(["figures", "maps"] as const).map((v) => (
+            <button key={v} role="tab" aria-selected={view === v} className={view === v ? "chip on" : "chip"} onClick={() => show(v)}>
+              {v === "figures" ? "Figures" : "Interaction maps"}
+            </button>
+          ))}
+        </div>
         <div className="chips" role="tablist" aria-label="Period">
           {(["week", "month"] as const).map((p) => (
             <button key={p} role="tab" aria-selected={period === p} className={period === p ? "chip on" : "chip"} onClick={() => (setPeriod(p), setStart(undefined))}>
@@ -48,12 +58,14 @@ export function ReportsScreen() {
       </div>
       {r === undefined ? (
         <Empty>Loading…</Empty>
+      ) : view === "maps" ? (
+        <ReportMaps maps={r.maps} label={r.label} />
       ) : (
         <>
           <Tiles t={r.totals} />
           <Table title={`Trend: the ${period === "week" ? "eight weeks" : "eight months"} to ${r.label}`} rows={r.trend} first={period === "week" ? "Week" : "Month"} trend />
           <Table title="By answering team" rows={r.byTeam} first="Team" />
-          <Table title="Who raises to whom" note="The live interaction map: each pair of teams that raised tickets to each other." rows={r.between} first="From → to" />
+          <Table title="Who raises to whom" note="Each pair of teams that raised tickets to each other. Interaction maps draws this as a map." rows={r.between} first="From → to" />
           <Table title="By issue family" rows={r.byFamily} first="Family" />
           <Table title="By query type" rows={r.byQueryType} first="Query type" />
           <Table title="By VH" note="DSA queries and the tickets passed on from them." rows={r.byVh} first="VH" />

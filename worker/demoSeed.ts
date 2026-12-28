@@ -33,7 +33,7 @@ const people = [
 ];
 for (const [id, name, user, role, sa, adminOf] of people as [string, string, string, string, number, string[]][])
   ins("people", {
-    id, name, email: `${user}@demo.nb360`, role, active: 1, super_admin: sa, created_at: now - 40 * D, admin_of: JSON.stringify(adminOf),
+    id, name, email: `${user}@demo.nb360`, role, active: 1, super_admin: sa, audit_viewer: sa, created_at: now - 40 * D, admin_of: JSON.stringify(adminOf),
     joined_at: now - 30 * D, directory_synced_at: now, locations: JSON.stringify(DEMO_PLACES[id] ?? []),
   });
 
@@ -187,6 +187,15 @@ out.push(`UPDATE people SET away = 1, away_note = 'On leave till Monday', away_s
 ins("reply_templates", { id: "rt1", team: "crm", title: "Passed to Payouts", body: "Thanks for writing in. We've asked our Payouts team to check this case and will update you here as soon as we hear back.", updated_at: now - 4 * D, updated_by: "p_arjun" });
 ins("reply_templates", { id: "rt2", team: "crm", title: "Need the LAN", body: "Could you share the loan account number (LAN) and the bank for this case? We'll check it as soon as we have them.", updated_at: now - 4 * D, updated_by: "p_arjun" });
 ins("reply_templates", { id: "rt3", team: "payouts", title: "Payout under process", body: "This payout is being processed. We'll share the UTR and credit date here once the bank confirms.", updated_at: now - 6 * D, updated_by: "p_deepak" });
+// The Audit log (its one reader in the demo is Kavya): a few administrative actions.
+let al = 0;
+const auditRow = (at: number, actor_id: string | null, actor_label: string, action: string, target: string, old_value: string | null, new_value: string | null, note: string | null, ticket_id: string | null = null) =>
+  ins("audit_log", { id: `al_${++al}`, at, actor_id, actor_label, action, ticket_id, target, old_value, new_value, note });
+auditRow(now - 6 * D, "p_deepak", "Deepak Nair", "routing.change", "Payouts routing", "By hand", "By bank", "HDFC and Axis to Pooja");
+auditRow(now - 4 * D, null, "NB 360 (automatic)", "ticket.escalate", "NBLT000104", "L1", "L2", "Past its deadline", "t104");
+auditRow(now - 3 * D, "p_anita", "Anita Desai", "ticket.deadline", "NBLT000101", "27 Dec 2026", "29 Dec 2026", "Bank asked for two more days", "t101");
+auditRow(now - 2 * D, null, "NB 360 (automatic)", "ticket.escalate", "NBLT000104", "L2", "L3", "3 working days past its deadline", "t104");
+auditRow(now - 1 * D, "p_arjun", "Arjun Rao", "ticket.assign", "DSAT000003", "Imran Shaikh", "Arjun Rao", null);
 // Phase 3: where each case is (as setLocation does), and a staff note from City Ops.
 out.push(`UPDATE tickets SET location = COALESCE(NULLIF(TRIM(dsa_city), ''), (SELECT group_concat(j.value, ', ') FROM people r, json_each(r.locations) j WHERE r.id = tickets.raised_by));`);
 out.push(`UPDATE tickets SET location = (SELECT p.location FROM tickets p WHERE p.id = tickets.parent_id) WHERE parent_id IS NOT NULL;`);
