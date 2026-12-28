@@ -66,10 +66,10 @@ The partner payout catalog moved here from nbloans-catalog.vercel.app (28 Dec 20
 
 - **Page:** `static/catalog/`, served as Worker static assets at `/catalog/` and shown in a same-origin frame. It has no sign-in of its own:
   `nb360-bridge.js` adds the NB 360 session token to its data requests. Opened on its own, it sends the visitor to `/#banks`.
-- **Data:** only through the Worker (`worker/catalog/`), and only for people who can open NB 360's ticket screens:
+- **Data:** only through the Worker (`worker/payoutCatalog/`), and only for people who can open NB 360's ticket screens:
   - `GET /catalog/api/catalog` reads the catalog from the **Catalog** Supabase project, read-only. The BA team sheet stays the source of
     truth; Apps Script syncs it to Supabase. Browsers never contact Supabase.
-  - `GET /catalog/finwizz-data.json`, `/catalog/vehicle-data.json` and `/catalog/vehicle-pdf-terms.json` come from `worker/catalog/data/`.
+  - `GET /catalog/finwizz-data.json`, `/catalog/vehicle-data.json` and `/catalog/vehicle-pdf-terms.json` come from `worker/payoutCatalog/data/`.
 - **Super admins only** (the Worker enforces it; the page only hides the buttons):
   - downloading any catalog PDF;
   - the change log (`POST /catalog/api/catalog-changes`: summary, full log, the edit-locked log PDF and "Verify a PDF");

@@ -9,7 +9,7 @@ const q = (v: unknown) => (v === null || v === undefined ? "NULL" : typeof v ===
 const out: string[] = [];
 const ins = (table: string, row: Record<string, unknown>) => out.push(`INSERT INTO ${table} (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).map(q).join(", ")});`);
 
-out.push("DELETE FROM branding_events;", "DELETE FROM branding_codes;", "DELETE FROM branding_outbox;", "DELETE FROM branding_requests;", "DELETE FROM finance_emails;", "DELETE FROM payout_rows;", "DELETE FROM notifications;", "DELETE FROM attachments;", "DELETE FROM ticket_messages;", "DELETE FROM register_log;", "DELETE FROM bank_page_versions;", "DELETE FROM bank_pages;", "DELETE FROM collections_tracker;", "DELETE FROM holds;", "DELETE FROM missing_mis;", "UPDATE tickets SET parent_id = NULL;", "DELETE FROM tickets;", "DELETE FROM incidents;", "DELETE FROM vhs;", "DELETE FROM people WHERE id <> 'p_dsa';");
+out.push("DELETE FROM branding_events;", "DELETE FROM branding_codes;", "DELETE FROM branding_outbox;", "DELETE FROM branding_requests;", "DELETE FROM finance_emails;", "DELETE FROM payout_rows;", "DELETE FROM notifications;", "DELETE FROM attachments;", "DELETE FROM ticket_messages;", "DELETE FROM register_log;", "DELETE FROM bank_page_versions;", "DELETE FROM bank_pages;", "DELETE FROM catalog_products;", "DELETE FROM collections_tracker;", "DELETE FROM holds;", "DELETE FROM missing_mis;", "UPDATE tickets SET parent_id = NULL;", "DELETE FROM tickets;", "DELETE FROM incidents;", "DELETE FROM vhs;", "DELETE FROM people WHERE id <> 'p_dsa';");
 
 // Location (Team table, column D). Farhan (City Ops) covers Pune and Mumbai, so he sees only those tickets.
 const DEMO_PLACES: Record<string, string[]> = {
@@ -259,6 +259,26 @@ const page = (id: string, bank: string, c: { grid: [string, string, string, stri
     ins("bank_page_versions", { id: `bv_${id}_${v}`, page_id: id, version: v, snapshot: JSON.stringify(snap), note, edited_by: by, created_at: now - ago });
   }
 };
+// The bank catalog (made-up rates and codes; the live site copies the real NB Catalog).
+{
+  const C: [string, string, string, string, string, string, string, string, string, string][] = [
+    // bank, class, product, group, code, payout, capping, pay type, cities, short condition
+    ["Axis Bank", "Private", "Home Loan", "HL", "DEMOAX001", "0.55%", "", "MIS", "PAN India", "Payout on disbursed amount; balance transfer counts as fresh."],
+    ["Axis Bank", "Private", "LAP", "LAP", "DEMOAX001", "0.80%", "₹8 lakh per file", "MIS", "Top 12 cities", "Self-occupied residential property only."],
+    ["Bajaj Housing Finance", "NBFC", "Home Loan", "HL", "DEMOBH204", "0.65%", "", "MIS", "PAN India", "ROI under 9.5% gets the next slab down."],
+    ["Bajaj Housing Finance", "NBFC", "Business Loan", "BL", "DEMOBH204", "1.75%", "", "Spot", "Mumbai, Pune, Bengaluru", "Paid within 7 days of disbursal."],
+    ["HDFC Bank", "Private", "Home Loan", "HL", "DEMOHD118", "0.50%", "₹10 lakh per month", "MIS", "PAN India", "Processing fee waived cases get 0.10% less."],
+    ["HDFC Bank", "Private", "LAP", "LAP", "DEMOHD118", "0.75%", "", "MIS", "PAN India", ""],
+    ["SBI", "Public", "Home Loan", "HL", "DEMOSB330", "0.35%", "₹5 lakh per file", "MIS", "PAN India", "Payout on MIS received by the 20th."],
+    ["Tata Capital", "NBFC", "Personal Loan", "PL", "DEMOTC071", "2.00%", "", "Spot", "PAN India", "Salaried applicants only."],
+  ];
+  C.forEach(([bank, cls, product, group, code, payout, capping, pay, cities, summary], i) =>
+    ins("catalog_products", { id: `cat_${i + 1}`, source_row: i + 2, institution: bank, institution_class: cls, code, gross_net: "Net", product_type: product, variant: product,
+      product_group: group, payout_timeline: pay === "Spot" ? "Within 7 days of disbursal" : "MIS basis, MIS received 15th to 20th", cities,
+      conditions: summary ? `${summary}\nAny recovery or subvention by the bank is adjusted against the payout.` : "", distilled: summary, login_process: "",
+      payment_type: pay, top_slab: "", payout, capping, clawback: "100% within 6 months of disbursal, 50% within 12 months." }));
+  out.push(`UPDATE sync_state SET value = ${now - 600_000} WHERE key = 'catalog_copied';`, `UPDATE sync_state SET value = ${now - 3_600_000} WHERE key = 'catalog_source_synced';`);
+}
 page("b_hdfc", "HDFC Bank", {
   grid: [["Home loan", "Loan up to ₹75 lakh", "0.55%", ""], ["Home loan", "Loan above ₹75 lakh", "0.65%", "Capped at ₹1.5 lakh a case"], ["LAP", "Residential property", "0.75%", ""], ["Balance transfer", "With top-up", "0.40%", "On the transferred amount only"]],
   caps: "Payout capped at ₹1.5 lakh a case. No payout on cases cancelled within 90 days of disbursal.",

@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { api, useMutation, useQuery, type ResultOf } from "./data";
 import { Empty, Pill, errText, fmtTime } from "../shared/ui";
+import { Catalog } from "../shared/Catalog";
 
 type Page = NonNullable<ResultOf<"banks.get">>["page"];
 type GridRow = Page["payoutGrid"][number];
@@ -75,16 +76,68 @@ function PayoutCatalog() {
   );
 }
 
+/** The NB Catalog's payout conditions, copied every 15 minutes. VHs and DSAs see the same catalog. */
+function CatalogSection() {
+  const c = useQuery(api.catalog.list, {});
+  const refresh = useMutation(api.catalog.refresh);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  return (
+    <section className="stack">
+      <div className="bar">
+        <div>
+          <h1>Bank rules</h1>
+          <p className="muted">
+            Payout conditions for every bank and product, from the NB Catalog (the BA team's catalogue sheet). NB 360 copies it every 15 minutes; change it in the
+            sheet. VHs see the same catalog in VH360, and DSAs on their VH's help link. Bank contacts below stay inside NB 360.
+          </p>
+        </div>
+        {c?.canRefresh && c.feedSet && (
+          <button
+            className="btn"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setMsg("");
+              try {
+                const r = await refresh({});
+                setMsg(`Copied ${r.products} products.`);
+              } catch (e) {
+                setMsg(errText(e));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {busy ? "Copying…" : "Copy now"}
+          </button>
+        )}
+      </div>
+      {msg && <p className="muted small">{msg}</p>}
+      {c === undefined ? <p className="muted">Loading…</p> : <Catalog data={c} />}
+    </section>
+  );
+}
+
 function BankList() {
+  return (
+    <div className="stack">
+      <BanksSwitch on="rules" />
+      <CatalogSection />
+      <BankPages />
+    </div>
+  );
+}
+
+function BankPages() {
   const [search, setSearch] = useState("");
   const r = useQuery(api.banks.list, { search });
   return (
     <section className="stack">
-      <BanksSwitch on="rules" />
       <div>
-        <h1>Bank rules</h1>
+        <h2>Bank pages</h2>
         <p className="muted">
-          One page per bank: payout grid, caps, eligibility and conditions, documents and contacts. Kept by Banking Alliance; every change is saved as a version, and
+          Banking Alliance's own notes per bank: payout grid, caps, eligibility and conditions, documents and contacts. Kept by Banking Alliance; every change is saved as a version, and
           CRM and Payouts are told.
         </p>
       </div>

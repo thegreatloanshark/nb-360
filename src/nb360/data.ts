@@ -91,6 +91,10 @@ export const api = {
     save: { name: "mis.save" } as Fn<"mis.save">,
     action: { name: "mis.action" } as Fn<"mis.action">,
   },
+  catalog: {
+    list: { name: "catalog.list" } as Fn<"catalog.list">,
+    refresh: { name: "catalog.refresh" } as Fn<"catalog.refresh">,
+  },
   banks: {
     list: { name: "banks.list" } as Fn<"banks.list">,
     get: { name: "banks.get" } as Fn<"banks.get">,

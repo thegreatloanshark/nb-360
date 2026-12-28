@@ -1,7 +1,7 @@
 /* Connects the payout catalog page to NB 360.
    The catalog runs inside NB 360 (Bank rules → Payout catalog) in a same-origin frame. It has no sign-in of its
    own: every request it makes for data carries the NB 360 session token of the person signed in to NB 360, and
-   the Worker (worker/catalog) checks it. Downloads and the change log are for super admins only.
+   the Worker (worker/payoutCatalog) checks it. Downloads and the change log are for super admins only.
    Opened on its own (not inside NB 360), the page sends the visitor to NB 360's Bank rules instead. */
 (function(){
 'use strict';
