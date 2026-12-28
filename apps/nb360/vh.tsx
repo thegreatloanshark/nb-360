@@ -140,6 +140,14 @@ function App() {
         </div>
       </header>
 
+      {/* Open outages (a bank portal, PAN verification): tell DSAs who call about them. */}
+      {me.incidents.map((i) => (
+        <div key={i.no} className="note vh-incident" role="status">
+          <strong>Known issue: {i.affects}.</strong> {i.title}, since {fmtTime(i.since)}. NoBroker Loans is on it.
+          {i.workaround && <div>Meanwhile: {i.workaround}</div>}
+        </div>
+      ))}
+
       <nav className="tabs" role="tablist">
         {(
           [

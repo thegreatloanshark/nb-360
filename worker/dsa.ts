@@ -34,6 +34,7 @@ import {
 import { REOPEN_DAYS, categoriesFor, categoryLabel, categoryOf, ticketName } from "../src/nb360/ticketRules";
 import { audit, calendarFor, loadSettings, type Settings } from "./settings";
 import { noticeLowRating, routeNew } from "./routing";
+import { outsideIncident, vhIncidents } from "./registers";
 import { addWorkingDays, sameDayDue, toMinutes } from "./workTime";
 
 /** When a DSA query raised now is due: same-day types by closing (before the cut-off), the rest after N working days. */
@@ -184,6 +185,8 @@ export async function outsideView(env: Env, t: TicketRow, as: "dsa" | "vh") {
     rating: t.rating_tat === null ? null : { tat: t.rating_tat, quality: t.rating_quality },
     dsa: { name: t.dsa_name ?? "", code: t.dsa_code ?? "", mobile: t.dsa_mobile ?? "", email: t.dsa_email ?? "", city: t.dsa_city ?? "" },
     vhName: await vhName(env, t.vh_code),
+    // A known outage this query is linked to, while it lasts.
+    incident: await outsideIncident(env, t),
     messages: msgs.map((m) => ({ from: who(m), kind: m.kind as "message" | "closed" | "resolved" | "reopened", body: m.body, at: m.created_at, files: files[m.id] ?? [] })),
   };
 }
@@ -349,6 +352,8 @@ export const vhHandlers = {
       code: vh.dsa_code,
       email: vh.email,
       helpPath: `/h/${vh.slug}`,
+      // Open outages (a bank portal, PAN verification): shown as a notice at the top of VH360.
+      incidents: await vhIncidents(env),
       counts: { open: counts?.open ?? 0, waiting: counts?.waiting ?? 0, overdue: counts?.overdue ?? 0 },
       dsas,
       categories: categoriesFor("dsa", "crm"),

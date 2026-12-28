@@ -23,6 +23,8 @@ const NB360_TICKET_COLUMNS = [
   ['Same case as','duplicateOf'], ['Resolved on','resolvedAt'], ['Resolution evidence','resolution'], ['Times reopened','reopenCount'],
   // Added with Phase 3: where the case is (the DSA's city, or the raiser's Location).
   ['Location','location'],
+  // Added with Phase 4a: the incident (shared outage) the ticket is linked to.
+  ['Incident','incident'],
 ];
 const NB360_DATE_KEYS = ['raisedAt','deadline','escalatedAt','closedAt','lastActivityAt','ackDue','acknowledgedAt','firstActionDue','firstActionAt','resolvedAt'];
 const NB360_NUMBER_KEYS = ['tatRating','qualityRating','escalationLevel','amount','reopenCount'];

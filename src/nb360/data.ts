@@ -68,6 +68,29 @@ export const api = {
   reports: {
     get: { name: "reports.get" } as Fn<"reports.get">,
   },
+  registers: {
+    options: { name: "registers.options" } as Fn<"registers.options">,
+    forTicket: { name: "registers.forTicket" } as Fn<"registers.forTicket">,
+  },
+  incidents: {
+    list: { name: "incidents.list" } as Fn<"incidents.list">,
+    get: { name: "incidents.get" } as Fn<"incidents.get">,
+    create: { name: "incidents.create" } as Fn<"incidents.create">,
+    update: { name: "incidents.update" } as Fn<"incidents.update">,
+    link: { name: "incidents.link" } as Fn<"incidents.link">,
+  },
+  holds: {
+    list: { name: "holds.list" } as Fn<"holds.list">,
+    get: { name: "holds.get" } as Fn<"holds.get">,
+    save: { name: "holds.save" } as Fn<"holds.save">,
+    action: { name: "holds.action" } as Fn<"holds.action">,
+  },
+  mis: {
+    list: { name: "mis.list" } as Fn<"mis.list">,
+    get: { name: "mis.get" } as Fn<"mis.get">,
+    save: { name: "mis.save" } as Fn<"mis.save">,
+    action: { name: "mis.action" } as Fn<"mis.action">,
+  },
   admin: {
     viewAs: { name: "admin.viewAs" } as Fn<"admin.viewAs">,
   },

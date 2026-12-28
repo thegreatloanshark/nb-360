@@ -402,6 +402,13 @@ function Status({ view, onChange, filesEnabled }: { view: View; onChange: (v: Vi
           {view.status === "open" && view.waitingOn === "you" && <Pill tone="bad">{view.kind === "ask" ? "NoBroker Loans needs your answer" : "Waiting on your reply"}</Pill>}
         </div>
       </div>
+      {view.incident && view.status !== "closed" && (
+        <div className="note small" role="status">
+          This is affected by a known {view.incident.bank ? "bank " : ""}issue: {view.incident.affects}. NoBroker Loans is on it, and your query will be answered
+          when it's fixed.
+          {view.incident.workaround && <div>Meanwhile: {view.incident.workaround}</div>}
+        </div>
+      )}
       {view.status === "resolved" && (
         <div className="muted small">NoBroker Loans says this is resolved. If it is, close and rate it; if not, reply and say what is still wrong.</div>
       )}

@@ -100,6 +100,7 @@ export type Ctx = { env: Env; email: string | null; viewAs?: { id: string; name:
 export const VIEW_AS_READS = new Set([
   "people.me", "tickets.list", "tickets.counts", "tickets.get", "tickets.options", "tickets.targets", "tickets.vhs",
   "notifications.mine", "routing.get", "templates.list", "reports.get", "profile.get",
+  "registers.options", "incidents.list", "incidents.get", "registers.forTicket", "holds.list", "holds.get", "mis.list", "mis.get",
 ]);
 
 /** The person a super admin is viewing as, or a refusal. */
@@ -177,10 +178,11 @@ export type TicketRow = {
   deleted_by: string | null;
   delete_reason: string | null;
   merged_into: string | null;
+  incident_id: string | null;
 };
 
 /** Admins of a vertical (column H of the NB360 sheet) act for that ticket team too. */
-const adminTeams = (p: Person): TicketTeam[] => {
+export const adminTeams = (p: Person): TicketTeam[] => {
   try {
     const list = JSON.parse(p.admin_of || "[]") as string[];
     return [...new Set(list.flatMap((r) => teamsOfRole(r)))];
@@ -1583,7 +1585,7 @@ export const profileHandlers = {
   },
 };
 
-export type Handlers = typeof handlers & typeof peopleHandlers & typeof profileHandlers & typeof import("./settings").settingsHandlers & typeof import("./routing").routingHandlers & typeof import("./reports").reportHandlers;
+export type Handlers = typeof handlers & typeof peopleHandlers & typeof profileHandlers & typeof import("./settings").settingsHandlers & typeof import("./routing").routingHandlers & typeof import("./reports").reportHandlers & typeof import("./registers").registerHandlers;
 
 /** Hourly: open tickets go to L2 one working day past their deadline, and to L3 three working days past. Once per level. */
 export async function escalateOverdue(env: Env) {

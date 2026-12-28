@@ -25,3 +25,4 @@
 .dsa-pnr-box { justify-items: center; text-align: center; }
 .back { margin-bottom: 8px; }
 @media (max-width: 600px) { .vh-link { grid-template-columns: 1fr; justify-items: center; text-align: center; } .vh-row { grid-template-columns: 1fr; } .vh-row .pills { justify-content: flex-start; } }
+.vh-incident { margin: 0 0 12px; }
