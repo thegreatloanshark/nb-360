@@ -11,6 +11,8 @@ import { FileList, FilePicker, type Uploaded } from "../../src/shared/files";
 import { INDIA_CITIES } from "../../src/shared/indiaCities";
 import { CloseForm, ReopenForm, DsaCode, Pnr } from "./dsaParts";
 import type { vhHandlers } from "../../worker/dsa";
+import type { vhBrandingHandlers } from "../../worker/branding";
+import { BrandingForm, BrandingRows, BrandingStatus, type BrandingOptions } from "../../src/shared/branding";
 import { DEMO, demoVh, withDemoBar } from "../../src/shared/demo";
 
 /**
@@ -20,7 +22,7 @@ import { DEMO, demoVh, withDemoBar } from "../../src/shared/demo";
  */
 installInspectDeterrent();
 
-type H = typeof vhHandlers;
+type H = typeof vhHandlers & typeof vhBrandingHandlers;
 type Res<N extends keyof H> = Awaited<ReturnType<H[N]>>;
 type Me = Res<"vh.me">;
 type View = Res<"vh.get">;
@@ -93,7 +95,7 @@ function SignOut() {
 
 // ---------- The desk ----------
 
-type Tab = "queries" | "raise" | "link" | "banks";
+type Tab = "queries" | "raise" | "link" | "banks" | "branding";
 const refFromHash = () => (/^#(DSAT\d{6}-[A-Z0-9]{6})$/i.exec(location.hash)?.[1] ?? "").toUpperCase();
 
 function App() {
@@ -154,6 +156,7 @@ function App() {
             ["queries", "Your DSAs' queries"],
             ["raise", "Raise for a DSA"],
             ["link", "Your DSA help link"],
+            ["branding", "Creative requests"],
             ...(me.banks.length ? ([["banks", "Banks"]] as const) : []),
           ] as const
         ).map(([id, label]) => (
@@ -190,6 +193,86 @@ function App() {
       {tab === "raise" && <Raise me={me} onOpen={open} onRaised={() => void reload()} />}
       {tab === "link" && <HelpLink me={me} />}
       {tab === "banks" && <Banks me={me} />}
+      {tab === "branding" && <VhBranding />}
+    </div>
+  );
+}
+
+/** Creative requests to Branding: the VH's own, and their DSAs' (raised on the help link), which the VH follows. */
+function VhBranding() {
+  const [mode, setMode] = useState<"list" | "new" | string>("list");
+  const [view, setView] = useState<"open" | "closed" | "all">("open");
+  const [rows, setRows] = useState<Res<"vh.brandingList">["rows"] | null>(null);
+  const [opts, setOpts] = useState<BrandingOptions | null>(null);
+  const [one, setOne] = useState<Res<"vh.brandingGet"> | null>(null);
+  const [err, setErr] = useState("");
+  const loadList = () => call("vh.brandingList", { view }).then((r) => setRows(r.rows), (e) => setErr((e as Error).message));
+  const loadOne = (id: string) => call("vh.brandingGet", { id }).then(setOne, (e) => setErr((e as Error).message));
+  useEffect(() => {
+    void call("vh.brandingOptions").then(setOpts, (e) => setErr((e as Error).message));
+  }, []);
+  useEffect(() => {
+    setErr("");
+    if (mode === "list") void loadList();
+    else if (mode !== "new") void loadOne(mode);
+  }, [mode, view]);
+  const after = (p: Promise<unknown>) => p.then(() => loadOne(mode));
+
+  if (err) return <div className="alert">{err}</div>;
+  if (mode === "new") {
+    if (!opts) return <p className="muted">Loading…</p>;
+    return (
+      <div className="stack">
+        <button className="btn ghost back" onClick={() => setMode("list")}>
+          ← Creative requests
+        </button>
+        <h2>Ask Branding for a creative</h2>
+        <p className="muted">Branding sets the deadline once they've seen it. You'll see every step here.</p>
+        <BrandingForm options={opts} onSubmit={async (f) => setMode((await call("vh.brandingCreate", f)).id)} />
+      </div>
+    );
+  }
+  if (mode !== "list") {
+    if (!one || one.request.id !== mode) return <p className="muted">Loading…</p>;
+    return (
+      <div className="stack">
+        <button className="btn ghost back" onClick={() => setMode("list")}>
+          ← Creative requests
+        </button>
+        <BrandingStatus
+          r={one.request}
+          acts={
+            one.mine
+              ? {
+                  accept: (x) => after(call("vh.brandingAccept", { id: mode, ...x })),
+                  changes: (x) => after(call("vh.brandingChanges", { id: mode, ...x })),
+                  revise: (x) => after(call("vh.brandingRevise", { id: mode, ...x })),
+                }
+              : undefined
+          }
+          notMine="Your DSA accepts it or asks for changes from their status page, with their reference number."
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="stack">
+      <div className="card-head">
+        <p className="muted" style={{ margin: 0 }}>
+          Posters, decks, videos and more from Branding. Your DSAs can ask too, on your help link; you see theirs here.
+        </p>
+        <button className="btn primary" onClick={() => setMode("new")}>
+          New request
+        </button>
+      </div>
+      <div className="pills" role="tablist">
+        {(["open", "closed", "all"] as const).map((v) => (
+          <button key={v} role="tab" aria-selected={view === v} className={view === v ? "tab on" : "tab"} onClick={() => setView(v)}>
+            {v === "open" ? "Open" : v === "closed" ? "Closed" : "All"}
+          </button>
+        ))}
+      </div>
+      {!rows ? <p className="muted">Loading…</p> : <BrandingRows rows={rows} onOpen={setMode} showRaiser />}
     </div>
   );
 }
@@ -320,7 +403,7 @@ function Detail({ refNo, filesEnabled, onBack }: { refNo: string; filesEnabled: 
   const name = (from: View["messages"][number]["from"]) => (from === "dsa" ? `${view!.dsa.name} (DSA)` : FROM_VH[from]);
   return (
     <div className="stack">
-      <button className="linkish back" onClick={onBack}>
+      <button className="btn ghost back" onClick={onBack}>
         ← All queries
       </button>
       {err && <div className="alert">{err}</div>}

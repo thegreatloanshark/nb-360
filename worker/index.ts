@@ -20,6 +20,8 @@ import {
 import { reportHandlers } from "./reports";
 import { registerHandlers } from "./registers";
 import { bankHandlers } from "./banks";
+import { brandingHandlers, brandingHourly, createveWebhook, dsaBrandingHandlers, vhBrandingHandlers } from "./branding";
+import { financeHandlers, payoutsSync } from "./finance";
 import { dsaHandlers, refMayView, vhHandlers, vhMayView } from "./dsa";
 import { download, dropUnattached, upload } from "./files";
 import { type Vh, signedInVh } from "./vhAuth";
@@ -27,7 +29,10 @@ import { settingsHandlers } from "./settings";
 import { noticeUnassigned, routingHandlers, weeklySummary } from "./routing";
 import { demoSeed } from "./demoSeed";
 
-const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers, ...settingsHandlers, ...routingHandlers, ...reportHandlers, ...registerHandlers, ...bankHandlers };
+const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers, ...settingsHandlers, ...routingHandlers, ...reportHandlers, ...registerHandlers, ...bankHandlers, ...brandingHandlers, ...financeHandlers };
+// VH360 and the DSA help link: their tickets, plus Branding requests.
+const vhAll = { ...vhHandlers, ...vhBrandingHandlers };
+const dsaAll = { ...dsaHandlers, ...dsaBrandingHandlers };
 import { ASSETS } from "./assets.gen";
 import { directorySync, refuse, registersExport, ticketsExport } from "./directory";
 import { vhDirectorySync } from "./vhDirectory";
@@ -75,7 +80,7 @@ const json = (body: unknown, status = 200) =>
 
 /** The public DSA form and status page: no sign-in; the ticket reference is the key. Rate limited per visitor. */
 async function dsaApi(req: Request, env: Env, name: string): Promise<Response> {
-  if (req.method !== "POST" || !Object.hasOwn(dsaHandlers, name)) return json({ error: "Not found." }, 404);
+  if (req.method !== "POST" || !Object.hasOwn(dsaAll, name)) return json({ error: "Not found." }, 404);
   const visitor = req.headers.get("cf-connecting-ip") ?? "local";
   if (env.DSA_LIMIT && !(await env.DSA_LIMIT.limit({ key: visitor })).success) {
     return json({ error: "Too many tries. Wait a minute and try again." }, 429);
@@ -87,7 +92,7 @@ async function dsaApi(req: Request, env: Env, name: string): Promise<Response> {
     return json({ error: "Bad request." }, 400);
   }
   try {
-    const fn = dsaHandlers[name as keyof typeof dsaHandlers] as (env: Env, a: unknown) => Promise<unknown>;
+    const fn = dsaAll[name as keyof typeof dsaAll] as (env: Env, a: unknown) => Promise<unknown>;
     return json({ data: await fn(env, args) });
   } catch (e) {
     if (e instanceof UserError) return json({ error: e.message }, 400);
@@ -98,7 +103,7 @@ async function dsaApi(req: Request, env: Env, name: string): Promise<Response> {
 
 /** VH360: a signed-in VH's calls (POST /vh-api/<name>). */
 async function vhApi(req: Request, env: Env, name: string): Promise<Response> {
-  if (req.method !== "POST" || !Object.hasOwn(vhHandlers, name)) return json({ error: "Not found." }, 404);
+  if (req.method !== "POST" || !Object.hasOwn(vhAll, name)) return json({ error: "Not found." }, 404);
   const auth = await signedInVh(req, env);
   if ("refusal" in auth) return json({ error: auth.refusal }, 401);
   let args: unknown = {};
@@ -108,7 +113,7 @@ async function vhApi(req: Request, env: Env, name: string): Promise<Response> {
     return json({ error: "Bad request." }, 400);
   }
   try {
-    const fn = vhHandlers[name as keyof typeof vhHandlers] as (ctx: { env: Env; vh: Vh }, a: unknown) => Promise<unknown>;
+    const fn = vhAll[name as keyof typeof vhAll] as (ctx: { env: Env; vh: Vh }, a: unknown) => Promise<unknown>;
     return json({ data: await fn({ env, vh: auth.vh }, args) });
   } catch (e) {
     if (e instanceof UserError) return json({ error: e.message }, 400);
@@ -162,6 +167,8 @@ export default {
     if (url.pathname === "/directory/sync") return directorySync(req, env);
     if (url.pathname === "/directory/tickets") return ticketsExport(req, env);
     if (url.pathname === "/directory/registers") return registersExport(req, env);
+    if (url.pathname === "/directory/payouts") return payoutsSync(req, env);
+    if (url.pathname === "/createve/webhook") return createveWebhook(req, env);
     if (url.pathname === "/directory/vh-sync") return vhDirectorySync(req, env, refuse);
     if (url.pathname.startsWith("/dsa-api/")) return dsaApi(req, env, url.pathname.slice(9));
     if (url.pathname.startsWith("/vh-api/")) return vhApi(req, env, url.pathname.slice(8));
@@ -215,6 +222,8 @@ export default {
         if (un) console.log(`Told admins about ${un} ticket(s) still unassigned.`);
         const wk = await weeklySummary(env);
         if (wk) console.log(`Sent the weekly summary for ${wk} team(s).`);
+        const br = await brandingHourly(env).catch((e) => (console.error("branding hourly", e), { sent: 0, checked: 0 }));
+        if (br.sent || br.checked) console.log(`Branding: retried ${br.sent} request(s), checked ${br.checked} with CreateVE.`);
         const dropped = await dropUnattached(env);
         if (dropped) console.log(`Dropped ${dropped} file(s) never attached.`);
       })(),

@@ -7,6 +7,7 @@
  */
 import { incidentNo, registersForSheet } from "./registers";
 import { trackerForSheet } from "./banks";
+import { brandingForSheet } from "./branding";
 import { type Env, UserError, sendInvite, INVITE_DAYS } from "./api";
 import { audit } from "./settings";
 import { PARTNER_CRM_LABEL, TEAM_LABEL, categoryLabel, categoryOf, ticketName, type TicketTeam } from "../src/nb360/ticketRules";
@@ -267,5 +268,6 @@ export async function registersExport(req: Request, env: Env): Promise<Response>
   if (no) return no;
   const { holds, mis } = await registersForSheet(env);
   const tracker = await trackerForSheet(env);
-  return json({ ok: true, holdCount: holds.length, misCount: mis.length, trackerCount: tracker.length, holds, mis, tracker });
+  const branding = await brandingForSheet(env);
+  return json({ ok: true, holdCount: holds.length, misCount: mis.length, trackerCount: tracker.length, brandingCount: branding.length, holds, mis, tracker, branding });
 }

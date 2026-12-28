@@ -53,8 +53,8 @@ import { attachFiles, checkFiles, filesOf } from "./files";
 import type { Vh } from "./vhAuth";
 
 const REF_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I
-const refSuffix = () => [...crypto.getRandomValues(new Uint8Array(6))].map((x) => REF_ALPHABET[x % REF_ALPHABET.length]).join("");
-const normRef = (v: unknown) => str(v).toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
+export const refSuffix = () => [...crypto.getRandomValues(new Uint8Array(6))].map((x) => REF_ALPHABET[x % REF_ALPHABET.length]).join("");
+export const normRef = (v: unknown) => str(v).toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
 
 export type DsaDetails = { name: string; code: string; mobile: string; email: string; city: string };
 
@@ -251,7 +251,7 @@ async function byRef(env: Env, ref: unknown) {
   return t;
 }
 
-async function vhBySlug(env: Env, slug: unknown) {
+export async function vhBySlug(env: Env, slug: unknown) {
   const s = str(slug).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20);
   const vh = s ? await one<Vh>(env, "SELECT * FROM vhs WHERE slug = ? AND active = 1", s) : null;
   if (!vh) throw new UserError("This help link isn't active. Ask your VH for their current link.");

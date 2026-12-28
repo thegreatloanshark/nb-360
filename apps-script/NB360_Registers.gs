@@ -1,9 +1,9 @@
-// NB360 register sync (Hold register, Missing MIS and the Collections tracker). Add this file to the same Apps Script project as NB360_Directory.gs and NB360_Tickets.gs:
+// NB360 register sync (Hold register, Missing MIS, the Collections tracker and Branding requests). Add this file to the same Apps Script project as NB360_Directory.gs and NB360_Tickets.gs:
 // it uses NB360_SITE and NB360_SHEET_ID from NB360_Directory.gs, the NB360_DIRECTORY_SECRET script property, and
 // nb360Cell_ from NB360_Tickets.gs.
 // Every 5 minutes it reads the Hold register and the Missing-MIS register from NB 360 and keeps one row per entry
 // on the "Hold Register" and "Missing MIS" tabs (made if missing): new entries are added at the bottom, changed
-// entries are updated in place. NB 360 stays the record; edits made to these rows by hand are overwritten.
+// entries are updated in place. Branding requests go to "Tasks for CreateVE". NB 360 stays the record; edits made to these rows by hand are overwritten.
 // First time: run previewNB360Registers, then installNB360RegisterSync.
 
 const NB360_REGISTER_TABS = {
@@ -36,11 +36,21 @@ const NB360_REGISTER_TABS = {
       ['Cases','cases'], ['LANs','lans'], ['Note','note'], ['Last changed by','updatedBy'], ['Last change','updatedAt'],
     ],
   },
+  branding: {
+    name: 'Tasks for CreateVE',
+    key: 'rowId',
+    columns: [
+      ['Row ID','rowId'], ['Request','no'], ['Raised on','raisedAt'], ['Raised by','raisedBy'], ['From','from'], ['VH','vh'],
+      ['Title','title'], ['Type','type'], ['For','audience'], ['CreateVE code','createveCode'], ['Stage','stage'], ['Deadline','deadline'],
+      ['Delivered on','deliveredAt'], ['Rounds of changes','rounds'], ['Speed rating','speed'], ['Quality rating','quality'],
+      ['Closed on','closedAt'], ['Last change','updatedAt'],
+    ],
+  },
 };
 // Times (ms) become date-times; YYYY-MM-DD fields become dates; amounts and counts stay numbers.
-const NB360_REG_TIME_KEYS = ['closedAt','addedAt','updatedAt','lastFollowupAt'];
+const NB360_REG_TIME_KEYS = ['closedAt','addedAt','updatedAt','lastFollowupAt','raisedAt','deadline','deliveredAt'];
 const NB360_REG_DAY_KEYS = ['heldSince','nextActionDue','disbursedOn','firstRequestedOn','invoiceDate','receivedDate'];
-const NB360_REG_NUMBER_KEYS = ['amount','ageDays','recoveryAmount','followups','payoutImpact','invoiceAmount','receivedAmount','outstanding','cases'];
+const NB360_REG_NUMBER_KEYS = ['amount','ageDays','recoveryAmount','followups','payoutImpact','invoiceAmount','receivedAmount','outstanding','cases','rounds','speed','quality'];
 
 function nb360FetchRegisters_() {
   const token = PropertiesService.getScriptProperties().getProperty('NB360_DIRECTORY_SECRET') || '';
@@ -56,7 +66,8 @@ function nb360FetchRegisters_() {
   const result = JSON.parse(text);
   if (result.ok!==true || !Array.isArray(result.holds) || !Array.isArray(result.mis) ||
       result.holdCount!==result.holds.length || result.misCount!==result.mis.length ||
-      !Array.isArray(result.tracker) || result.trackerCount!==result.tracker.length)
+      !Array.isArray(result.tracker) || result.trackerCount!==result.tracker.length ||
+      !Array.isArray(result.branding) || result.brandingCount!==result.branding.length)
     throw Error('Unconfirmed register fetch: '+text.slice(0,300));
   return result;
 }
@@ -96,7 +107,7 @@ function nb360RegisterFormats_(spec, tab, rows) {
     const range = tab.getRange(2,i+1,rows,1);
     if (NB360_REG_TIME_KEYS.includes(k)) range.setNumberFormat('dd mmm yyyy, h:mm am/pm');
     else if (NB360_REG_DAY_KEYS.includes(k)) range.setNumberFormat('dd mmm yyyy');
-    else if (NB360_REG_NUMBER_KEYS.includes(k)) range.setNumberFormat(k==='ageDays' || k==='followups' || k==='cases' ? '0' : '#,##0.00');
+    else if (NB360_REG_NUMBER_KEYS.includes(k)) range.setNumberFormat(['ageDays','followups','cases','rounds','speed','quality'].includes(k) ? '0' : '#,##0.00');
     else range.setNumberFormat('@');
   });
 }
@@ -130,7 +141,8 @@ function previewNB360Registers() {
   const r = nb360FetchRegisters_();
   const report = {holds:r.holds.length, openHolds:r.holds.filter(h => h.status==='On hold' || h.status==='Release asked for').length,
     mis:r.mis.length, missing:r.mis.filter(m => m.status==='Missing').length,
-    trackerRows:r.tracker.length, notFullyReceived:r.tracker.filter(t => t.status!=='Received').length};
+    trackerRows:r.tracker.length, notFullyReceived:r.tracker.filter(t => t.status!=='Received').length,
+    brandingRequests:r.branding.length};
   console.log(JSON.stringify(report));
   return report;
 }
@@ -145,6 +157,7 @@ function syncNB360Registers() {
       holds: nb360WriteRegister_(NB360_REGISTER_TABS.holds, r.holds),
       mis: nb360WriteRegister_(NB360_REGISTER_TABS.mis, r.mis),
       tracker: nb360WriteRegister_(NB360_REGISTER_TABS.tracker, r.tracker),
+      branding: nb360WriteRegister_(NB360_REGISTER_TABS.branding, r.branding),
     };
     console.log(JSON.stringify(report));
   } finally { lock.releaseLock(); }

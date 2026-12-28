@@ -1,6 +1,6 @@
 /**
  * The demo (vite --mode demo, published as a Claude artifact, hosted nowhere): NB 360's own Worker runs inside the
- * page. Its API calls (/api, /vh-api, /demo) never leave the browser: they go to the Worker's fetch handler, with
+ * page. Its API calls (/api, /vh-api, /dsa-api, /demo) never leave the browser: they go to the Worker's fetch handler, with
  * an in-memory SQLite database (sql.js) standing in for D1, built from the real migrations and filled with
  * made-up data (worker/demoSeed.ts). Changes made during a demo are kept in this browser until "Reset demo data".
  */
@@ -99,7 +99,7 @@ export async function startDemoBackend() {
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const req = new Request(input, init);
     const url = new URL(req.url);
-    if (url.host !== location.host || !/^\/(api|vh-api|demo|upload|files)(\/|$)/.test(url.pathname)) return real(input, init);
+    if (url.host !== location.host || !/^\/(api|vh-api|dsa-api|demo|upload|files)(\/|$)/.test(url.pathname)) return real(input, init);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const res = await (worker as any).fetch(req, env, ctx);
     if (req.method !== "GET" || url.pathname === "/demo/personas") save(db);
