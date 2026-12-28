@@ -194,6 +194,9 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "routing.change": "Changed routing",
   "person.away": "Changed away status",
   "template.change": "Changed a saved reply",
+  "ticket.delete": "Deleted a ticket",
+  "ticket.merge": "Merged a ticket",
+  "view_as": "Viewed NB 360 as someone",
 };
 
 const SETTING_LABEL: Record<Key, string> = {

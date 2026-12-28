@@ -191,7 +191,7 @@ type RecentRow = {
   subject: string;
   fromTeam: keyof typeof TEAM_LABEL;
   toTeam: keyof typeof TEAM_LABEL;
-  status: "open" | "resolved" | "closed";
+  status: "open" | "resolved" | "closed" | "deleted";
   overdue: boolean;
   lastActivityAt: number;
   mine: "raised" | "handled";
