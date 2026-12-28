@@ -20,6 +20,7 @@ import {
 import { reportHandlers } from "./reports";
 import { registerHandlers } from "./registers";
 import { bankHandlers } from "./banks";
+import { catalogHandlers, syncCatalog } from "./catalog";
 import { brandingHandlers, brandingHourly, createveWebhook, dsaBrandingHandlers, vhBrandingHandlers } from "./branding";
 import { financeHandlers, payoutsSync } from "./finance";
 import { dsaHandlers, refMayView, vhHandlers, vhMayView } from "./dsa";
@@ -29,7 +30,7 @@ import { settingsHandlers } from "./settings";
 import { noticeUnassigned, routingHandlers, weeklySummary } from "./routing";
 import { demoSeed } from "./demoSeed";
 
-const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers, ...settingsHandlers, ...routingHandlers, ...reportHandlers, ...registerHandlers, ...bankHandlers, ...brandingHandlers, ...financeHandlers };
+const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers, ...settingsHandlers, ...routingHandlers, ...reportHandlers, ...registerHandlers, ...bankHandlers, ...catalogHandlers, ...brandingHandlers, ...financeHandlers };
 // VH360 and the DSA help link: their tickets, plus Branding requests.
 const vhAll = { ...vhHandlers, ...vhBrandingHandlers };
 const dsaAll = { ...dsaHandlers, ...dsaBrandingHandlers };
@@ -209,7 +210,10 @@ export default {
     }
   },
 
-  async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
+  async scheduled(c: ScheduledController, env: Env, ctx: ExecutionContext) {
+    // Every 15 minutes: copy the bank catalog. The rest runs on the hourly tick only.
+    ctx.waitUntil(syncCatalog(env).catch((e) => (console.error("catalog sync", e), null)));
+    if (c.cron !== "17 * * * *") return;
     ctx.waitUntil(
       (async () => {
         const told = await noticeOverdue(env);

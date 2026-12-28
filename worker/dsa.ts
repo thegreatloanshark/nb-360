@@ -36,6 +36,7 @@ import { audit, calendarFor, loadSettings, type Settings } from "./settings";
 import { noticeLowRating, routeNew } from "./routing";
 import { outsideIncident, vhIncidents } from "./registers";
 import { vhBankSummaries } from "./banks";
+import { catalogView } from "./catalog";
 import { addWorkingDays, sameDayDue, toMinutes } from "./workTime";
 
 /** When a DSA query raised now is due: same-day types by closing (before the cut-off), the rest after N working days. */
@@ -274,6 +275,13 @@ export const dsaHandlers = {
     };
   },
 
+  /** The bank catalog (payout conditions per bank and product), on a VH's help link only. */
+  "dsa.catalog": async (env: Env, a: { slug?: string }) => {
+    const vh = a?.slug ? await vhBySlug(env, a.slug) : null;
+    if (!vh) throw new UserError("Open your VH's help link to see the bank catalog.");
+    return catalogView(env);
+  },
+
   "dsa.create": async (
     env: Env,
     a: { slug: string; name: string; code: string; mobile: string; email: string; city: string; category: string; otherText?: string; subject: string; description: string; details?: { label: string; value: string }[]; files?: { id: string; claim: string }[] },
@@ -364,6 +372,9 @@ export const vhHandlers = {
       filesEnabled: !!env.FILES,
     };
   },
+
+  /** The bank catalog: payout conditions per bank and product. */
+  "vh.catalog": async ({ env }: VhCtx) => catalogView(env),
 
   "vh.list": async ({ env, vh }: VhCtx, a: { view?: "waiting" | "open" | "closed" | "all"; search?: string }) => {
     const view = a?.view ?? "open";
