@@ -9,7 +9,8 @@ import type { Database } from "sql.js";
 import worker from "nb360-worker";
 
 const migrations = import.meta.glob("../../migrations/*.sql", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
-const SAVED = "nb360.demo.db";
+// The saved copy belongs to one set of migrations: after an update that adds one, the demo starts fresh.
+const SAVED = `nb360.demo.db.${Object.keys(migrations).sort().pop()?.replace(/^.*\//, "") ?? ""}`;
 
 type Value = string | number | null | Uint8Array;
 const clean = (v: unknown): Value => (v === undefined || v === null ? null : typeof v === "boolean" ? (v ? 1 : 0) : (v as Value));
@@ -74,6 +75,7 @@ function save(db: Database) {
 function load(SQL: Awaited<ReturnType<typeof initSqlJs>>): Database {
   try {
     const saved = localStorage.getItem(SAVED);
+    for (const k of Object.keys(localStorage)) if (k.startsWith("nb360.demo.db") && k !== SAVED) localStorage.removeItem(k);
     if (saved) return new SQL.Database(Uint8Array.from(atob(saved), (c) => c.charCodeAt(0)));
   } catch {
     // Unreadable: start fresh.

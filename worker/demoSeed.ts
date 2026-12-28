@@ -329,19 +329,19 @@ ins("branding_codes", { code: "CVE-DEMO-3", request_id: "br3", round: 0 });
 const pm = mon(1);
 const pay = (dsa: string, name: string, email: string, vh: string, lan: string, bank: string, amount: number, status: string, r: Record<string, unknown> = {}) =>
   ins("payout_rows", { id: `${pm}|${dsa}|${lan}`, month: pm, dsa_code: dsa, dsa_name: name, dsa_email: email, vh_email: `${vh}@demo.nb360`, lan, bank, amount, status, present: 1, first_seen: now - 9 * D, changed_at: now - 1 * D, ...r });
-pay("NBST400101", "Suresh Yadav", "suresh.yadav@example.com", "meera.pillai", "HD56010", "HDFC Bank", 18400, "processed", { paid_date: day(1), utr: "UTR NBL5521901" });
+pay("NBST400101", "Suresh Yadav", "suresh.yadav@example.com", "meera.pillai", "HD56010", "HDFC Bank", 18400, "processed", { paid_date: day(1), utr: "NBL5521901" });
 pay("NBST400101", "Suresh Yadav", "suresh.yadav@example.com", "meera.pillai", "HD56044", "HDFC Bank", 9200, "on_hold", { hold_reason: "Waiting for HDFC's MIS confirmation" });
-pay("NBST400205", "Manoj Tiwari", "manoj.tiwari@example.com", "karan.malhotra", "AX87990", "Axis Bank", 12750, "processed", { paid_date: day(4), utr: "UTR NBL5519020" });
+pay("NBST400205", "Manoj Tiwari", "manoj.tiwari@example.com", "karan.malhotra", "AX87990", "Axis Bank", 12750, "processed", { paid_date: day(4), utr: "NBL5519020" });
 pay("NBST400311", "Divya Krishnan", "divya.k@example.com", "lakshmi.reddy", "SB77188", "SBI", 22000, "pending");
 const sign = "\n\nRegards,\nPayouts team\nNoBroker Loans";
 const mail = (id: string, kind: string, dedupe: string, dsa: string, name: string, to: string, cc: string, subject: string, body: string, lans: string[], r: Record<string, unknown> = {}) =>
   ins("finance_emails", { id, kind, dedupe, month: pm, dsa_code: dsa, dsa_name: name, to_email: to, cc_email: cc, subject, body, rows: JSON.stringify(lans.map((l) => `${pm}|${dsa}|${l}`)), status: "draft", created_at: now - 1 * D, updated_at: now - 1 * D, ...r });
-mail("fe1", "processed", `processed:${pm}|NBST400101|HD56010:UTR NBL5521901:${day(1)}`, "NBST400101", "Suresh Yadav", "suresh.yadav@example.com", "meera.pillai@demo.nb360",
-  "Payout processed: HD56010, HDFC Bank", `Dear Suresh Yadav,\n\nYour payout for HD56010 (HDFC Bank) of ₹18,400 has been processed on ${day(1)}. UTR: UTR NBL5521901.${sign}`, ["HD56010"]);
+mail("fe1", "processed", `processed:${pm}|NBST400101|HD56010:NBL5521901:${day(1)}`, "NBST400101", "Suresh Yadav", "suresh.yadav@example.com", "meera.pillai@demo.nb360",
+  "Payout processed: HD56010, HDFC Bank", `Dear Suresh Yadav,\n\nYour payout for HD56010 (HDFC Bank) of ₹18,400 has been processed on ${day(1)}. UTR: NBL5521901.${sign}`, ["HD56010"]);
 mail("fe2", "on_hold", `on_hold:${pm}|NBST400101|HD56044:Waiting for HDFC's MIS confirmation`, "NBST400101", "Suresh Yadav", "suresh.yadav@example.com", "meera.pillai@demo.nb360",
   "Payout on hold: HD56044, HDFC Bank", `Dear Suresh Yadav,\n\nYour payout for HD56044 (HDFC Bank) of ₹9,200 is on hold. Reason: Waiting for HDFC's MIS confirmation.\n\nWe'll write again once it's released.${sign}`, ["HD56044"]);
-mail("fe3", "processed", `processed:${pm}|NBST400205|AX87990:UTR NBL5519020:${day(4)}`, "NBST400205", "Manoj Tiwari", "manoj.tiwari@example.com", "karan.malhotra@demo.nb360",
-  "Payout processed: AX87990, Axis Bank", `Dear Manoj Tiwari,\n\nYour payout for AX87990 (Axis Bank) of ₹12,750 has been processed on ${day(4)}. UTR: UTR NBL5519020.${sign}`, ["AX87990"],
+mail("fe3", "processed", `processed:${pm}|NBST400205|AX87990:NBL5519020:${day(4)}`, "NBST400205", "Manoj Tiwari", "manoj.tiwari@example.com", "karan.malhotra@demo.nb360",
+  "Payout processed: AX87990, Axis Bank", `Dear Manoj Tiwari,\n\nYour payout for AX87990 (Axis Bank) of ₹12,750 has been processed on ${day(4)}. UTR: NBL5519020.${sign}`, ["AX87990"],
   { status: "sent", sent_by: "Deepak Nair", sent_at: now - 3 * D, message_id: "demo-1", updated_at: now - 3 * D });
 out.push(`INSERT INTO sync_state (key, value) VALUES ('payouts_baseline', ${now - 9 * D}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`);
 out.push(`INSERT INTO sync_state (key, value) VALUES ('payouts_synced_at', ${now - 20 * 60_000}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`);
