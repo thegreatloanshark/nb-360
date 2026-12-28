@@ -53,6 +53,10 @@ export type Env = {
   DEMO?: string;
   /** Local development and the demo site only: act as this email (or x-dev-email) without signing in. */
   DEV_EMAIL?: string;
+  /** The NB Catalog's Supabase project address, e.g. https://<project>.supabase.co: the bank catalog is copied from it. */
+  CATALOG_SUPABASE_URL?: string;
+  /** Secret: a server key for that project, used only to read the catalog tables. */
+  CATALOG_SUPABASE_SECRET_KEY?: string;
   /** Shared with the NB360 sheet's Apps Script, which posts the directory to /directory/sync. */
   DIRECTORY_SECRET?: string;
   /** Comma-separated: people told of every L3 escalation, on top of the super admins. */
@@ -129,7 +133,7 @@ export type Ctx = { env: Env; email: string | null; viewAs?: { id: string; name:
 export const VIEW_AS_READS = new Set([
   "people.me", "tickets.list", "tickets.counts", "tickets.get", "tickets.options", "tickets.targets", "tickets.vhs",
   "notifications.mine", "routing.get", "templates.list", "reports.get", "profile.get",
-  "registers.options", "incidents.list", "incidents.get", "registers.forTicket", "holds.list", "holds.get", "mis.list", "mis.get", "banks.list", "banks.get", "tracker.list", "tracker.get",
+  "registers.options", "incidents.list", "incidents.get", "registers.forTicket", "holds.list", "holds.get", "mis.list", "mis.get", "banks.list", "banks.get", "catalog.list", "tracker.list", "tracker.get",
   "branding.options", "branding.list", "branding.get", "finance.overview", "finance.list", "finance.get", "finance.payouts",
 ]);
 
@@ -1622,7 +1626,7 @@ export const profileHandlers = {
   },
 };
 
-export type Handlers = typeof handlers & typeof peopleHandlers & typeof profileHandlers & typeof import("./settings").settingsHandlers & typeof import("./routing").routingHandlers & typeof import("./reports").reportHandlers & typeof import("./registers").registerHandlers & typeof import("./banks").bankHandlers & typeof import("./branding").brandingHandlers & typeof import("./finance").financeHandlers;
+export type Handlers = typeof handlers & typeof peopleHandlers & typeof profileHandlers & typeof import("./settings").settingsHandlers & typeof import("./routing").routingHandlers & typeof import("./reports").reportHandlers & typeof import("./registers").registerHandlers & typeof import("./banks").bankHandlers & typeof import("./catalog").catalogHandlers & typeof import("./branding").brandingHandlers & typeof import("./finance").financeHandlers;
 
 /** Hourly: open tickets go to L2 one working day past their deadline, and to L3 three working days past. Once per level. */
 export async function escalateOverdue(env: Env) {

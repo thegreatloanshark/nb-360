@@ -14,6 +14,7 @@ import type { vhHandlers } from "../../worker/dsa";
 import type { vhBrandingHandlers } from "../../worker/branding";
 import { BrandingForm, BrandingRows, BrandingStatus, type BrandingOptions } from "../../src/shared/branding";
 import { DEMO, demoVh, withDemoBar } from "../../src/shared/demo";
+import { Catalog, type CatalogData } from "../../src/shared/Catalog";
 
 /**
  * VH360 · DSA desk (/vh360). VHs sign in with the same Clerk account they use for NB Referrals. A VH sees every
@@ -157,7 +158,7 @@ function App() {
             ["raise", "Raise for a DSA"],
             ["link", "Your DSA help link"],
             ["branding", "Creative requests"],
-            ...(me.banks.length ? ([["banks", "Banks"]] as const) : []),
+            ["banks", "Banks & payouts"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -277,13 +278,21 @@ function VhBranding() {
   );
 }
 
-/** Banking Alliance's short summary per bank. The full rules stay inside NB 360. */
+/** The bank catalog (payout conditions per bank and product), then Banking Alliance's short notes per bank. */
 function Banks({ me }: { me: Me }) {
+  const [cat, setCat] = useState<CatalogData | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    call("vh.catalog").then(setCat, (e) => setErr((e as Error).message));
+  }, []);
   const [q, setQ] = useState("");
   const shown = me.banks.filter((b) => !q || `${b.bank} ${b.summary}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="stack">
-      <input className="search" value={q} placeholder="Search banks" onChange={(e) => setQ(e.target.value)} aria-label="Search banks" />
+      {err && <div className="alert">{err}</div>}
+      {!cat && !err ? <p className="muted">Loading…</p> : cat && <Catalog data={cat} intro="Payout conditions for every bank and product, from the NB Catalog. Your DSAs see the same on your help link." />}
+      {me.banks.length > 0 && <h2>Notes from Banking Alliance</h2>}
+      {me.banks.length > 3 && <input className="search" value={q} placeholder="Search notes" onChange={(e) => setQ(e.target.value)} aria-label="Search notes" />}
       {shown.map((b) => (
         <div key={b.bank} className="card stack-sm">
           <h3>{b.bank}</h3>
@@ -291,7 +300,7 @@ function Banks({ me }: { me: Me }) {
           <p className="muted small">Updated {fmtTime(b.updatedAt)}. For anything not here, raise a query to CRM.</p>
         </div>
       ))}
-      {!shown.length && <p className="muted">Nothing matches.</p>}
+      {me.banks.length > 0 && !shown.length && <p className="muted">Nothing matches.</p>}
     </div>
   );
 }

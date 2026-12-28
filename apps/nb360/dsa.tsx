@@ -8,6 +8,7 @@ import { FileList, FilePicker, type Uploaded } from "../../src/shared/files";
 import { INDIA_CITIES } from "../../src/shared/indiaCities";
 import { CloseForm, ReopenForm, DsaCode } from "./dsaParts";
 import { DEMO, demoSlug, withDemoBar } from "../../src/shared/demo";
+import { Catalog, type CatalogData } from "../../src/shared/Catalog";
 import type { dsaHandlers } from "../../worker/dsa";
 import type { dsaBrandingHandlers } from "../../worker/branding";
 import { BrandingForm, BrandingStatus, type BrandingOptions, type BrandingView } from "../../src/shared/branding";
@@ -60,7 +61,7 @@ const slug = DEMO ? demoSlug() : (/^\/h\/([a-z0-9]+)/i.exec(location.pathname)?.
 
 function App() {
   const [ref, setRef] = useState(refFromHash());
-  const [tab, setTab] = useState<"raise" | "creative" | "check">(ref || !slug ? "check" : "raise");
+  const [tab, setTab] = useState<"raise" | "creative" | "banks" | "check">(ref || !slug ? "check" : "raise");
   const [opts, setOpts] = useState<Res<"dsa.options"> | null>(null);
   const [optsErr, setOptsErr] = useState("");
   useEffect(() => {
@@ -111,6 +112,9 @@ function App() {
           <button className={tab === "creative" ? "tab on" : "tab"} onClick={() => setTab("creative")}>
             Request a creative
           </button>
+          <button className={tab === "banks" ? "tab on" : "tab"} onClick={() => setTab("banks")}>
+            Banks &amp; payouts
+          </button>
           <button className={tab === "check" ? "tab on" : "tab"} onClick={() => setTab("check")}>
             Check a reference
           </button>
@@ -140,11 +144,25 @@ function App() {
             }}
           />
         ))}
+      {tab === "banks" && slug && !optsErr && <Banks />}
       {tab === "check" && <Check refNo={ref} onOpen={open} filesEnabled={!!opts?.filesEnabled} />}
 
       <footer className="dsa-foot muted small">NoBroker Loans · VH360</footer>
     </div>
   );
+}
+
+// ---------- Banks & payouts ----------
+
+function Banks() {
+  const [cat, setCat] = useState<CatalogData | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    call("dsa.catalog", { slug }).then(setCat, (e) => setErr((e as Error).message));
+  }, []);
+  if (err) return <div className="alert">{err}</div>;
+  if (!cat) return <p className="muted">Loading…</p>;
+  return <Catalog data={cat} intro="Payout conditions for every bank and product NoBroker Loans works with. For anything not here, raise a query." />;
 }
 
 // ---------- Raise ----------
