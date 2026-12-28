@@ -29,6 +29,7 @@ import {
   teamMembers,
   priorityDue,
   reopenTicket,
+  setLocation,
 } from "./api";
 import { REOPEN_DAYS, categoriesFor, categoryLabel, categoryOf, ticketName } from "../src/nb360/ticketRules";
 import { audit, calendarFor, loadSettings, type Settings } from "./settings";
@@ -129,6 +130,7 @@ export async function insertDsaTicket(
       throw e;
     }
     await attachFiles(env, id, null, t.files, t.uploader);
+    await setLocation(env, id);
     return { id, ref, no: ticketName({ number: -n }) };
   }
   throw new UserError("Couldn't save the query just now. Try again.");
@@ -240,7 +242,7 @@ export async function outsideClose(env: Env, t: TicketRow, a: { tat: unknown; qu
 async function byRef(env: Env, ref: unknown) {
   const r = normRef(ref);
   if (!/^DSAT\d{6}-[A-Z0-9]{6}$/.test(r)) throw new UserError("Check the reference: it looks like DSAT000123-AB7KQM.");
-  const t = await one<TicketRow>(env, "SELECT * FROM tickets WHERE ref = ?", r);
+  const t = await one<TicketRow>(env, "SELECT * FROM tickets WHERE ref = ? AND status <> 'deleted'", r);
   if (!t) throw new UserError("No query has this reference. Check it and try again.");
   return t;
 }
@@ -306,7 +308,7 @@ export const dsaHandlers = {
 /** May someone holding this reference open this ticket's files? */
 export async function refMayView(env: Env, ref: string | null, ticketId: string) {
   if (!ref) return false;
-  const t = await one<{ id: string }>(env, "SELECT id FROM tickets WHERE ref = ?", normRef(ref));
+  const t = await one<{ id: string }>(env, "SELECT id FROM tickets WHERE ref = ? AND status <> 'deleted'", normRef(ref));
   return t?.id === ticketId;
 }
 
@@ -326,8 +328,8 @@ export const vhHandlers = {
   "vh.me": async ({ env, vh }: VhCtx) => {
     const counts = await one<{ open: number; waiting: number; overdue: number }>(
       env,
-      `SELECT SUM(status <> 'closed') AS open,
-              SUM(status <> 'closed' AND waiting_on = CASE WHEN from_team = 'dsa' THEN 'raiser' ELSE 'handler' END) AS waiting,
+      `SELECT SUM(status IN ('open', 'resolved')) AS open,
+              SUM(status IN ('open', 'resolved') AND waiting_on = CASE WHEN from_team = 'dsa' THEN 'raiser' ELSE 'handler' END) AS waiting,
               SUM(status = 'open' AND waiting_on <> CASE WHEN from_team = 'dsa' THEN 'raiser' ELSE 'handler' END AND deadline < ?) AS overdue
        FROM tickets WHERE vh_code = ?`,
       Date.now(),
@@ -374,6 +376,7 @@ export const vhHandlers = {
         binds.push(...Array(4).fill(`%${s}%`));
       }
     }
+    where.push("status <> 'deleted'");
     const rows = await all<TicketRow>(env, `SELECT * FROM tickets WHERE ${where.join(" AND ")} ORDER BY last_activity_at DESC LIMIT 200`, ...binds);
     const now = Date.now();
     return rows.map((t) => {

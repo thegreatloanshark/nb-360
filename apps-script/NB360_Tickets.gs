@@ -21,6 +21,8 @@ const NB360_TICKET_COLUMNS = [
   ['Acknowledge by','ackDue'], ['Acknowledged on','acknowledgedAt'], ['First action by','firstActionDue'], ['First action on','firstActionAt'],
   ['LAN','lan'], ['Bank','bank'], ['DSA code','dsaCode'], ['Invoice number','invoiceNo'], ['Amount','amount'], ['Original case date','caseDate'],
   ['Same case as','duplicateOf'], ['Resolved on','resolvedAt'], ['Resolution evidence','resolution'], ['Times reopened','reopenCount'],
+  // Added with Phase 3: where the case is (the DSA's city, or the raiser's Location).
+  ['Location','location'],
 ];
 const NB360_DATE_KEYS = ['raisedAt','deadline','escalatedAt','closedAt','lastActivityAt','ackDue','acknowledgedAt','firstActionDue','firstActionAt','resolvedAt'];
 const NB360_NUMBER_KEYS = ['tatRating','qualityRating','escalationLevel','amount','reopenCount'];

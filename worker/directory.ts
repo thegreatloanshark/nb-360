@@ -13,7 +13,7 @@ export const DEPARTMENTS = ["crm", "banking_alliance", "collections", "payouts",
 const OWNER = "shivankur.ghosh@nobroker.in";
 const MAX_INVITES_PER_RUN = 20;
 
-type InUser = { name: string; email: string; department: string; adminOf: string[]; superAdmin: boolean };
+type InUser = { name: string; email: string; department: string; adminOf: string[]; superAdmin: boolean; locations: string[] };
 type Row = { id: string; email: string; role: string; active: number; super_admin: number; joined_at: number | null; invited_at: number | null };
 
 const json = (body: unknown, status = 200) =>
@@ -40,7 +40,11 @@ function parse(body: unknown): { capturedAt: number; users: InUser[] } {
     if (department && !DEPARTMENTS.includes(department)) throw new UserError(`${email}: unknown department ${department}.`);
     if (adminOf.some((x) => !DEPARTMENTS.includes(x))) throw new UserError(`${email}: unknown vertical in admin list.`);
     if (!department && !adminOf.length && u?.superAdmin !== true) throw new UserError(`${email}: needs a department or an admin role.`);
-    return { name, email, department, adminOf: [...new Set(adminOf)].sort(), superAdmin: u?.superAdmin === true };
+    // Location (Team table, column D): cities, kept as written. Older scripts send none.
+    const locations = Array.isArray(u?.locations)
+      ? [...new Set((u.locations as unknown[]).filter((x): x is string => typeof x === "string").map((x) => x.trim().slice(0, 60)).filter(Boolean))].slice(0, 20)
+      : [];
+    return { name, email, department, adminOf: [...new Set(adminOf)].sort(), superAdmin: u?.superAdmin === true, locations };
   });
   if (!users.some((u) => u.superAdmin && u.email === OWNER)) throw new UserError(`The snapshot has no Super Admin row for ${OWNER}.`);
   return { capturedAt: b.capturedAt, users };
@@ -83,20 +87,20 @@ export async function directorySync(req: Request, env: Env): Promise<Response> {
     const adminOf = JSON.stringify(u.adminOf);
     if (!p) {
       added++;
-      // People only in the Leadership table (E:H) have no department: they are Leadership.
+      // People only in the Leadership table have no department: they are Leadership.
       const role = u.department || "leadership";
       stmts.push(
         env.DB.prepare(
-          "INSERT INTO people (id, name, email, role, active, super_admin, created_at, admin_of, directory_synced_at) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)",
-        ).bind(crypto.randomUUID(), u.name, u.email, role, u.superAdmin ? 1 : 0, now, adminOf, now),
+          "INSERT INTO people (id, name, email, role, active, super_admin, created_at, admin_of, directory_synced_at, locations) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?)",
+        ).bind(crypto.randomUUID(), u.name, u.email, role, u.superAdmin ? 1 : 0, now, adminOf, now, JSON.stringify(u.locations)),
       );
     } else {
       updated++;
       // Someone who has joined may have changed their own name in the profile window: keep it.
       stmts.push(
         env.DB.prepare(
-          `UPDATE people SET role = ?, admin_of = ?, active = 1, super_admin = ?, directory_synced_at = ?${p.joined_at ? "" : ", name = ?"} WHERE id = ?`,
-        ).bind(...[u.department || p.role, adminOf, u.superAdmin || u.email === OWNER ? 1 : 0, now, ...(p.joined_at ? [] : [u.name]), p.id]),
+          `UPDATE people SET role = ?, admin_of = ?, active = 1, super_admin = ?, directory_synced_at = ?, locations = ?${p.joined_at ? "" : ", name = ?"} WHERE id = ?`,
+        ).bind(...[u.department || p.role, adminOf, u.superAdmin || u.email === OWNER ? 1 : 0, now, JSON.stringify(u.locations), ...(p.joined_at ? [] : [u.name]), p.id]),
       );
     }
   }
@@ -108,6 +112,13 @@ export async function directorySync(req: Request, env: Env): Promise<Response> {
   }
   stmts.push(
     env.DB.prepare("INSERT INTO sync_state (key, value) VALUES ('directory', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(snap.capturedAt),
+  );
+  // Tickets raised before their raiser had a Location take it now (a DSA query already has the DSA's city).
+  stmts.push(
+    env.DB.prepare(
+      `UPDATE tickets SET location = (SELECT group_concat(j.value, ', ') FROM people p, json_each(p.locations) j WHERE p.id = tickets.raised_by)
+       WHERE location IS NULL AND from_team <> 'dsa'`,
+    ),
   );
   await env.DB.batch(stmts);
 
@@ -159,12 +170,13 @@ export async function ticketsExport(req: Request, env: Env): Promise<Response> {
     acknowledged_at: number | null; first_action_due: number | null; first_action_at: number | null; case_lan: string | null;
     case_bank: string | null; case_invoice_no: string | null; case_amount: number | null; case_date: string | null;
     duplicate_number: number | null; resolved_at: number | null; resolution: string | null; reopen_count: number;
+    location: string | null; delete_reason: string | null; merged_number: number | null;
   };
   const rows = (
     await env.DB.prepare(
-      `SELECT t.*, r.name AS raiser_name, r.email AS raiser_email, a.name AS assignee_name, p.number AS parent_number, v.name AS vh_name, d.number AS duplicate_number
+      `SELECT t.*, r.name AS raiser_name, r.email AS raiser_email, a.name AS assignee_name, p.number AS parent_number, v.name AS vh_name, d.number AS duplicate_number, mg.number AS merged_number
        FROM tickets t LEFT JOIN people r ON r.id = t.raised_by LEFT JOIN people a ON a.id = t.assignee_id
-       LEFT JOIN tickets p ON p.id = t.parent_id LEFT JOIN tickets d ON d.id = t.duplicate_of LEFT JOIN vhs v ON v.dsa_code = t.vh_code ORDER BY t.created_at LIMIT 10000`,
+       LEFT JOIN tickets p ON p.id = t.parent_id LEFT JOIN tickets d ON d.id = t.duplicate_of LEFT JOIN tickets mg ON mg.id = t.merged_into LEFT JOIN vhs v ON v.dsa_code = t.vh_code ORDER BY t.created_at LIMIT 10000`,
     ).all<R>()
   ).results;
   const base = env.APP_URL ?? new URL(req.url).origin;
@@ -199,7 +211,15 @@ export async function ticketsExport(req: Request, env: Env): Promise<Response> {
       details: details.filter((d) => d.label !== PARTNER_CRM_LABEL).map((d) => `${d.label}: ${d.value}`).join("\n"),
       linkedTo: t.parent_number !== null ? ticketName({ number: t.parent_number }) : "",
       deadline: t.deadline,
-      status: open ? "Open" : t.status === "resolved" ? "Resolved (to confirm)" : "Closed",
+      status: open
+        ? "Open"
+        : t.status === "resolved"
+          ? "Resolved (to confirm)"
+          : t.status === "deleted"
+            ? `Deleted: ${t.delete_reason ?? ""}`
+            : t.merged_number !== null
+              ? `Closed (merged into ${ticketName({ number: t.merged_number })})`
+              : "Closed",
       waitingOn: open ? (t.waiting_on === "handler" ? (t.to_team === "dsa" ? "DSA / VH" : TEAM_LABEL[t.to_team]) : t.from_team === "dsa" ? "DSA / VH" : "Raiser") : "",
       assignee: t.assignee_name ?? "",
       overdue: open && t.deadline < Date.now() ? "Yes" : "",
@@ -226,6 +246,7 @@ export async function ticketsExport(req: Request, env: Env): Promise<Response> {
       amount: t.case_amount,
       caseDate: t.case_date ?? "",
       duplicateOf: t.duplicate_number !== null ? ticketName({ number: t.duplicate_number }) : "",
+      location: t.location ?? "",
       resolvedAt: t.resolved_at,
       resolution: evidence,
       reopenCount: t.reopen_count,

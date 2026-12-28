@@ -343,12 +343,12 @@ export async function weeklySummary(env: Env, now = Date.now()) {
   const span = `${dayLabel(from)}–${dayLabel(thisWeek - DAY)}`;
   let n = 0;
   for (const team of ANSWERING) {
-    const raised = await one<{ n: number }>(env, "SELECT COUNT(*) AS n FROM tickets WHERE to_team = ? AND created_at >= ? AND created_at < ?", team, from, thisWeek);
+    const raised = await one<{ n: number }>(env, "SELECT COUNT(*) AS n FROM tickets WHERE to_team = ? AND status <> 'deleted' AND merged_into IS NULL AND created_at >= ? AND created_at < ?", team, from, thisWeek);
     const closed = await one<{ n: number; tat: number | null; q: number | null; low: number }>(
       env,
       `SELECT COUNT(*) AS n, AVG(rating_tat) AS tat, AVG(rating_quality) AS q,
          SUM(CASE WHEN rating_tat <= ? OR rating_quality <= ? THEN 1 ELSE 0 END) AS low
-       FROM tickets WHERE to_team = ? AND closed_at >= ? AND closed_at < ?`,
+       FROM tickets WHERE to_team = ? AND status = 'closed' AND merged_into IS NULL AND closed_at >= ? AND closed_at < ?`,
       LOW_RATING,
       LOW_RATING,
       team,
@@ -358,7 +358,7 @@ export async function weeklySummary(env: Env, now = Date.now()) {
     const open = await one<{ n: number; late: number; unassigned: number }>(
       env,
       `SELECT COUNT(*) AS n, SUM(CASE WHEN deadline < ? THEN 1 ELSE 0 END) AS late, SUM(CASE WHEN assignee_id IS NULL THEN 1 ELSE 0 END) AS unassigned
-       FROM tickets WHERE to_team = ? AND status <> 'closed'`,
+       FROM tickets WHERE to_team = ? AND status IN ('open', 'resolved')`,
       now,
       team,
     );

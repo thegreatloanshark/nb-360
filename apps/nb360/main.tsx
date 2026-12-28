@@ -3,7 +3,7 @@ import ReactDOM from "react-dom/client";
 import { ClerkProvider, Show, SignIn, SignUp, useAuth, useClerk } from "@clerk/react";
 import "../../src/shared/styles.css";
 import { installInspectDeterrent } from "../../src/shared/deterrent";
-import { api, setTokenGetter, useQuery } from "../../src/nb360/data";
+import { api, setTokenGetter, setViewingAs, useQuery } from "../../src/nb360/data";
 import { TopNotifications } from "../../src/nb360/TopNotifications";
 import { People } from "../../src/nb360/People";
 import { AuditLog, SettingsScreen } from "../../src/nb360/Admin";
@@ -11,6 +11,7 @@ import { RoutingScreen } from "../../src/nb360/Routing";
 import { Profile } from "../../src/nb360/Profile";
 import { Avatar } from "../../src/shared/ui";
 import { Tickets } from "../../src/screens/Tickets";
+import { ReportsScreen } from "../../src/nb360/Reports";
 import { DEMO, withDemoBar } from "../../src/shared/demo";
 
 /**
@@ -85,10 +86,10 @@ function Root() {
   );
 }
 
-/** Team admins also get Routing; super admins also get People, Settings and the audit log. */
-const PAGES = ["tickets", "routing", "people", "settings", "audit"] as const;
+/** Team admins also get Routing; admins, Leadership, City Ops, PM and BFA get Reports; super admins also get People, Settings and the audit log. */
+const PAGES = ["tickets", "routing", "reports", "people", "settings", "audit"] as const;
 type Page = (typeof PAGES)[number];
-const PAGE_LABEL: Record<Page, string> = { tickets: "Tickets", routing: "Routing", people: "People", settings: "Settings", audit: "Audit log" };
+const PAGE_LABEL: Record<Page, string> = { tickets: "Tickets", routing: "Routing", reports: "Reports", people: "People", settings: "Settings", audit: "Audit log" };
 const pageOf = (): Page => (PAGES as readonly string[]).find((p) => p !== "tickets" && location.hash === `#${p}`) as Page | undefined ?? "tickets";
 
 function App() {
@@ -120,14 +121,32 @@ function App() {
         <p className="muted">
           {me.person.name}, your role ({me.person.role.replace("_", " ")}) has nothing in NB 360. {WHO}
         </p>
-        <SignOut />
+        {me.viewingAs ? (
+          <button className="btn" onClick={() => setViewingAs(null)}>
+            Stop viewing as {me.person.name}
+          </button>
+        ) : (
+          <SignOut />
+        )}
       </Centered>
     );
   }
-  const allowed: Page[] = PAGES.filter((p) => p === "tickets" || (p === "routing" ? me.adminTeams.length > 0 : me.can.superAdmin));
+  const allowed: Page[] = PAGES.filter(
+    (p) => p === "tickets" || (p === "routing" ? me.adminTeams.length > 0 : p === "reports" ? me.can.reports : me.can.superAdmin),
+  );
   const shown: Page = allowed.includes(page) ? page : "tickets";
   return (
     <div className="app">
+      {me.viewingAs && (
+        <div className="viewas-bar" role="status">
+          <span>
+            Viewing as <strong>{me.person.name}</strong> ({me.person.role.replace("_", " ")}), read-only. Nothing you click here changes anything.
+          </span>
+          <button className="btn small" onClick={() => setViewingAs(null)}>
+            Stop viewing as {me.person.name.split(" ")[0]}
+          </button>
+        </div>
+      )}
       <header className="top">
         <div className="eyebrow">NB 360</div>
         <div className="top-right">
@@ -161,6 +180,8 @@ function App() {
       <main>
         {shown === "routing" ? (
           <RoutingScreen first={me.adminTeams[0]} />
+        ) : shown === "reports" ? (
+          <ReportsScreen />
         ) : shown === "people" ? (
           <People />
         ) : shown === "settings" ? (
@@ -168,7 +189,7 @@ function App() {
         ) : shown === "audit" ? (
           <AuditLog />
         ) : (
-          <Tickets teams={me.ticketTeams} seeAll={me.can.seeAll} />
+          <Tickets teams={me.ticketTeams} seeAll={me.can.seeAll} cityScoped={me.cityScoped} />
         )}
       </main>
       {profileOpen && <Profile onClose={() => setProfileOpen(false)} />}

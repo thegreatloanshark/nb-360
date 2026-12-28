@@ -90,8 +90,26 @@ export type Person = {
   away: number;
   away_note: string | null;
   away_since: number | null;
+  /** JSON list of cities from the Team table's Location column. */
+  locations: string;
 };
-export type Ctx = { env: Env; email: string | null };
+/** viewAs: set while a super admin views NB 360 as someone else (read-only); `email` is then that person's. */
+export type Ctx = { env: Env; email: string | null; viewAs?: { id: string; name: string } };
+
+/** What a super admin may open while viewing as someone: reads only. Everything else is refused. */
+export const VIEW_AS_READS = new Set([
+  "people.me", "tickets.list", "tickets.counts", "tickets.get", "tickets.options", "tickets.targets", "tickets.vhs",
+  "notifications.mine", "routing.get", "templates.list", "reports.get", "profile.get",
+]);
+
+/** The person a super admin is viewing as, or a refusal. */
+export async function viewAsTarget(env: Env, email: string, id: string) {
+  const real = await personByEmail(env, email);
+  if (!real?.active || !real.super_admin) throw new UserError("Only a super admin can view NB 360 as someone else.");
+  const target = await one<Person>(env, "SELECT * FROM people WHERE id = ? AND active = 1", id);
+  if (!target || target.id === DSA_PERSON) throw new UserError("That person isn't in NB 360 any more.");
+  return { real, target };
+}
 
 export type TicketRow = {
   id: string;
@@ -106,7 +124,7 @@ export type TicketRow = {
   description: string;
   details: string;
   deadline: number;
-  status: "open" | "resolved" | "closed";
+  status: "open" | "resolved" | "closed" | "deleted";
   waiting_on: "handler" | "raiser";
   parent_id: string | null;
   assignee_id: string | null;
@@ -154,6 +172,11 @@ export type TicketRow = {
   external_wait_at: number | null;
   unassigned_notified_at: number | null;
   routed: string | null;
+  location: string | null;
+  deleted_at: number | null;
+  deleted_by: string | null;
+  delete_reason: string | null;
+  merged_into: string | null;
 };
 
 /** Admins of a vertical (column H of the NB360 sheet) act for that ticket team too. */
@@ -165,9 +188,25 @@ const adminTeams = (p: Person): TicketTeam[] => {
     return [];
   }
 };
-const OVERSIGHT_ROLES = new Set(["leadership", "branding", "city_ops", "program_management", "bfa", "staff", "operations"]);
-/** Leadership, Branding, City Ops, Program Management and BFA read every ticket; they act only where they have a team (Leadership: their verticals). */
-const canSeeAll = (p: Person) => OVERSIGHT_ROLES.has(p.role) || !!p.super_admin;
+const OVERSIGHT_ROLES = new Set(["leadership", "branding", "program_management", "bfa", "staff", "operations"]);
+/** Leadership, Branding, Program Management and BFA read every ticket; they act only where they have a team (Leadership: their verticals). */
+export const canSeeAll = (p: Person) => OVERSIGHT_ROLES.has(p.role) || !!p.super_admin;
+/** City Ops reads the tickets in its own Location(s), as well as the ones it raised. */
+export const cityScoped = (p: Person) => p.role === "city_ops" && !p.super_admin;
+const placeKey = (x: string) => x.trim().toLowerCase().replace(/\s+/g, " ");
+export const locationsOf = (p: Person): string[] => {
+  try {
+    return (JSON.parse(p.locations || "[]") as string[]).filter((x) => typeof x === "string" && x.trim());
+  } catch {
+    return [];
+  }
+};
+/** Whether a ticket's location is one of this person's cities. */
+export const inLocations = (t: { location: string | null }, places: string[]) => {
+  if (!t.location || !places.length) return false;
+  const mine = new Set(places.map(placeKey));
+  return t.location.split(",").some((x) => mine.has(placeKey(x)));
+};
 /** Super admin ("God mode"): acts for every ticket team, sees everything, closes any ticket. */
 const ALL_TEAMS: TicketTeam[] = ["crm", "payouts", "banking_alliance", "collections", "bfa", "program_management"];
 const myTeams = (p: Person): TicketTeam[] =>
@@ -331,6 +370,36 @@ export async function addMessage(
   return id;
 }
 
+/**
+ * Where a new ticket's case is: the DSA's city, else the ticket it was passed on from, else its raiser's
+ * Location (Team table, column D). City Ops reads tickets by this.
+ */
+export async function setLocation(env: Env, id: string) {
+  await run(
+    env,
+    `UPDATE tickets SET location = COALESCE(
+       NULLIF(TRIM(dsa_city), ''),
+       (SELECT p.location FROM tickets p WHERE p.id = tickets.parent_id),
+       (SELECT group_concat(j.value, ', ') FROM people r, json_each(r.locations) j WHERE r.id = tickets.raised_by))
+     WHERE id = ?`,
+    id,
+  );
+}
+
+/**
+ * Whose tickets a person's Reports tab covers: super admins, Leadership with no vertical and the read-all roles
+ * everything; City Ops its Location(s); Leadership admins their verticals; team admins their teams. Others: none.
+ */
+export function reportScope(p: Person): { all: true } | { teams: TicketTeam[] } | { places: string[] } | null {
+  if (p.super_admin) return { all: true };
+  if (cityScoped(p)) return { places: locationsOf(p) };
+  const admin = adminTeams(p);
+  if (p.role === "leadership" && admin.length) return { teams: admin };
+  if (OVERSIGHT_ROLES.has(p.role)) return { all: true };
+  if (admin.length) return { teams: admin };
+  return null;
+}
+
 export async function getTicket(env: Env, id: unknown) {
   if (typeof id !== "string") throw new UserError("Ticket not found.");
   return one<TicketRow>(env, "SELECT * FROM tickets WHERE id = ?", id);
@@ -343,7 +412,10 @@ export function sideOf(t: TicketRow, teams: TicketTeam[], me: Person): "raiser" 
   if (teams.includes(t.from_team)) return "raiser";
   return null;
 }
-export const canView = (t: TicketRow, me: Person, teams: TicketTeam[]) => sideOf(t, teams, me) !== null || canSeeAll(me);
+export const canView = (t: TicketRow, me: Person, teams: TicketTeam[]) =>
+  t.status === "deleted"
+    ? !!me.super_admin
+    : sideOf(t, teams, me) !== null || canSeeAll(me) || (cityScoped(me) && inLocations(t, locationsOf(me)));
 export const detailsOf = (t: TicketRow) => JSON.parse(t.details) as { label: string; value: string }[];
 
 /** A ticket as the list shows it. Names come from one lookup for the whole page. */
@@ -364,7 +436,7 @@ export async function summaries(env: Env, rows: TicketRow[]) {
     (
       await all<{ parent_id: string; n: number }>(
         env,
-        `SELECT parent_id, COUNT(*) AS n FROM tickets WHERE status <> 'closed' AND parent_id IN (${ids.map(() => "?").join(",")}) GROUP BY parent_id`,
+        `SELECT parent_id, COUNT(*) AS n FROM tickets WHERE status IN ('open', 'resolved') AND parent_id IN (${ids.map(() => "?").join(",")}) GROUP BY parent_id`,
         ...ids,
       )
     ).map((r) => [r.parent_id, r.n]),
@@ -406,6 +478,8 @@ export async function summaries(env: Env, rows: TicketRow[]) {
       reopenCount: t.reopen_count,
       rating: t.rating_tat === null ? null : { tat: t.rating_tat, quality: t.rating_quality ?? 0, comment: t.rating_comment ?? undefined },
       caseType: t.case_type,
+      location: t.location,
+      mergedInto: t.merged_into,
     };
   });
 }
@@ -415,10 +489,16 @@ type Status = "open" | "resolved" | "closed";
 
 /** Every ticket this person's teams are on (either side), or every ticket for the oversight roles. */
 async function scope(env: Env, me: Person, teams: TicketTeam[], view: View, status: Status | null) {
-  const st = status ? "status = ?" : "1 = 1";
+  // Deleted tickets never show in a list; a search (no status) still skips them.
+  const st = status ? "status = ?" : "status <> 'deleted'";
   const stBind = status ? [status] : [];
   const marks = (n: number) => Array(n).fill("?").join(",");
   if (view === "all") {
+    if (cityScoped(me)) {
+      // City Ops: every ticket in its Location(s), and the ones it raised.
+      const places = locationsOf(me);
+      return (await all<TicketRow>(env, `SELECT * FROM tickets WHERE ${st}`, ...stBind)).filter((t) => inLocations(t, places) || t.raised_by === me.id);
+    }
     if (!canSeeAll(me)) throw new UserError("Only the internal team sees every ticket.");
     return all<TicketRow>(env, `SELECT * FROM tickets WHERE ${st}`, ...stBind);
   }
@@ -495,7 +575,7 @@ export async function findSimilar(env: Env, c: CaseValues) {
     rows.push(
       ...(await all<TicketRow>(
         env,
-        "SELECT * FROM tickets WHERE status <> 'closed' AND case_lan = ? AND lower(case_bank) = lower(?) AND dsa_code = ? ORDER BY created_at LIMIT 10",
+        "SELECT * FROM tickets WHERE status IN ('open', 'resolved') AND case_lan = ? AND lower(case_bank) = lower(?) AND dsa_code = ? ORDER BY created_at LIMIT 10",
         k.lan,
         k.bank,
         k.dsaCode,
@@ -503,7 +583,7 @@ export async function findSimilar(env: Env, c: CaseValues) {
     );
   }
   if (k.invoiceNo) {
-    rows.push(...(await all<TicketRow>(env, "SELECT * FROM tickets WHERE status <> 'closed' AND case_invoice_no = ? ORDER BY created_at LIMIT 10", k.invoiceNo)));
+    rows.push(...(await all<TicketRow>(env, "SELECT * FROM tickets WHERE status IN ('open', 'resolved') AND case_invoice_no = ? ORDER BY created_at LIMIT 10", k.invoiceNo)));
   }
   return [...new Map(rows.map((t) => [t.id, t])).values()];
 }
@@ -576,7 +656,10 @@ export const handlers = {
       ticketTeams: myTeams(p),
       adminTeams: adminTeamsOf(p),
       away: { away: !!p.away, note: p.away_note },
-      can: { seeAll: canSeeAll(p), superAdmin: !!p.super_admin },
+      can: { seeAll: canSeeAll(p) || cityScoped(p), superAdmin: !!p.super_admin, reports: reportScope(p) !== null },
+      locations: locationsOf(p),
+      cityScoped: cityScoped(p),
+      viewingAs: ctx.viewAs ? { by: ctx.viewAs.name } : null,
     };
   },
 
@@ -654,20 +737,23 @@ export const handlers = {
 
     // Linked tickets, only those this person may see (CRM never sees Payouts' tickets to Banking Alliance).
     const parent = t.parent_id ? await getTicket(ctx.env, t.parent_id) : null;
-    const children = await all<TicketRow>(ctx.env, "SELECT * FROM tickets WHERE parent_id = ? ORDER BY created_at", t.id);
+    const children = await all<TicketRow>(ctx.env, "SELECT * FROM tickets WHERE parent_id = ? AND status <> 'deleted' ORDER BY created_at", t.id);
     const dupOf = t.duplicate_of ? await getTicket(ctx.env, t.duplicate_of) : null;
-    const dups = await all<TicketRow>(ctx.env, "SELECT * FROM tickets WHERE duplicate_of = ? ORDER BY created_at", t.id);
+    const dups = await all<TicketRow>(ctx.env, "SELECT * FROM tickets WHERE (duplicate_of = ? OR merged_into = ?) AND status <> 'deleted' ORDER BY created_at", t.id, t.id);
+    const mergedInto = t.merged_into ? await getTicket(ctx.env, t.merged_into) : null;
     const relation = (l: TicketRow) =>
-      (l.id === parent?.id ? "parent" : l.id === dupOf?.id ? "duplicate_of" : l.duplicate_of === t.id ? "duplicate" : "child") as
+      (l.id === parent?.id ? "parent" : l.id === mergedInto?.id ? "merged_into" : l.merged_into === t.id ? "merged" : l.id === dupOf?.id ? "duplicate_of" : l.duplicate_of === t.id ? "duplicate" : "child") as
+        | "merged_into"
+        | "merged"
         | "parent"
         | "child"
         | "duplicate_of"
         | "duplicate";
-    const visibleLinks = [...(parent ? [parent] : []), ...children, ...(dupOf ? [dupOf] : []), ...dups].filter((l) => canView(l, me, teams));
+    const visibleLinks = [...new Map([...(parent ? [parent] : []), ...(mergedInto ? [mergedInto] : []), ...children, ...(dupOf ? [dupOf] : []), ...dups].map((l) => [l.id, l])).values()].filter((l) => canView(l, me, teams));
     const linked = (await summaries(ctx.env, visibleLinks)).map((s) => ({ ...s, relation: relation(visibleLinks.find((l) => l.id === s._id)!) }));
 
     const side = sideOf(t, teams, me);
-    const live = t.status !== "closed";
+    const live = t.status === "open" || t.status === "resolved";
     const assignable =
       side === "handler" && live
         ? await Promise.all(
@@ -714,6 +800,7 @@ export const handlers = {
         resolvedByName: resolvedBy?.name ?? null,
         resolution,
         files: files[""] ?? [],
+        deleted: t.status === "deleted" ? { at: t.deleted_at, reason: t.delete_reason ?? "" } : null,
         // DSA tickets: who the DSA is, their VH, and the reference the DSA and VH use.
         outside:
           t.number < 0
@@ -759,6 +846,10 @@ export const handlers = {
         escalateTo: t.status === "open" && side !== null && t.esc_level < 3 ? t.esc_level + 1 : null,
         evidence: familyOf(familyOfTicket(t))?.evidence ?? ["Resolution note"],
         filesEnabled: !!ctx.env.FILES,
+        // A staff-only note: anyone who can read the ticket. DSAs and VHs never see it.
+        canNote: t.status !== "deleted",
+        canDelete: !!me.super_admin && t.status !== "deleted",
+        canMerge: !!me.super_admin && live,
         id: me.id,
       },
       assignable,
@@ -912,6 +1003,7 @@ export const handlers = {
     }
     if (duplicateOf) await addMessage(ctx.env, id, me.id, "raiser", "linked", "Raised although an open ticket matches the same case; linked to it.");
 
+    await setLocation(ctx.env, id);
     await routeNew(ctx.env, id, `${priority === "P2" ? "" : `${priority} `}${ticketNo(number)} from ${TEAM_LABEL[a.fromTeam]}: ${subject}`);
     if (priority === "P0") {
       await notify(ctx.env, [...(await teamAdmins(ctx.env, a.toTeam)), ...(await leadershipAdmins(ctx.env, a.toTeam))].filter((p) => p !== me.id), {
@@ -1220,6 +1312,74 @@ export const handlers = {
   },
 
   /** The signed-in person's notifications, newest first (last in, first out). */
+  /** A staff-only note: anyone who can read the ticket may add one; both teams on it are told. DSAs and VHs never see notes. */
+  "tickets.note": async (ctx: Ctx, a: { id: string; body: string }) => {
+    const { me, teams } = await requireTicketUser(ctx);
+    const t = await getTicket(ctx.env, a.id);
+    if (!t || !canView(t, me, teams) || t.status === "deleted") throw new UserError("Ticket not found.");
+    const body = str(a.body).trim().slice(0, 4000);
+    if (!body) throw new UserError("Write the note first.");
+    await addMessage(ctx.env, t.id, me.id, sideOf(t, teams, me) ?? "handler", "note", body);
+    const told = new Set<string>();
+    for (const team of [t.from_team, t.to_team]) if (team !== "dsa") for (const pid of await teamMembers(ctx.env, team)) told.add(pid);
+    if (t.from_team !== "dsa") told.add(t.raised_by);
+    if (t.assignee_id) told.add(t.assignee_id);
+    told.delete(me.id);
+    await notify(ctx.env, [...told], { kind: "ticket.note", title: `${ticketName(t)}: staff note from ${me.name}`, link: link(t.id) });
+    return true;
+  },
+
+  /** Super admins: delete a test or duplicate ticket, with a reason. It is kept (status 'deleted') for the record and the sheet. */
+  "tickets.delete": async (ctx: Ctx, a: { id: string; reason: string }) => {
+    const { me } = await requireTicketUser(ctx);
+    if (!me.super_admin) throw new UserError("Only super admins can delete tickets.");
+    const t = await getTicket(ctx.env, a.id);
+    if (!t || t.status === "deleted") throw new UserError("Ticket not found.");
+    const reason = str(a.reason).trim().slice(0, 500);
+    if (!reason) throw new UserError("Say why it is being deleted.");
+    const now = Date.now();
+    await run(
+      ctx.env,
+      "UPDATE tickets SET status = 'deleted', deleted_at = ?, deleted_by = ?, delete_reason = ?, last_activity_at = ? WHERE id = ?",
+      now, me.id, reason, now, t.id,
+    );
+    await addMessage(ctx.env, t.id, me.id, "handler", "deleted", `Deleted: ${reason}`);
+    await audit(ctx.env, { actor: me, action: "ticket.delete", ticketId: t.id, target: ticketName(t), old: t.status, new: "deleted", note: reason });
+    const told = [t.from_team !== "dsa" ? t.raised_by : null, t.assignee_id].filter((x): x is string => !!x && x !== me.id);
+    await notify(ctx.env, told, { kind: "ticket.deleted", title: `${ticketName(t)} was deleted by ${me.name}: ${reason}`, link: "#tickets" });
+    return true;
+  },
+
+  /** Super admins: merge a duplicate into another open ticket. The duplicate closes and points to the one that stays. */
+  "tickets.merge": async (ctx: Ctx, a: { id: string; into: string; reason: string }) => {
+    const { me } = await requireTicketUser(ctx);
+    if (!me.super_admin) throw new UserError("Only super admins can merge tickets.");
+    const t = await getTicket(ctx.env, a.id);
+    const live = (x: TicketRow | null): x is TicketRow => !!x && (x.status === "open" || x.status === "resolved");
+    if (!live(t)) throw new UserError("Only an open ticket can be merged.");
+    const q = str(a.into).trim().toUpperCase().replace(/\s+/g, "");
+    const m = /^(NBLT|DSAT)?0*(\d+)$/.exec(q);
+    if (!m) throw new UserError("Give the ticket to merge into, e.g. NBLT000012.");
+    const dsat = m[1] === "DSAT" || (!m[1] && t.number < 0);
+    const target = await one<TicketRow>(ctx.env, "SELECT * FROM tickets WHERE number = ?", (dsat ? -1 : 1) * Number(m[2]));
+    if (!live(target)) throw new UserError(`${q} isn't an open ticket.`);
+    if (target.id === t.id) throw new UserError("A ticket can't be merged into itself.");
+    if (Math.sign(target.number) !== Math.sign(t.number)) throw new UserError("Merge NBLT tickets into NBLT tickets, and DSAT into DSAT.");
+    if (t.number < 0 && (t.dsa_code ?? "") !== (target.dsa_code ?? "")) throw new UserError("DSA queries merge only into another query from the same DSA.");
+    const reason = str(a.reason).trim().slice(0, 500);
+    if (!reason) throw new UserError("Say why they are the same.");
+    const now = Date.now();
+    await run(ctx.env, "UPDATE tickets SET status = 'closed', closed_at = ?, merged_into = ?, last_activity_at = ? WHERE id = ?", now, target.id, now, t.id);
+    // 'closed' is shown to the DSA too; the note on the ticket that stays is staff-only.
+    await addMessage(ctx.env, t.id, me.id, "handler", "closed", `Merged into ${ticketName(target)}, which is about the same ${t.number < 0 ? "query" : "case"}. Updates continue there.`);
+    await addMessage(ctx.env, target.id, me.id, "handler", "linked", `${ticketName(t)} (${t.subject}) was merged into this ticket: ${reason}`);
+    await audit(ctx.env, { actor: me, action: "ticket.merge", ticketId: t.id, target: ticketName(t), new: `merged into ${ticketName(target)}`, note: reason });
+    const told = new Set([t.from_team !== "dsa" ? t.raised_by : null, t.assignee_id, target.assignee_id].filter((x): x is string => !!x));
+    told.delete(me.id);
+    await notify(ctx.env, [...told], { kind: "ticket.merged", title: `${ticketName(t)} was merged into ${ticketName(target)} by ${me.name}`, link: link(target.id) });
+    return { into: target.id };
+  },
+
   "notifications.mine": async (ctx: Ctx, { limit }: { limit?: number }) => {
     const me = await currentPerson(ctx);
     if (!me) throw new UserError("You do not have access to NB 360.");
@@ -1280,6 +1440,13 @@ export async function sendInvite(env: Env, email: string) {
 
 export const peopleHandlers = {
   /** Super admin: a fresh Clerk invite for someone whose first one expired (or never went out). */
+  /** Starts viewing NB 360 as someone (read-only). Each start is kept in the audit log. */
+  "admin.viewAs": async (ctx: Ctx, a: { id: string }) => {
+    const { real, target } = await viewAsTarget(ctx.env, ctx.email ?? "", str(a?.id));
+    await audit(ctx.env, { actor: real, action: "view_as", target: target.email, note: `Viewed NB 360 as ${target.name} (read-only)` });
+    return { id: target.id, name: target.name };
+  },
+
   "people.reinvite": async (ctx: Ctx, a: { id: string }) => {
     const me = await requireSuperAdmin(ctx);
     const p = await one<Person & { clerk_invitation_id: string | null }>(ctx.env, "SELECT * FROM people WHERE id = ?", str(a.id));
@@ -1323,6 +1490,7 @@ export const peopleHandlers = {
       active: !!p.active,
       superAdmin: !!p.super_admin,
       readsAll: canSeeAll(p),
+      locations: locationsOf(p),
       syncedAt: p.directory_synced_at,
       status: p.joined_at
         ? ("joined" as const)
@@ -1362,8 +1530,8 @@ export const profileHandlers = {
   "profile.get": async (ctx: Ctx, _a: Record<string, never>) => {
     const me = await currentPerson(ctx);
     if (!me) throw new UserError("You do not have access to NB 360.");
-    const raised = await all<TicketRow>(ctx.env, "SELECT * FROM tickets WHERE raised_by = ?", me.id);
-    const handled = await all<TicketRow>(ctx.env, "SELECT * FROM tickets WHERE assignee_id = ?", me.id);
+    const raised = await all<TicketRow>(ctx.env, "SELECT * FROM tickets WHERE raised_by = ? AND status <> 'deleted'", me.id);
+    const handled = await all<TicketRow>(ctx.env, "SELECT * FROM tickets WHERE assignee_id = ? AND status <> 'deleted'", me.id);
     const rated = handled.filter((t) => t.status === "closed" && t.rating_tat !== null);
     const recentRows = [...new Map([...raised, ...handled].map((t) => [t.id, t])).values()]
       .sort((a, b) => b.last_activity_at - a.last_activity_at)
@@ -1415,7 +1583,7 @@ export const profileHandlers = {
   },
 };
 
-export type Handlers = typeof handlers & typeof peopleHandlers & typeof profileHandlers & typeof import("./settings").settingsHandlers & typeof import("./routing").routingHandlers;
+export type Handlers = typeof handlers & typeof peopleHandlers & typeof profileHandlers & typeof import("./settings").settingsHandlers & typeof import("./routing").routingHandlers & typeof import("./reports").reportHandlers;
 
 /** Hourly: open tickets go to L2 one working day past their deadline, and to L3 three working days past. Once per level. */
 export async function escalateOverdue(env: Env) {

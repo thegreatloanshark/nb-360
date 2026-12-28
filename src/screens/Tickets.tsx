@@ -16,7 +16,7 @@ import { INDIA_CITIES } from "../shared/indiaCities";
 
 type View = "inbox" | "raised" | "mine" | "all" | "queue";
 type Sort = "deadline" | "updated" | "created" | "priority";
-type Status = "open" | "resolved" | "closed";
+type Status = "open" | "resolved" | "closed" | "deleted";
 
 /** The ticket id in the address (#tickets:<id>), so notifications can open a ticket. */
 function useTicketFromHash() {
@@ -37,10 +37,10 @@ function useTicketFromHash() {
   return [id, open] as const;
 }
 
-export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolean }) {
+export function Tickets({ teams, seeAll, cityScoped = false }: { teams: TicketTeam[]; seeAll: boolean; cityScoped?: boolean }) {
   const answers = teams.some((t) => ANSWERING.includes(t));
   const [view, setView] = useState<View>(answers ? "inbox" : teams.length ? "raised" : "all");
-  const [status, setStatus] = useState<Status>("open");
+  const [status, setStatus] = useState<Exclude<Status, "deleted">>("open");
   const [sort, setSort] = useState<Sort>("deadline");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -89,7 +89,7 @@ export function Tickets({ teams, seeAll }: { teams: TicketTeam[]; seeAll: boolea
     { id: "mine", label: "Assigned to me", show: answers },
     { id: "queue", label: "Queue", show: counts?.queue != null },
     { id: "raised", label: "Raised by us", show: teams.length > 0 },
-    { id: "all", label: "All tickets", show: seeAll },
+    { id: "all", label: cityScoped ? "My locations" : "All tickets", show: seeAll },
   ];
   const tiles = counts
     ? [
@@ -287,11 +287,14 @@ function TicketView({
   const [text, setText] = useState("");
   const [files, setFiles] = useState<Uploaded[]>([]);
   const [closing, setClosing] = useState(false);
-  const [form, setForm] = useState<"" | "resolve" | "reject" | "reopen" | "escalate">("");
+  const [form, setForm] = useState<"" | "resolve" | "reject" | "reopen" | "escalate" | "note" | "merge" | "delete">("");
   const [err, setErr] = useState("");
   const resolve = useMutation(api.tickets.resolve);
   const reject = useMutation(api.tickets.reject);
   const reopen = useMutation(api.tickets.reopen);
+  const note = useMutation(api.tickets.note);
+  const merge = useMutation(api.tickets.merge);
+  const remove = useMutation(api.tickets.remove);
   const escalate = useMutation(api.tickets.escalate);
 
   if (data === undefined) return <Empty>Loading…</Empty>;
@@ -337,6 +340,11 @@ function TicketView({
         </div>
       </div>
 
+      {t.deleted && (
+        <div className="alert">
+          Deleted on {fmtTime(t.deleted.at ?? 0)}: {t.deleted.reason}. Only super admins see it; it stays on the sheet as Deleted.
+        </div>
+      )}
       <div className="split ticket-split">
         <div className="stack">
           <div className="card stack-sm">
@@ -451,6 +459,11 @@ function TicketView({
             )}
             <ExternalEditor id={id} value={t.externalWait} canEdit={me.canMarkExternal} />
             <h3>Case</h3>
+            {t.location && (
+              <p className="small">
+                <span className="muted">Location:</span> {t.location}
+              </p>
+            )}
             {CASE_FIELDS.some((f) => t.case[f.key]) ? (
               <dl className="details">
                 {CASE_FIELDS.filter((f) => t.case[f.key]).map((f) => (
@@ -510,7 +523,11 @@ function TicketView({
                 <button key={l._id} className="row" onClick={() => onOpen(l._id)}>
                   <span>
                     <span className="mono small">{l.no}</span>{" "}
-                    {l.relation === "parent"
+                    {l.relation === "merged_into"
+                      ? "Merged into"
+                      : l.relation === "merged"
+                        ? "Merged into this one"
+                        : l.relation === "parent"
                       ? `Passed on from ${TEAM_LABEL[l.fromTeam]}`
                       : l.relation === "child"
                         ? `Passed on to ${TEAM_LABEL[l.toTeam]}`
@@ -536,6 +553,17 @@ function TicketView({
             {messages.map((m) =>
               m.kind === "message" ? (
                 <Message key={m._id} who={m.authorName} image={m.authorImage} side={m.side} at={m._creationTime} body={m.body} files={m.files} />
+              ) : m.kind === "note" ? (
+                <div key={m._id} className="msg note">
+                  <div className="muted small">
+                    <span className="person">
+                      <Avatar name={m.authorName} url={m.authorImage} />
+                      <strong>{m.authorName}</strong>
+                    </span>{" "}
+                    · staff note · {fmtTime(m._creationTime)}
+                  </div>
+                  <div className="msg-body">{m.body}</div>
+                </div>
               ) : (
                 <div key={m._id} className="thread-note muted small">
                   {m.authorName}: {m.body} · {fmtTime(m._creationTime)}
@@ -611,6 +639,37 @@ function TicketView({
               </button>
             </div>
           )}
+          {(me.canNote || me.canMerge || me.canDelete) && (
+            <div className="actions start">
+              {me.canNote && (
+                <button className="btn ghost" onClick={() => setForm("note")}>
+                  Add a staff note
+                </button>
+              )}
+              {me.canMerge && (
+                <button className="btn ghost" onClick={() => setForm("merge")}>
+                  Merge into another ticket
+                </button>
+              )}
+              {me.canDelete && (
+                <button className="btn ghost danger-text" onClick={() => setForm("delete")}>
+                  Delete
+                </button>
+              )}
+            </div>
+          )}
+          {form === "note" && <NoteForm onSubmit={(body) => note({ id, body })} onDone={() => setForm("")} />}
+          {form === "merge" && <MergeForm no={t.no} onSubmit={(into, reason) => merge({ id, into, reason })} onDone={() => setForm("")} />}
+          {form === "delete" && (
+            <ReasonForm
+              title={`Delete ${t.no}`}
+              note="For a test or a mistaken ticket. It disappears from every list and report; the raiser and assignee are told. Super admins can still open it, and the sheet marks it Deleted."
+              label="Why is it being deleted?"
+              button="Delete ticket"
+              onSubmit={(reason) => remove({ id, reason })}
+              onDone={() => setForm("")}
+            />
+          )}
           {closing && <CloseForm id={id} confirming={t.status === "resolved"} onDone={() => setClosing(false)} />}
           {form === "resolve" && <ResolveForm id={id} labels={me.evidence} family={t.familyName} onSubmit={resolve} onDone={() => setForm("")} />}
           {form === "reject" && (
@@ -629,7 +688,9 @@ function TicketView({
               onDone={() => setForm("")}
             />
           )}
-          {t.status !== "closed" && !me.canReply && <p className="muted small">You can read this ticket; only the two teams on it can reply.</p>}
+          {(t.status === "open" || t.status === "resolved") && !me.canReply && (
+            <p className="muted small">You can read this ticket and add staff notes; only the two teams on it can reply.</p>
+          )}
         </div>
       </div>
     </section>
@@ -702,11 +763,16 @@ type Summary = {
   duplicate: boolean;
   reopenCount: number;
   rating: { tat: number; quality: number } | null;
+  mergedInto?: string | null;
 };
 function StatusPills({ t }: { t: Summary }) {
   return (
     <>
-      {t.status === "closed" ? (
+      {t.status === "deleted" ? (
+        <Pill tone="bad">Deleted</Pill>
+      ) : t.status === "closed" && t.mergedInto ? (
+        <Pill tone="plain">Merged</Pill>
+      ) : t.status === "closed" ? (
         <>
           <Pill tone="plain">Closed</Pill>
           {t.rating && (
@@ -930,6 +996,85 @@ function ResolveForm({
           }}
         >
           Mark resolved
+        </button>
+        <button className="btn ghost" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** A staff-only note: both teams on the ticket are told; DSAs and VHs never see it. */
+function NoteForm({ onSubmit, onDone }: { onSubmit: (body: string) => Promise<unknown>; onDone: () => void }) {
+  const [body, setBody] = useState("");
+  const [err, setErr] = useState("");
+  return (
+    <div className="card stack-sm rate">
+      <h3>Staff note</h3>
+      <p className="muted small">Seen by NoBroker staff only, never by DSAs or VHs. Both teams on the ticket are told.</p>
+      <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} aria-label="Note" />
+      {err && <div className="alert">{err}</div>}
+      <div className="actions start">
+        <button
+          className="btn primary"
+          disabled={!body.trim()}
+          onClick={async () => {
+            setErr("");
+            try {
+              await onSubmit(body);
+              onDone();
+            } catch (e) {
+              setErr(errText(e));
+            }
+          }}
+        >
+          Add note
+        </button>
+        <button className="btn ghost" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Super admins: close this ticket as a duplicate of another open one. */
+function MergeForm({ no, onSubmit, onDone }: { no: string; onSubmit: (into: string, reason: string) => Promise<unknown>; onDone: () => void }) {
+  const [into, setInto] = useState("");
+  const [reason, setReason] = useState("");
+  const [err, setErr] = useState("");
+  return (
+    <div className="card stack-sm rate">
+      <h3>Merge {no} into another ticket</h3>
+      <p className="muted small">
+        {no} closes as merged and points to the ticket that stays, which gets a note. Reports count the case once. DSA queries merge only into another query from the
+        same DSA.
+      </p>
+      <label>
+        Ticket to keep
+        <input value={into} placeholder={no.startsWith("DSAT") ? "DSAT000012" : "NBLT000012"} onChange={(e) => setInto(e.target.value)} />
+      </label>
+      <label>
+        Why are they the same?
+        <input value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      {err && <div className="alert">{err}</div>}
+      <div className="actions start">
+        <button
+          className="btn primary"
+          disabled={!into.trim() || !reason.trim()}
+          onClick={async () => {
+            setErr("");
+            try {
+              await onSubmit(into, reason);
+              onDone();
+            } catch (e) {
+              setErr(errText(e));
+            }
+          }}
+        >
+          Merge
         </button>
         <button className="btn ghost" onClick={onDone}>
           Cancel

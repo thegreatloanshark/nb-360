@@ -4,7 +4,20 @@
  * "NB360" app, invite-only); every API call carries Clerk's short-lived session token, checked here.
  */
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { type Env, UserError, escalateOverdue, noticeLateAck, noticeOverdue, handlers as ticketHandlers, peopleHandlers, profileHandlers, staffMayView } from "./api";
+import {
+  type Env,
+  UserError,
+  VIEW_AS_READS,
+  escalateOverdue,
+  noticeLateAck,
+  noticeOverdue,
+  handlers as ticketHandlers,
+  peopleHandlers,
+  profileHandlers,
+  staffMayView,
+  viewAsTarget,
+} from "./api";
+import { reportHandlers } from "./reports";
 import { dsaHandlers, refMayView, vhHandlers, vhMayView } from "./dsa";
 import { download, dropUnattached, upload } from "./files";
 import { type Vh, signedInVh } from "./vhAuth";
@@ -12,7 +25,7 @@ import { settingsHandlers } from "./settings";
 import { noticeUnassigned, routingHandlers, weeklySummary } from "./routing";
 import { demoSeed } from "./demoSeed";
 
-const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers, ...settingsHandlers, ...routingHandlers };
+const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers, ...settingsHandlers, ...routingHandlers, ...reportHandlers };
 import { ASSETS } from "./assets.gen";
 import { directorySync, refuse, ticketsExport } from "./directory";
 import { vhDirectorySync } from "./vhDirectory";
@@ -167,8 +180,18 @@ export default {
       return json({ error: "Bad request." }, 400);
     }
     try {
+      // A super admin viewing as someone (x-view-as: their person id) gets that person's reads, and nothing else.
+      let ctx: { env: Env; email: string; viewAs?: { id: string; name: string } } = { env, email };
+      const viewAs = req.headers.get("x-view-as");
+      if (viewAs) {
+        const { real, target } = await viewAsTarget(env, email, viewAs);
+        if (!VIEW_AS_READS.has(name)) {
+          return json({ error: `You're viewing as ${target.name}, which is read-only. Stop viewing as them to make changes.` }, 403);
+        }
+        ctx = { env, email: target.email, viewAs: { id: real.id, name: real.name } };
+      }
       const fn = handlers[name] as (ctx: { env: Env; email: string }, a: unknown) => Promise<unknown>;
-      return json({ data: await fn({ env, email }, args) });
+      return json({ data: await fn(ctx, args) });
     } catch (e) {
       if (e instanceof UserError) return json({ error: e.message }, 400);
       console.error(name, e);

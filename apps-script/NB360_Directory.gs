@@ -13,29 +13,35 @@ function nb360Build_(rows) {
   const allowed = ['crm','banking_alliance','collections','payouts','branding','program_management','bfa','city_ops'];
   const people = new Map(), missing = [], invalid = [];
   const bad = (cell, why) => invalid.push(cell+' ('+why+')');
-  const headers = ['Name','Email ID','Role','','Name','Email ID','Role','Vertical'];
+  // Team table: Name, Email ID, Role, Location (A:D). Leadership table: Name, Email ID, Role, Vertical (F:I).
+  // The older layout without Location (A:C and E:H) still works, so the sync keeps running while the column is added.
+  const hasLoc = rows.length && clean(rows[0][3]) === 'Location';
+  const L = hasLoc ? 5 : 4, col = n => String.fromCharCode(65+n);
+  const headers = hasLoc ? ['Name','Email ID','Role','Location','','Name','Email ID','Role','Vertical'] : ['Name','Email ID','Role','','Name','Email ID','Role','Vertical'];
   if (!rows.length || headers.some((h,i) => h && clean(rows[0][i]) !== h))
-    throw Error('Unexpected NB360 header. Check A:C and E:H.');
+    throw Error('Unexpected NB360 header. Check A:D (Name, Email ID, Role, Location) and F:I (Name, Email ID, Role, Vertical).');
   rows.slice(1).forEach((row,i) => {
-    for (const c of [0,4]) {
-      const cell = (c ? 'F' : 'B') + (i+2);
+    for (const c of [0,L]) {
+      const cell = col(c+1) + (i+2);
       const name = clean(row[c]), email = clean(row[c+1]).toLowerCase(), role = key(row[c+2]);
       if (!email) { if(name || role) missing.push(cell); continue; }
-      if (!c && !role) { missing.push((c ? 'G' : 'C')+(i+2)); continue; } // no Role yet: skipped until it's filled in
+      if (!c && !role) { missing.push(col(c+2)+(i+2)); continue; } // no Role yet: skipped until it's filled in
       if (!name) { bad(cell, 'name is empty'); continue; }
       if (!/^[a-z0-9._+-]+@nobroker\.in$/.test(email)) { bad(cell, '"'+email+'" is not an @nobroker.in email'); continue; }
-      const p = people.get(email) || {name,email,department:'',adminOf:[],superAdmin:false};
+      const p = people.get(email) || {name,email,department:'',adminOf:[],superAdmin:false,locations:[]};
       if (!c) {
-        if (p.department) { bad(cell, 'listed twice in A:C'); continue; }
+        if (p.department) { bad(cell, 'listed twice in the Team table'); continue; }
         if (!allowed.includes(role)) { bad(cell, 'department "'+clean(row[c+2])+'" must be one of '+allowed.join(', ')); continue; }
         p.department = role;
+        // Location: one city, or several separated by commas (City Ops people often cover more than one).
+        p.locations = hasLoc ? [...new Set(clean(row[3]).split(/[,;\/]/).map(clean).filter(Boolean))] : [];
       } else if (role === 'super_admin') {
         p.superAdmin = true; // Leadership table: Super Admin rows get every function (Vertical is ignored)
       } else if (role === 'admin') {
-        const raw = clean(row[7]);
+        const raw = clean(row[L+3]);
         const list = /^all$/i.test(raw) ? allowed.slice() : raw.split(',').map(key).filter(Boolean);
         const unknown = list.filter(x => !allowed.includes(x));
-        if (!list.length) { bad(cell, 'Admin needs a Vertical in column H (or All)'); continue; }
+        if (!list.length) { bad(cell, 'Admin needs a Vertical in column '+col(L+3)+' (or All)'); continue; }
         if (unknown.length) { bad(cell, 'vertical "'+unknown.join(', ')+'" must be one of '+allowed.join(', ')+' or All'); continue; }
         p.adminOf = [...new Set(p.adminOf.concat(list))].sort();
       } else { bad(cell, 'role "'+clean(row[c+2])+'" must be Super Admin or Admin'); continue; }
@@ -51,13 +57,14 @@ function nb360Build_(rows) {
 function nb360Read_() {
   const tab = SpreadsheetApp.openById(NB360_SHEET_ID).getSheetByName('NB360');
   if (!tab || tab.getLastRow()<2) throw Error('Missing or empty NB360 tab.');
-  return nb360Build_(tab.getRange(1,1,tab.getLastRow(),8).getDisplayValues());
+  return nb360Build_(tab.getRange(1,1,tab.getLastRow(),Math.min(9,tab.getMaxColumns())).getDisplayValues());
 }
 
 function previewNB360Directory() {
   const data = nb360Read_();
   const report = {eligible:data.users.length,missingEmailCells:data.missing,
-    admins:data.users.filter(p=>p.adminOf.length).length,skippedNoEmailOrRole:data.missing,superAdmins:data.users.filter(p=>p.superAdmin).map(p=>p.email)};
+    admins:data.users.filter(p=>p.adminOf.length).length,skippedNoEmailOrRole:data.missing,superAdmins:data.users.filter(p=>p.superAdmin).map(p=>p.email),
+    noLocation:data.users.filter(p=>p.department && !p.locations.length).map(p=>p.email)};
   console.log(JSON.stringify(report));
   return report;
 }

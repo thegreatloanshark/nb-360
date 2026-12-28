@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, useMutation, useQuery, type ResultOf } from "./data";
+import { api, setViewingAs, useMutation, useQuery, type ResultOf } from "./data";
 import { Empty, Pill, errText, fmtDate, fmtTime } from "../shared/ui";
 
 const SHEET_URL = "https://docs.google.com/spreadsheets/d/14rLzbAurNGG2gFCFT3ETCnlkUMNSL3NCjgsGic91nHE/edit";
@@ -52,6 +52,7 @@ function PeopleTable({ title, rows }: { title: string; rows: Row[] }) {
             <th>Name</th>
             <th>Team or role</th>
             <th>Acts for</th>
+            <th>Location</th>
             <th>Status</th>
           </tr>
         </thead>
@@ -66,6 +67,7 @@ function PeopleTable({ title, rows }: { title: string; rows: Row[] }) {
               <td>
                 {p.superAdmin ? "Everything" : p.adminOf.length ? p.adminOf.join(", ") : <span className="muted">{p.readsAll ? "Reads every ticket" : "Own team"}</span>}
               </td>
+              <td>{p.locations.length ? p.locations.join(", ") : <span className="muted">—</span>}</td>
               <td>
                 {p.status === "joined" && <Pill tone="ok">Joined</Pill>}
                 {p.status === "invited" && (
@@ -77,11 +79,34 @@ function PeopleTable({ title, rows }: { title: string; rows: Row[] }) {
                 {p.status === "expired" && <Pill tone="bad">Invite expired</Pill>}
                 {p.status === "not_invited" && <Pill tone="plain">No invite yet</Pill>}
                 {p.active && (p.status === "expired" || p.status === "not_invited") && <Reinvite id={p._id} name={p.name} />}
+                {p.active && !p.superAdmin && <ViewAs id={p._id} name={p.name} />}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** Opens NB 360 as this person sees it, read-only, in this tab until "Stop viewing". Each start is in the audit log. */
+function ViewAs({ id, name }: { id: string; name: string }) {
+  const start = useMutation(api.admin.viewAs);
+  const [err, setErr] = useState("");
+  return (
+    <div>
+      <button
+        className="btn small ghost"
+        onClick={() =>
+          start({ id })
+            .then(async (v) => setViewingAs(await v))
+            .catch((e) => setErr(errText(e)))
+        }
+        aria-label={`View NB 360 as ${name}`}
+      >
+        View as
+      </button>
+      {err && <div className="alert small">{err}</div>}
     </div>
   );
 }

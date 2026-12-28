@@ -61,6 +61,15 @@ export const api = {
     setPriority: { name: "tickets.setPriority" } as Fn<"tickets.setPriority">,
     setDeadline: { name: "tickets.setDeadline" } as Fn<"tickets.setDeadline">,
     external: { name: "tickets.external" } as Fn<"tickets.external">,
+    note: { name: "tickets.note" } as Fn<"tickets.note">,
+    remove: { name: "tickets.delete" } as Fn<"tickets.delete">,
+    merge: { name: "tickets.merge" } as Fn<"tickets.merge">,
+  },
+  reports: {
+    get: { name: "reports.get" } as Fn<"reports.get">,
+  },
+  admin: {
+    viewAs: { name: "admin.viewAs" } as Fn<"admin.viewAs">,
   },
   notifications: {
     mine: { name: "notifications.mine" } as Fn<"notifications.mine">,
@@ -73,6 +82,29 @@ export class ApiError extends Error {
     super(message);
   }
 }
+
+/**
+ * Viewing as someone (super admins, read-only): kept for this browser tab only. Every call then carries
+ * x-view-as, and the Worker answers as that person and refuses any change.
+ */
+const VIEW_AS_KEY = "nb360.viewAs";
+export function viewingAs(): { id: string; name: string } | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(VIEW_AS_KEY) ?? "null");
+  } catch {
+    return null;
+  }
+}
+export function setViewingAs(v: { id: string; name: string } | null) {
+  if (v) sessionStorage.setItem(VIEW_AS_KEY, JSON.stringify(v));
+  else sessionStorage.removeItem(VIEW_AS_KEY);
+  location.hash = "#tickets";
+  location.reload();
+}
+const viewAsHeaders = (): Record<string, string> => {
+  const v = viewingAs();
+  return v ? { "x-view-as": v.id } : {};
+};
 
 /** Clerk's session token for each call; set once by the app when Clerk has loaded. */
 let getToken: () => Promise<string | null> = async () => null;
@@ -90,7 +122,7 @@ export async function call<N extends Name>(name: N, args: ArgsOf<N>): Promise<Re
   const token = await getToken();
   const res = await fetch(`/api/${name}`, {
     method: "POST",
-    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...demoHeaders() },
+    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...demoHeaders(), ...(name === "admin.viewAs" ? {} : viewAsHeaders()) },
     body: JSON.stringify(args ?? {}),
     credentials: "same-origin",
   });

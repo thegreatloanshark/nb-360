@@ -11,6 +11,11 @@ const ins = (table: string, row: Record<string, unknown>) => out.push(`INSERT IN
 
 out.push("DELETE FROM notifications;", "DELETE FROM attachments;", "DELETE FROM ticket_messages;", "UPDATE tickets SET parent_id = NULL;", "DELETE FROM tickets;", "DELETE FROM vhs;", "DELETE FROM people WHERE id <> 'p_dsa';");
 
+// Location (Team table, column D). Farhan (City Ops) covers Pune and Mumbai, so he sees only those tickets.
+const DEMO_PLACES: Record<string, string[]> = {
+  p_arjun: ["Bengaluru"], p_sneha: ["Pune"], p_imran: ["Mumbai"], p_deepak: ["Bengaluru"], p_pooja: ["Bengaluru"],
+  p_vivek: ["Bengaluru"], p_ritu: ["Chennai"], p_farhan: ["Pune", "Mumbai"], p_neha: ["Bengaluru"], p_sanjay: ["Hyderabad"],
+};
 const people = [
   ["p_kavya", "Kavya Menon", "kavya.menon", "leadership", 1, []],
   ["p_anita", "Anita Desai", "anita.desai", "leadership", 0, ["crm", "payouts"]],
@@ -27,7 +32,10 @@ const people = [
   ["p_rohan", "Rohan Kapoor", "rohan.kapoor", "branding", 0, []],
 ];
 for (const [id, name, user, role, sa, adminOf] of people as [string, string, string, string, number, string[]][])
-  ins("people", { id, name, email: `${user}@demo.nb360`, role, active: 1, super_admin: sa, created_at: now - 40 * D, admin_of: JSON.stringify(adminOf), joined_at: now - 30 * D, directory_synced_at: now });
+  ins("people", {
+    id, name, email: `${user}@demo.nb360`, role, active: 1, super_admin: sa, created_at: now - 40 * D, admin_of: JSON.stringify(adminOf),
+    joined_at: now - 30 * D, directory_synced_at: now, locations: JSON.stringify(DEMO_PLACES[id] ?? []),
+  });
 
 const vhs = [
   ["DSA00900001", "Meera Pillai", "meera.pillai", "9800000001", "meerademo"],
@@ -179,6 +187,11 @@ out.push(`UPDATE people SET away = 1, away_note = 'On leave till Monday', away_s
 ins("reply_templates", { id: "rt1", team: "crm", title: "Passed to Payouts", body: "Thanks for writing in. We've asked our Payouts team to check this case and will update you here as soon as we hear back.", updated_at: now - 4 * D, updated_by: "p_arjun" });
 ins("reply_templates", { id: "rt2", team: "crm", title: "Need the LAN", body: "Could you share the loan account number (LAN) and the bank for this case? We'll check it as soon as we have them.", updated_at: now - 4 * D, updated_by: "p_arjun" });
 ins("reply_templates", { id: "rt3", team: "payouts", title: "Payout under process", body: "This payout is being processed. We'll share the UTR and credit date here once the bank confirms.", updated_at: now - 6 * D, updated_by: "p_deepak" });
+// Phase 3: where each case is (as setLocation does), and a staff note from City Ops.
+out.push(`UPDATE tickets SET location = COALESCE(NULLIF(TRIM(dsa_city), ''), (SELECT group_concat(j.value, ', ') FROM people r, json_each(r.locations) j WHERE r.id = tickets.raised_by));`);
+out.push(`UPDATE tickets SET location = (SELECT p.location FROM tickets p WHERE p.id = tickets.parent_id) WHERE parent_id IS NOT NULL;`);
+msg("t110", "p_farhan", "handler", "note", "Two more DSAs in Mumbai have the same hold. Worth checking whether it's one bank-side issue.", now - 60 * 60_000);
+note("p_deepak", "ticket.note", "NBLT000110: staff note from Farhan Qureshi", "#tickets:t110", now - 60 * 60_000);
 note("p_arjun", "ticket.queue", "In your queue (Imran Shaikh is away): DSAT000003 from Manoj Tiwari (DSA, Karan Malhotra's)", "#tickets", now - 2 * H);
 
 out.push(`INSERT INTO sync_state (key, value) VALUES ('vh_directory', ${now}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`);
