@@ -7,6 +7,7 @@
 import { type Ctx, type TicketRow, UserError, all, inLocations, reportScope, requireTicketUser } from "./api";
 import { TEAM_LABEL, categoryLabel, familyName, type TicketTeam } from "../src/nb360/ticketRules";
 import { bankKey, weekStart } from "./routing";
+import { mapsFor } from "./reportMaps";
 
 const IST = 5.5 * 3_600_000;
 const DAY = 86_400_000;
@@ -140,6 +141,7 @@ export const reportHandlers = {
       between: grouped(rows, (t) => `${t.from_team}>${t.to_team}`, (_k, t) => `${teamName(t.from_team)} → ${teamName(t.to_team)}`, from, to, now),
       byLocation: "places" in scope ? [] : grouped(rows, (t) => (t.location ? t.location.split(",")[0].trim().toLowerCase() : null), (_k, t) => t.location!.split(",")[0].trim(), from, to, now),
       trend,
+      maps: await mapsFor(ctx.env, rows, from, to, now),
     };
   },
 };

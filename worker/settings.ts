@@ -3,7 +3,7 @@
  * Working hours, the DSA cut-off and holidays have no values in code: super admins set them on the Settings screen.
  * Priority targets and deadline minimums fall back to the defaults below until a super admin changes them.
  */
-import { all, newId, one, requireSuperAdmin, run, UserError, type Ctx, type Env, type Person } from "./api";
+import { all, newId, one, requireAuditViewer, requireSuperAdmin, run, UserError, type Ctx, type Env, type Person } from "./api";
 import { calendar, toMinutes, type Calendar, type Holiday, type Hours, type Target } from "./workTime";
 import { TEAM_CATEGORIES, categoriesFor, type Priority, type TicketTeam } from "../src/nb360/ticketRules";
 
@@ -239,7 +239,7 @@ export const settingsHandlers = {
   },
 
   "audit.list": async (ctx: Ctx, a: { page?: number; perPage?: number; action?: string; search?: string }) => {
-    await requireSuperAdmin(ctx);
+    await requireAuditViewer(ctx);
     const per = Math.min(Math.max(Number(a?.perPage) || 25, 10), 100);
     const page = Math.max(Number(a?.page) || 1, 1);
     const where: string[] = [];

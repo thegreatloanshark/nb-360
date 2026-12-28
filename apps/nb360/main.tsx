@@ -89,7 +89,7 @@ function Root() {
   );
 }
 
-/** Everyone gets Incidents and Registers; team admins also get Routing; admins, Leadership, City Ops, PM and BFA get Reports; super admins also get People, Settings and the audit log. */
+/** Everyone gets Incidents and Registers; team admins also get Routing; admins, Leadership, City Ops, PM and BFA get Reports; super admins also get People and Settings; the Audit log is for its one named reader. */
 const PAGES = ["tickets", "branding", "incidents", "registers", "banks", "collections", "finance", "routing", "reports", "people", "settings", "audit"] as const;
 type Page = (typeof PAGES)[number];
 const PAGE_LABEL: Record<Page, string> = { tickets: "Tickets", branding: "Branding", finance: "Finance emails", incidents: "Incidents", registers: "Registers", banks: "Bank rules", collections: "Collections", routing: "Routing", reports: "Reports", people: "People", settings: "Settings", audit: "Audit log" };
@@ -135,7 +135,7 @@ function App() {
     );
   }
   const allowed: Page[] = PAGES.filter(
-    (p) => p === "tickets" || p === "branding" || p === "incidents" || p === "registers" || p === "banks" || (p === "collections" ? me.can.tracker : p === "finance" ? me.can.finance : p === "routing" ? me.adminTeams.length > 0 : p === "reports" ? me.can.reports : me.can.superAdmin),
+    (p) => p === "tickets" || p === "branding" || p === "incidents" || p === "registers" || p === "banks" || (p === "collections" ? me.can.tracker : p === "finance" ? me.can.finance : p === "routing" ? me.adminTeams.length > 0 : p === "reports" ? me.can.reports : p === "audit" ? me.can.audit : me.can.superAdmin),
   );
   const shown: Page = allowed.includes(page) ? page : "tickets";
   return (

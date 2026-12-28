@@ -1,6 +1,7 @@
 /**
  * Super admins only: the Settings screen (working time, holiday calendar, answer targets, deadline minimums) and
- * the audit log of administrative actions. Every super admin sees both; nothing here is hidden from the others.
+ * the audit log of administrative actions. Settings is for every super admin; the audit log only for its one named
+ * reader (people.audit_viewer), so other super admins don't see it.
  */
 import { useState } from "react";
 import { api, useMutation, useQuery, type ResultOf } from "./data";
@@ -328,7 +329,7 @@ export function AuditLog() {
       <div>
         <h1>Audit log</h1>
         <p className="muted">
-          Administrative actions only: settings changes, closing, assigning, reopening and escalating tickets, priority and deadline changes, and invites. Who did it, when, and the old and new value. Readable by super admins.
+          Administrative actions only: settings changes, closing, assigning, reopening and escalating tickets, priority and deadline changes, and invites. Who did it, when, and the old and new value. Only you can read this log.
         </p>
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
