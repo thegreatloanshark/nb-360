@@ -17,7 +17,10 @@
     // VH360 (the DSA desk at /vh360): VHs sign in with the Clerk app they use for NB Referrals ("NB Loans Referrals").
     // Its secret key is a Worker secret: VH_CLERK_SECRET_KEY (used only to read a signing-in VH's verified email).
     "VH_CLERK_ISSUER": "https://organic-jennet-2326.clerk.accounts.dev",
-    "CREATEVE_API_URL": "https://cheerful-loris-693.convex.site"
+    "CREATEVE_API_URL": "https://cheerful-loris-693.convex.site",
+    // The payout catalog's Supabase project ("Catalog"), read-only. Its backend key is a Worker secret:
+    // SUPABASE_SECRET_KEY (or CATALOG_SUPABASE_SECRET_KEY). See worker/catalog/supabase.ts.
+    "CATALOG_SUPABASE_URL": "https://lbyqsdhzbhumxapibxzg.supabase.co"
   },
   // Finance emails: sends nothing until a domain is set up for sending in Cloudflare and FINANCE_FROM_EMAIL is set.
   "send_email": [{ "name": "EMAIL" }],

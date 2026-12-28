@@ -74,18 +74,9 @@ The partner payout catalog moved here from nbloans-catalog.vercel.app (28 Dec 20
   - downloading any catalog PDF;
   - the change log (`POST /catalog/api/catalog-changes`: summary, full log, the edit-locked log PDF and "Verify a PDF");
   - `POST /catalog/api/stamp`, the IP and time printed on each downloaded PDF.
-- **Secrets:** set both on the `nb360` Worker; never commit them.
-
-  ```bash
-  npx wrangler secret put CATALOG_SUPABASE_URL
-  ```
-
-  ```bash
-  npx wrangler secret put CATALOG_SUPABASE_SECRET_KEY
-  ```
-
-  Until they are set, the catalog shows "Catalog service is not configured". The URL is `https://<project>.supabase.co`. The key is a backend
-  (`sb_secret_…`) key of that project.
+- **Settings:** `CATALOG_SUPABASE_URL` is a var in `wrangler.jsonc`. The backend key (`sb_secret_…`) of that project is the Worker
+  secret `SUPABASE_SECRET_KEY` (`CATALOG_SUPABASE_SECRET_KEY` also works). Never commit it. Without it the catalog shows
+  "Catalog service is not configured".
 - **Local development:** in `.dev.vars`, `CATALOG_SUPABASE_URL` may point at a stand-in on `http://127.0.0.1:<port>` (allowed only when
   `DEV_EMAIL` is set).
 
