@@ -9,7 +9,7 @@ const q = (v: unknown) => (v === null || v === undefined ? "NULL" : typeof v ===
 const out: string[] = [];
 const ins = (table: string, row: Record<string, unknown>) => out.push(`INSERT INTO ${table} (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).map(q).join(", ")});`);
 
-out.push("DELETE FROM notifications;", "DELETE FROM attachments;", "DELETE FROM ticket_messages;", "UPDATE tickets SET parent_id = NULL;", "DELETE FROM tickets;", "DELETE FROM vhs;", "DELETE FROM people WHERE id <> 'p_dsa';");
+out.push("DELETE FROM notifications;", "DELETE FROM attachments;", "DELETE FROM ticket_messages;", "DELETE FROM register_log;", "DELETE FROM holds;", "DELETE FROM missing_mis;", "UPDATE tickets SET parent_id = NULL;", "DELETE FROM tickets;", "DELETE FROM incidents;", "DELETE FROM vhs;", "DELETE FROM people WHERE id <> 'p_dsa';");
 
 // Location (Team table, column D). Farhan (City Ops) covers Pune and Mumbai, so he sees only those tickets.
 const DEMO_PLACES: Record<string, string[]> = {
@@ -193,6 +193,43 @@ out.push(`UPDATE tickets SET location = (SELECT p.location FROM tickets p WHERE 
 msg("t110", "p_farhan", "handler", "note", "Two more DSAs in Mumbai have the same hold. Worth checking whether it's one bank-side issue.", now - 60 * 60_000);
 note("p_deepak", "ticket.note", "NBLT000110: staff note from Farhan Qureshi", "#tickets:t110", now - 60 * 60_000);
 note("p_arjun", "ticket.queue", "In your queue (Imran Shaikh is away): DSAT000003 from Manoj Tiwari (DSA, Karan Malhotra's)", "#tickets", now - 2 * H);
+
+// Phase 4a: an open bank-portal incident (one DSA query linked to it), a restored outage, and the two registers.
+const day = (daysAgo: number) => new Date(now - daysAgo * D + 5.5 * H).toISOString().slice(0, 10);
+const plog = (kind: string, row_id: string, author_id: string, action: string, body: string, at: number) =>
+  ins("register_log", { id: `rl_${++m}`, kind, row_id, author_id, action, body, created_at: at });
+ins("incidents", { id: "i1", number: 1, title: "File status not updating for partner logins", affects: "SBI partner portal", kind: "bank", description: "Files logged since the 2nd show no movement on the partner portal; SBI's branch sees them moving. Started after SBI's portal upgrade.", status: "workaround", owner_team: "banking_alliance", started_at: now - 3 * D, workaround: "Ask Banking Alliance for the file's status from SBI's branch tracker; share the application number.", workaround_at: now - 2 * D, show_vh: 1, opened_by: "p_vivek", created_at: now - 2 * D - 4 * H, updated_at: now - 2 * D });
+ins("incidents", { id: "i2", number: 2, title: "PAN verification failing at onboarding", affects: "PAN verification (ONGRID)", kind: "vendor", description: "New DSA onboarding blocked: PAN checks time out.", status: "restored", owner_team: "program_management", started_at: now - 6 * D, restored_at: now - 2 * D, show_vh: 1, opened_by: "p_neha", created_at: now - 5 * D, updated_at: now - 2 * D });
+out.push(`UPDATE tickets SET incident_id = 'i1' WHERE id = 'd7';`);
+msg("d7", "p_vivek", "handler", "note", "Linked to incident INC000001: SBI partner portal: File status not updating for partner logins.", now - 2 * D);
+plog("incident", "i1", "p_vivek", "opened", "", now - 2 * D - 4 * H);
+plog("incident", "i1", "p_vivek", "workaround", "Ask Banking Alliance for the file's status from SBI's branch tracker; share the application number.", now - 2 * D);
+plog("incident", "i1", "p_imran", "linked", "DSAT000007: File stuck at login for 10 days", now - 2 * D);
+plog("incident", "i1", "p_vivek", "note", "SBI's IT team has a fix in testing; expected Monday.", now - 5 * H);
+plog("incident", "i2", "p_neha", "opened", "", now - 5 * D);
+plog("incident", "i2", "p_neha", "restored", "ONGRID fixed the timeout; three test PANs verified.", now - 2 * D);
+
+ins("holds", { id: "h1", number: 1, lan: "AX88012", bank: "Axis", dsa_code: "NBST400205", dsa_name: "Manoj Tiwari", amount: 52000, reason: "missing_mis", reason_note: "Axis hasn't confirmed the case in its November MIS", evidence: "Axis November MIS (sheet of 2 Dec) has no line for AX88012.", held_since: day(16), owner_id: "p_pooja", next_action: "Chase Axis CPC for the MIS line", next_action_due: day(1), status: "on_hold", ticket_id: "t110", created_by: "p_pooja", created_at: now - 50 * 60_000, updated_at: now - 50 * 60_000 });
+ins("holds", { id: "h2", number: 2, lan: "KT20931", bank: "Kotak", dsa_code: "NBST400311", dsa_name: "Divya Krishnan", amount: 12000, reason: "recovery", reason_note: "Earlier case foreclosed in 4 months: clawback due", evidence: "Kotak foreclosure letter, 18 Nov; recovery worked out at ₹12,000.", held_since: day(41), owner_id: "p_deepak", next_action: "Adityaman to approve setting the recovery off against this payout", next_action_due: day(-2), status: "release_requested", created_by: "p_deepak", created_at: now - 41 * D, updated_at: now - 1 * D });
+ins("holds", { id: "h3", number: 3, lan: "IC66120", bank: "ICICI", dsa_code: "NBST400102", dsa_name: "Anjali Gupta", amount: 9800, reason: "documents", reason_note: "Sanction letter not on file", evidence: "", held_since: day(9), owner_id: null, next_action: "", status: "on_hold", created_by: "p_sanjay", created_at: now - 9 * D, updated_at: now - 9 * D });
+ins("holds", { id: "h4", number: 4, lan: "SB77120", bank: "SBI", dsa_code: "NBST400101", dsa_name: "Suresh Yadav", amount: 31000, reason: "invoice", reason_note: "Invoice unsigned", evidence: "Bank portal shows the invoice pending signature.", held_since: day(20), owner_id: "p_sanjay", next_action: "", status: "released", release_ref: "UTR SBIN324118765", closed_at: now - 3 * D, created_by: "p_sanjay", created_at: now - 20 * D, updated_at: now - 3 * D });
+plog("hold", "h1", "p_pooja", "added", "Bank MIS missing or not confirmed: Axis hasn't confirmed the case in its November MIS", now - 50 * 60_000);
+plog("hold", "h2", "p_deepak", "added", "Recovery or clawback due: Earlier case foreclosed in 4 months", now - 41 * D);
+plog("hold", "h2", "p_deepak", "release requested", "Asked Adityaman to approve the set-off.", now - 1 * D);
+plog("hold", "h4", "p_sanjay", "released", "UTR SBIN324118765", now - 3 * D);
+msg("t110", "p_pooja", "handler", "note", "Added to the Hold register as HOLD000001.", now - 50 * 60_000);
+
+ins("missing_mis", { id: "mm1", number: 1, bank: "Axis", lan: "AX88012", dsa_code: "NBST400205", dsa_name: "Manoj Tiwari", disbursed_on: day(30), first_requested_on: day(14), bank_spoc: "Rahul S., Axis CPC Mumbai", last_followup_at: now - 5 * D, followups: 2, payout_impact: 52000, impact_note: "Payout held (HOLD000001)", owner_id: "p_vivek", status: "missing", created_by: "p_vivek", created_at: now - 14 * D, updated_at: now - 5 * D });
+ins("missing_mis", { id: "mm2", number: 2, bank: "SBI", lan: "SB80233", dsa_code: "NBST400311", dsa_name: "Divya Krishnan", disbursed_on: day(18), first_requested_on: day(6), bank_spoc: "SBI alliance desk, Chennai", last_followup_at: now - 1 * D, followups: 1, payout_impact: 27500, impact_note: "Invoice can't be raised", owner_id: "p_ritu", status: "missing", created_by: "p_ritu", created_at: now - 6 * D, updated_at: now - 1 * D });
+ins("missing_mis", { id: "mm3", number: 3, bank: "HDFC", lan: "HD55102", dsa_code: "NBST400101", dsa_name: "Suresh Yadav", disbursed_on: day(40), first_requested_on: day(25), bank_spoc: "HDFC CPC Pune", last_followup_at: now - 4 * D, followups: 3, payout_impact: 18400, impact_note: "", owner_id: "p_vivek", status: "received", closed_at: now - 2 * D, created_by: "p_vivek", created_at: now - 25 * D, updated_at: now - 2 * D });
+plog("mis", "mm1", "p_vivek", "added", "Bank SPOC: Rahul S., Axis CPC Mumbai", now - 14 * D);
+plog("mis", "mm1", "p_vivek", "followed up", "Mailed Rahul; he'll check with the MIS team.", now - 9 * D);
+plog("mis", "mm1", "p_vivek", "followed up", "Called Rahul: the case is in their December MIS, not November. Asked for a confirmation mail.", now - 5 * D);
+plog("mis", "mm2", "p_ritu", "added", "Bank SPOC: SBI alliance desk, Chennai", now - 6 * D);
+plog("mis", "mm2", "p_ritu", "followed up", "Desk says the MIS goes out on Friday.", now - 1 * D);
+plog("mis", "mm3", "p_vivek", "received", "In HDFC's December MIS.", now - 2 * D);
+note("p_pooja", "hold.owner", "HOLD000001 (LAN AX88012, Axis) is yours to clear", "#registers:hold:h1", now - 50 * 60_000);
+for (const p of ["p_arjun", "p_deepak", "p_vivek", "p_anita", "p_kavya", "p_neha"]) note(p, "incident.opened", "INC000001 opened: SBI partner portal: File status not updating for partner logins", "#incidents:i1", now - 2 * D - 4 * H, true);
 
 out.push(`INSERT INTO sync_state (key, value) VALUES ('vh_directory', ${now}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`);
 return out;

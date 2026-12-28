@@ -5,6 +5,7 @@
  * active people missing from it lose access (the owner never does), and anyone new gets their one
  * Clerk invite. Replies {ok, count, added, updated, deactivated, invited}.
  */
+import { incidentNo, registersForSheet } from "./registers";
 import { type Env, UserError, sendInvite, INVITE_DAYS } from "./api";
 import { audit } from "./settings";
 import { PARTNER_CRM_LABEL, TEAM_LABEL, categoryLabel, categoryOf, ticketName, type TicketTeam } from "../src/nb360/ticketRules";
@@ -170,13 +171,13 @@ export async function ticketsExport(req: Request, env: Env): Promise<Response> {
     acknowledged_at: number | null; first_action_due: number | null; first_action_at: number | null; case_lan: string | null;
     case_bank: string | null; case_invoice_no: string | null; case_amount: number | null; case_date: string | null;
     duplicate_number: number | null; resolved_at: number | null; resolution: string | null; reopen_count: number;
-    location: string | null; delete_reason: string | null; merged_number: number | null;
+    location: string | null; delete_reason: string | null; merged_number: number | null; incident_number: number | null;
   };
   const rows = (
     await env.DB.prepare(
-      `SELECT t.*, r.name AS raiser_name, r.email AS raiser_email, a.name AS assignee_name, p.number AS parent_number, v.name AS vh_name, d.number AS duplicate_number, mg.number AS merged_number
+      `SELECT t.*, r.name AS raiser_name, r.email AS raiser_email, a.name AS assignee_name, p.number AS parent_number, v.name AS vh_name, d.number AS duplicate_number, mg.number AS merged_number, inc.number AS incident_number
        FROM tickets t LEFT JOIN people r ON r.id = t.raised_by LEFT JOIN people a ON a.id = t.assignee_id
-       LEFT JOIN tickets p ON p.id = t.parent_id LEFT JOIN tickets d ON d.id = t.duplicate_of LEFT JOIN tickets mg ON mg.id = t.merged_into LEFT JOIN vhs v ON v.dsa_code = t.vh_code ORDER BY t.created_at LIMIT 10000`,
+       LEFT JOIN tickets p ON p.id = t.parent_id LEFT JOIN tickets d ON d.id = t.duplicate_of LEFT JOIN tickets mg ON mg.id = t.merged_into LEFT JOIN incidents inc ON inc.id = t.incident_id LEFT JOIN vhs v ON v.dsa_code = t.vh_code ORDER BY t.created_at LIMIT 10000`,
     ).all<R>()
   ).results;
   const base = env.APP_URL ?? new URL(req.url).origin;
@@ -250,7 +251,19 @@ export async function ticketsExport(req: Request, env: Env): Promise<Response> {
       resolvedAt: t.resolved_at,
       resolution: evidence,
       reopenCount: t.reopen_count,
+      incident: t.incident_number !== null ? incidentNo(t.incident_number) : "",
     };
   });
   return json({ ok: true, count: tickets.length, tickets });
+}
+
+/**
+ * POST /directory/registers — the sheet's Apps Script reads the Hold register and the Missing-MIS register (same
+ * secret) and keeps one row per entry on the "Hold Register" and "Missing MIS" tabs.
+ */
+export async function registersExport(req: Request, env: Env): Promise<Response> {
+  const no = await refuse(req, env);
+  if (no) return no;
+  const { holds, mis } = await registersForSheet(env);
+  return json({ ok: true, holdCount: holds.length, misCount: mis.length, holds, mis });
 }

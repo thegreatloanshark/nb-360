@@ -13,6 +13,7 @@ import {
 import { Avatar, Empty, Pill, errText, fmtDate, fmtDeadline, fmtTime } from "../shared/ui";
 import { FileList, FilePicker, type FileRef, type Uploaded } from "../shared/files";
 import { INDIA_CITIES } from "../shared/indiaCities";
+import { TicketControls } from "../nb360/Registers";
 
 type View = "inbox" | "raised" | "mine" | "all" | "queue";
 type Sort = "deadline" | "updated" | "created" | "priority";
@@ -545,6 +546,7 @@ function TicketView({
               ))}
             </div>
           )}
+          <TicketControls id={id} />
         </div>
 
         <div className="card stack">

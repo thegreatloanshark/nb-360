@@ -18,6 +18,7 @@ import {
   viewAsTarget,
 } from "./api";
 import { reportHandlers } from "./reports";
+import { registerHandlers } from "./registers";
 import { dsaHandlers, refMayView, vhHandlers, vhMayView } from "./dsa";
 import { download, dropUnattached, upload } from "./files";
 import { type Vh, signedInVh } from "./vhAuth";
@@ -25,9 +26,9 @@ import { settingsHandlers } from "./settings";
 import { noticeUnassigned, routingHandlers, weeklySummary } from "./routing";
 import { demoSeed } from "./demoSeed";
 
-const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers, ...settingsHandlers, ...routingHandlers, ...reportHandlers };
+const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers, ...settingsHandlers, ...routingHandlers, ...reportHandlers, ...registerHandlers };
 import { ASSETS } from "./assets.gen";
-import { directorySync, refuse, ticketsExport } from "./directory";
+import { directorySync, refuse, registersExport, ticketsExport } from "./directory";
 import { vhDirectorySync } from "./vhDirectory";
 
 /** The built page. Hashed files under /assets/ never change; anything else unknown is the app itself. */
@@ -159,6 +160,7 @@ export default {
     if (env.DEMO === "1" && url.pathname === "/demo/reset" && req.method === "POST") return json({ data: await reseedDemo(env) });
     if (url.pathname === "/directory/sync") return directorySync(req, env);
     if (url.pathname === "/directory/tickets") return ticketsExport(req, env);
+    if (url.pathname === "/directory/registers") return registersExport(req, env);
     if (url.pathname === "/directory/vh-sync") return vhDirectorySync(req, env, refuse);
     if (url.pathname.startsWith("/dsa-api/")) return dsaApi(req, env, url.pathname.slice(9));
     if (url.pathname.startsWith("/vh-api/")) return vhApi(req, env, url.pathname.slice(8));
