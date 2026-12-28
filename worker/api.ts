@@ -72,6 +72,7 @@ export type Env = {
 /** A refusal the person should see, sent as HTTP 400 with its message. */
 export class UserError extends Error {}
 
+import { canReadTracker } from "./banks";
 export type Person = {
   id: string;
   name: string;
@@ -100,7 +101,7 @@ export type Ctx = { env: Env; email: string | null; viewAs?: { id: string; name:
 export const VIEW_AS_READS = new Set([
   "people.me", "tickets.list", "tickets.counts", "tickets.get", "tickets.options", "tickets.targets", "tickets.vhs",
   "notifications.mine", "routing.get", "templates.list", "reports.get", "profile.get",
-  "registers.options", "incidents.list", "incidents.get", "registers.forTicket", "holds.list", "holds.get", "mis.list", "mis.get",
+  "registers.options", "incidents.list", "incidents.get", "registers.forTicket", "holds.list", "holds.get", "mis.list", "mis.get", "banks.list", "banks.get", "tracker.list", "tracker.get",
 ]);
 
 /** The person a super admin is viewing as, or a refusal. */
@@ -658,7 +659,7 @@ export const handlers = {
       ticketTeams: myTeams(p),
       adminTeams: adminTeamsOf(p),
       away: { away: !!p.away, note: p.away_note },
-      can: { seeAll: canSeeAll(p) || cityScoped(p), superAdmin: !!p.super_admin, reports: reportScope(p) !== null },
+      can: { seeAll: canSeeAll(p) || cityScoped(p), superAdmin: !!p.super_admin, reports: reportScope(p) !== null, tracker: canReadTracker(p) },
       locations: locationsOf(p),
       cityScoped: cityScoped(p),
       viewingAs: ctx.viewAs ? { by: ctx.viewAs.name } : null,
@@ -1585,7 +1586,7 @@ export const profileHandlers = {
   },
 };
 
-export type Handlers = typeof handlers & typeof peopleHandlers & typeof profileHandlers & typeof import("./settings").settingsHandlers & typeof import("./routing").routingHandlers & typeof import("./reports").reportHandlers & typeof import("./registers").registerHandlers;
+export type Handlers = typeof handlers & typeof peopleHandlers & typeof profileHandlers & typeof import("./settings").settingsHandlers & typeof import("./routing").routingHandlers & typeof import("./reports").reportHandlers & typeof import("./registers").registerHandlers & typeof import("./banks").bankHandlers;
 
 /** Hourly: open tickets go to L2 one working day past their deadline, and to L3 three working days past. Once per level. */
 export async function escalateOverdue(env: Env) {

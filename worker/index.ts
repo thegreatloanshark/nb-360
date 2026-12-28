@@ -19,6 +19,7 @@ import {
 } from "./api";
 import { reportHandlers } from "./reports";
 import { registerHandlers } from "./registers";
+import { bankHandlers } from "./banks";
 import { dsaHandlers, refMayView, vhHandlers, vhMayView } from "./dsa";
 import { download, dropUnattached, upload } from "./files";
 import { type Vh, signedInVh } from "./vhAuth";
@@ -26,7 +27,7 @@ import { settingsHandlers } from "./settings";
 import { noticeUnassigned, routingHandlers, weeklySummary } from "./routing";
 import { demoSeed } from "./demoSeed";
 
-const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers, ...settingsHandlers, ...routingHandlers, ...reportHandlers, ...registerHandlers };
+const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers, ...settingsHandlers, ...routingHandlers, ...reportHandlers, ...registerHandlers, ...bankHandlers };
 import { ASSETS } from "./assets.gen";
 import { directorySync, refuse, registersExport, ticketsExport } from "./directory";
 import { vhDirectorySync } from "./vhDirectory";

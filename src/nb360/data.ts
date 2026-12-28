@@ -91,6 +91,17 @@ export const api = {
     save: { name: "mis.save" } as Fn<"mis.save">,
     action: { name: "mis.action" } as Fn<"mis.action">,
   },
+  banks: {
+    list: { name: "banks.list" } as Fn<"banks.list">,
+    get: { name: "banks.get" } as Fn<"banks.get">,
+    save: { name: "banks.save" } as Fn<"banks.save">,
+    setActive: { name: "banks.setActive" } as Fn<"banks.setActive">,
+  },
+  tracker: {
+    list: { name: "tracker.list" } as Fn<"tracker.list">,
+    get: { name: "tracker.get" } as Fn<"tracker.get">,
+    save: { name: "tracker.save" } as Fn<"tracker.save">,
+  },
   admin: {
     viewAs: { name: "admin.viewAs" } as Fn<"admin.viewAs">,
   },

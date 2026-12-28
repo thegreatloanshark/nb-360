@@ -35,6 +35,7 @@ import { REOPEN_DAYS, categoriesFor, categoryLabel, categoryOf, ticketName } fro
 import { audit, calendarFor, loadSettings, type Settings } from "./settings";
 import { noticeLowRating, routeNew } from "./routing";
 import { outsideIncident, vhIncidents } from "./registers";
+import { vhBankSummaries } from "./banks";
 import { addWorkingDays, sameDayDue, toMinutes } from "./workTime";
 
 /** When a DSA query raised now is due: same-day types by closing (before the cut-off), the rest after N working days. */
@@ -354,6 +355,8 @@ export const vhHandlers = {
       helpPath: `/h/${vh.slug}`,
       // Open outages (a bank portal, PAN verification): shown as a notice at the top of VH360.
       incidents: await vhIncidents(env),
+      // Banking Alliance's short summary per bank, where it has written one.
+      banks: await vhBankSummaries(env),
       counts: { open: counts?.open ?? 0, waiting: counts?.waiting ?? 0, overdue: counts?.overdue ?? 0 },
       dsas,
       categories: categoriesFor("dsa", "crm"),

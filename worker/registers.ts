@@ -37,6 +37,7 @@ import {
 } from "./api";
 import { TEAM_LABEL, ticketName, type TicketTeam } from "../src/nb360/ticketRules";
 import { bankKey } from "./routing";
+import { bankPageFor, canReadTracker, trackerForLan } from "./banks";
 
 const IST = 5.5 * 3_600_000;
 const DAY = 86_400_000;
@@ -414,6 +415,8 @@ export const registerHandlers = {
         : [],
       holds: holds.map(holdView),
       mis: mis.map(misView),
+      bankPage: await bankPageFor(ctx.env, t.case_bank),
+      tracker: lan && canReadTracker(me) ? await trackerForLan(ctx.env, lan) : [],
       can: { link: canLink, editRegisters: canEditRegisters(me) && t.status !== "deleted", openIncident: canManageIncidents(me) && live },
       prefill: {
         lan: t.case_lan ?? "",

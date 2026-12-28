@@ -1285,7 +1285,7 @@ export function TicketControls({ id }: { id: string }) {
   const [form, setForm] = useState<"" | "incident" | "hold" | "mis">("");
   const [err, setErr] = useState("");
   if (!r) return null;
-  const nothing = !r.incident && !r.holds.length && !r.mis.length && !r.can.link && !r.can.editRegisters;
+  const nothing = !r.incident && !r.holds.length && !r.mis.length && !r.can.link && !r.can.editRegisters && !r.bankPage && !r.tracker.length;
   if (nothing) return null;
   const p = r.prefill;
   const link = async (incidentId: string | null) => {
@@ -1388,6 +1388,26 @@ export function TicketControls({ id }: { id: string }) {
               </button>
             </div>
           )}
+        </div>
+      )}
+      {(r.bankPage || r.tracker.length > 0) && (
+        <div className="card stack-sm">
+          <h3>Bank</h3>
+          {r.bankPage && (
+            <button className="row" onClick={() => go(`#banks:${r.bankPage!._id}`)}>
+              <span>Bank rules: {r.bankPage.bank}</span>
+              <span className="muted small">version {r.bankPage.version}</span>
+            </button>
+          )}
+          {r.tracker.map((c) => (
+            <button key={c._id} className="row" onClick={() => go(`#collections:${c._id}`)}>
+              <span>
+                Invoice to {c.bank} for {c.monthLabel}
+                {c.invoiceNo && <span className="mono small"> {c.invoiceNo}</span>}
+              </span>
+              <Pill tone={c.status === "received" ? "ok" : c.overdue ? "bad" : "wait"}>{c.statusLabel}</Pill>
+            </button>
+          ))}
         </div>
       )}
       {form === "hold" && opts && (
