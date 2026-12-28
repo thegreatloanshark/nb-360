@@ -1,0 +1,117 @@
+/* Vehicle Loans page. Uses the same markup classes as index.html; theme.css (loaded after this file)
+   supplies the shared look. This file only provides the base layout that styles.css gives the main
+   catalog, plus vehicle tables, notes and the unlock dialog. */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit}
+button{cursor:pointer}
+a{color:var(--nb-red-deep)}
+[hidden]{display:none!important}
+
+/* ---- Shell (mirrors styles.css for the main catalog) ---- */
+.site-shell{position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;text-decoration:none}
+.top-nav{display:flex;align-items:center}
+.nav-pill{text-decoration:none;display:inline-flex;align-items:center}
+main{padding:0 24px 110px}
+.catalog-toolbar{display:block}
+.search-wrap{display:grid;grid-template-columns:auto 1fr auto;align-items:center}
+.search-wrap input{border:0;outline:none;width:100%;-webkit-appearance:none;appearance:none}
+.search-wrap input::-webkit-search-cancel-button{display:none}
+.search-wrap button{border:0;background:transparent;font-size:16px}
+.toolbar-row{display:flex;justify-content:space-between;align-items:flex-end}
+.catalog-source-switcher{display:flex;align-items:center;flex:0 0 auto}
+.catalog-source-switcher a{display:inline-flex;align-items:center;text-decoration:none}
+.filter-control{display:flex;flex-direction:column;gap:4px;margin:0}
+.filter-control>span{text-transform:uppercase}
+.reset-btn{height:44px;padding:0 16px;border:1px solid var(--nb-line);border-radius:12px;background:var(--nb-bg);color:var(--nb-ink-2);font-size:13px;font-weight:700;white-space:nowrap}
+.reset-btn:hover{border-color:var(--nb-ink);color:var(--nb-ink)}
+.catalog-meta{display:flex}
+.site-footer{position:fixed;left:0;right:0;bottom:0;z-index:30;height:48px;display:flex;align-items:center;padding:0 24px}
+.site-footer a{color:inherit;font-weight:700}
+.download-fab{position:fixed;right:24px;bottom:65px;z-index:35;border-radius:999px}
+.download-fab:disabled{opacity:.55;cursor:wait}
+
+/* Toolbar grid: tabs | filters | reset (theme.css places the main catalog's view toggle the same way) */
+.toolbar-row>.reset-btn{grid-column:3;grid-row:1;align-self:end}
+.toolbar-row>.filter-cluster.v-two{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)!important}
+@media (max-width:760px){.toolbar-row>.reset-btn{grid-column:1;grid-row:auto;justify-self:end}}
+
+/* ---- Desktop: fixed shell like the main catalog (styles.css, min-width 901px) ----
+   Header, hero, toolbar and results line stay put; only the payout list scrolls. */
+@media (min-width:901px){
+  html,body{height:100%;overflow:hidden}
+  body{height:100dvh;min-height:0;display:flex;flex-direction:column}
+  .site-shell{flex:0 0 auto}
+  main{flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:0 24px 0}
+  main>.hero,.catalog-toolbar,.catalog-meta{flex:0 0 auto}
+  .catalog-scroll-zone{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;padding:0 4px 86px 0}
+  .catalog-scroll-zone::-webkit-scrollbar{width:9px}
+  .catalog-scroll-zone::-webkit-scrollbar-track{background:transparent}
+  .catalog-scroll-zone::-webkit-scrollbar-thumb{background:#cfcfd6;border:2px solid var(--nb-bg);border-radius:999px}
+}
+
+/* ---- Catalog content ---- */
+#catalog{max-width:1320px;margin:0 auto}
+#catalog>h2{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800;letter-spacing:-.02em;margin:26px 0 12px}
+#catalog>h2::before{content:"";width:4px;height:20px;border-radius:4px;background:var(--nb-red)}
+#catalog>h2:first-child{margin-top:6px}
+#catalog section{margin:12px 0;background:#fff;border:1px solid var(--nb-line);border-radius:16px;padding:18px 20px;box-shadow:var(--nb-shadow-sm)}
+#catalog h3{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:800;margin:0 0 12px}
+#catalog h3::before{content:"";width:34px;height:34px;flex:0 0 auto;border-radius:10px;border:1px solid var(--nb-line);background:#fafafb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230e0e11' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6'/%3E%3C/svg%3E") no-repeat center}
+.table-scroll{overflow:auto;border:1px solid var(--nb-line);border-radius:12px}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+td,th{padding:10px 14px;border-bottom:1px solid var(--nb-line);vertical-align:top;white-space:pre-wrap;min-width:85px;text-align:left}
+tbody tr:last-child td{border-bottom:0}
+th{background:#f8f8fa;color:var(--nb-muted);font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+tbody tr:hover td{background:#fafafb}
+td.payout{background:var(--nb-red-soft);color:var(--nb-red-deep);font-weight:800;font-variant-numeric:tabular-nums}
+tbody tr:hover td.payout{background:#ffe7e7}
+th.payout{background:var(--nb-ink);color:#fff}
+.notes{white-space:pre-wrap;font-size:12.5px;line-height:1.6;color:var(--nb-ink-2);background:#fafafb;border:1px solid var(--nb-line);border-left:3px solid var(--nb-red);border-radius:0 12px 12px 0;padding:10px 14px;margin:12px 0 0}
+.band-note{color:var(--nb-muted);font-size:13px;margin:-4px 0 10px}
+details>summary{cursor:pointer;font-weight:800;list-style:none;display:flex;align-items:center;justify-content:space-between}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"";width:12px;height:12px;background:var(--nb-chevron) no-repeat center;transition:transform .2s}
+details[open]>summary{margin-bottom:12px}
+details[open]>summary::after{transform:rotate(180deg)}
+#status:not([hidden]){color:var(--nb-muted);max-width:1320px;margin:0 auto}
+#error:empty{display:none}
+#error:not(:empty),#auth-error:not(:empty){color:var(--nb-red-deep);background:var(--nb-red-soft);border:1px solid #ffd0d0;border-radius:12px;padding:10px 14px;font-weight:600;max-width:1320px;margin:0 auto 12px}
+
+/* ---- Unlock dialog ---- */
+dialog{border:1px solid var(--nb-line);border-radius:22px;width:min(420px,94vw);padding:28px;box-shadow:var(--nb-shadow-lg)}
+dialog::backdrop{background:rgba(10,10,14,.55);backdrop-filter:blur(4px)}
+dialog h2{margin:0 0 4px;font-size:22px;letter-spacing:-.02em}
+dialog label{display:block;margin:16px 0;font-size:13px;font-weight:700}
+dialog input{display:block;width:100%;height:48px;margin-top:6px;padding:0 14px;border:1px solid var(--nb-line-2);border-radius:12px;font-size:16px}
+dialog input:focus{outline:none;border-color:var(--nb-ink);box-shadow:0 0 0 4px rgba(14,14,17,.08)}
+.actions{display:flex;justify-content:flex-end;gap:10px}
+.actions button{height:46px;padding:0 18px;border-radius:12px;font-weight:800;border:0;background:linear-gradient(180deg,#ff1a1a,var(--nb-red-deep));color:#fff}
+.actions .secondary{background:var(--nb-bg);color:var(--nb-ink-2);border:1px solid var(--nb-line)}
+
+/* ---- Mobile (same breakpoint as the main catalog's mobile layout) ---- */
+@media (max-width:640px){
+  main{padding:0 10px 24px}
+  .toolbar-row>.reset-btn{display:none} /* Reset lives in the Filters sheet */
+  #catalog>h2{font-size:18px;margin:22px 4px 10px}
+  #catalog section{padding:14px;border-radius:16px}
+  .band-note{margin:0 4px 10px}
+  /* Tables become one card per row: label on the left, value on the right */
+  .table-scroll{overflow:visible;border:0;border-radius:0}
+  .table-scroll table,.table-scroll tbody,.table-scroll tr,.table-scroll td{display:block;width:100%}
+  .table-scroll thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .table-scroll tr{border:1px solid var(--nb-line);border-radius:12px;overflow:hidden;margin:0 0 8px}
+  .table-scroll td{display:flex;justify-content:space-between;gap:12px;min-width:0;padding:9px 12px;font-size:13px;text-align:right}
+  .table-scroll td::before{content:attr(data-label);flex:0 0 42%;text-align:left;color:var(--nb-muted);font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding-top:1px}
+  .table-scroll tr td:last-child{border-bottom:0}
+  .table-scroll td:first-child{background:#fafafb!important;color:var(--nb-ink);font-weight:800;font-size:14px}
+  .table-scroll td.payout{font-size:14px}
+  /* Unlock dialog as a bottom sheet */
+  dialog{width:100%;max-width:none;margin:auto 0 0;border-radius:22px 22px 0 0;border-bottom:0;padding:24px 20px calc(20px + env(safe-area-inset-bottom))}
+  .actions button{flex:1}
+}
+
+/* NB 360: only super admins can download */
+html:not(.nb360-can-download) #download{display:none!important}

@@ -55,8 +55,9 @@ export type Env = {
   DEV_EMAIL?: string;
   /** The NB Catalog's Supabase project address, e.g. https://<project>.supabase.co: the bank catalog is copied from it. */
   CATALOG_SUPABASE_URL?: string;
-  /** Secret: a server key for that project, used only to read the catalog tables. */
+  /** Secret: a server key for that project, used only to read the catalog tables. Also read from SUPABASE_SECRET_KEY. */
   CATALOG_SUPABASE_SECRET_KEY?: string;
+  SUPABASE_SECRET_KEY?: string;
   /** Shared with the NB360 sheet's Apps Script, which posts the directory to /directory/sync. */
   DIRECTORY_SECRET?: string;
   /** Comma-separated: people told of every L3 escalation, on top of the super admins. */

@@ -21,9 +21,12 @@ const said = (v: string) => (/^(-+|n\/?a|nil|none)$/i.test(v.trim()) ? "" : v);
 
 type Source = Record<(typeof COLUMNS)[number], unknown>;
 
+/** The read key: CATALOG_SUPABASE_SECRET_KEY, or SUPABASE_SECRET_KEY as set on the nb360 Worker. */
+const catalogKey = (env: Env) => env.CATALOG_SUPABASE_SECRET_KEY || env.SUPABASE_SECRET_KEY || "";
+
 async function supabase(env: Env, path: string) {
   const r = await fetch(`${env.CATALOG_SUPABASE_URL!.replace(/\/+$/, "")}/rest/v1/${path}`, {
-    headers: { apikey: env.CATALOG_SUPABASE_SECRET_KEY!, authorization: `Bearer ${env.CATALOG_SUPABASE_SECRET_KEY}`, accept: "application/json" },
+    headers: { apikey: catalogKey(env), authorization: `Bearer ${catalogKey(env)}`, accept: "application/json" },
   });
   if (!r.ok) throw new Error(`catalog feed ${r.status}`);
   return r.json();
@@ -31,7 +34,7 @@ async function supabase(env: Env, path: string) {
 
 /** Copy the catalog into D1. Returns how many products it holds, or null when the feed isn't set up. */
 export async function syncCatalog(env: Env): Promise<number | null> {
-  if (!env.CATALOG_SUPABASE_URL || !env.CATALOG_SUPABASE_SECRET_KEY) return null;
+  if (!env.CATALOG_SUPABASE_URL || !catalogKey(env)) return null;
   const rows: Source[] = [];
   for (let page = 0; page < 40; page++) {
     const batch = (await supabase(env, `catalog_products?select=${COLUMNS.join(",")}&order=sourceRow.asc,id.asc&limit=${PAGE}&offset=${rows.length}`)) as Source[];
@@ -119,7 +122,7 @@ function product(r: Row) {
 export const catalogHandlers = {
   "catalog.list": async (ctx: Ctx, _a: Record<string, never> = {}) => {
     const { me } = await requireTicketUser(ctx);
-    return { ...(await catalogView(ctx.env)), canRefresh: canEditBanks(me) && !ctx.viewAs, feedSet: !!(ctx.env.CATALOG_SUPABASE_URL && ctx.env.CATALOG_SUPABASE_SECRET_KEY) };
+    return { ...(await catalogView(ctx.env)), canRefresh: canEditBanks(me) && !ctx.viewAs, feedSet: !!(ctx.env.CATALOG_SUPABASE_URL && catalogKey(ctx.env)) };
   },
   "catalog.refresh": async (ctx: Ctx, _a: Record<string, never> = {}) => {
     const { me } = await requireTicketUser(ctx);

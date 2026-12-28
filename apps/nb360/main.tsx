@@ -92,7 +92,7 @@ function Root() {
 /** Everyone gets Incidents and Registers; team admins also get Routing; admins, Leadership, City Ops, PM and BFA get Reports; super admins also get People and Settings; the Audit log is for its one named reader. */
 const PAGES = ["tickets", "branding", "incidents", "registers", "banks", "collections", "finance", "routing", "reports", "people", "settings", "audit"] as const;
 type Page = (typeof PAGES)[number];
-const PAGE_LABEL: Record<Page, string> = { tickets: "Tickets", branding: "Branding", finance: "Finance emails", incidents: "Incidents", registers: "Registers", banks: "Bank rules", collections: "Collections", routing: "Routing", reports: "Reports", people: "People", settings: "Settings", audit: "Audit log" };
+const PAGE_LABEL: Record<Page, string> = { tickets: "Tickets", branding: "Branding", finance: "Finance emails", incidents: "Incidents", registers: "Registers", banks: "Banks", collections: "Collections", routing: "Routing", reports: "Reports", people: "People", settings: "Settings", audit: "Audit log" };
 const pageOf = (): Page => (PAGES as readonly string[]).find((p) => p !== "tickets" && (location.hash === `#${p}` || location.hash.startsWith(`#${p}:`))) as Page | undefined ?? "tickets";
 
 function App() {

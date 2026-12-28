@@ -29,6 +29,7 @@ import { type Vh, signedInVh } from "./vhAuth";
 import { settingsHandlers } from "./settings";
 import { noticeUnassigned, routingHandlers, weeklySummary } from "./routing";
 import { demoSeed } from "./demoSeed";
+import { catalogApi, isCatalogApi } from "./payoutCatalog";
 
 const handlers = { ...ticketHandlers, ...peopleHandlers, ...profileHandlers, ...settingsHandlers, ...routingHandlers, ...reportHandlers, ...registerHandlers, ...bankHandlers, ...catalogHandlers, ...brandingHandlers, ...financeHandlers };
 // VH360 and the DSA help link: their tickets, plus Branding requests.
@@ -175,6 +176,9 @@ export default {
     if (url.pathname.startsWith("/vh-api/")) return vhApi(req, env, url.pathname.slice(8));
     if (url.pathname === "/upload") return upload(req, env);
     if (url.pathname.startsWith("/files/")) return file(req, env, url.pathname.slice(7));
+    // The payout catalog (Bank rules → Payout catalog). Its page is static under /catalog/; its data comes from here.
+    if (isCatalogApi(url.pathname)) return catalogApi(req, env, await signedInEmail(req, env));
+    if (url.pathname === "/catalog") return Response.redirect(`${url.origin}/catalog/${url.search}`, 301);
     if (!url.pathname.startsWith("/api/")) {
       const res = page(url.pathname);
       return res;
