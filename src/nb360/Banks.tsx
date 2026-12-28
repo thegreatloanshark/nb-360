@@ -35,9 +35,44 @@ function useHashPart(page: string) {
 export function BanksScreen() {
   const part = useHashPart("banks");
   const [id, v] = part.split(":v");
-  if (id === "new") return <BankEditor onDone={(newId) => go(newId ? `#banks:${newId}` : "#banks")} />;
+  if (id === "new") return <BankEditor onDone={(newId) => go(newId ? `#banks:${newId}` : "#banks:rules")} />;
+  if (id === "rules") return <BankList />;
   if (id) return <BankPage id={id} version={v ? Number(v) : undefined} />;
-  return <BankList />;
+  return <PayoutCatalog />;
+}
+
+/** Banks opens on the payout catalog (#banks); the bank rules pages are next to it (#banks:rules). */
+function BanksSwitch({ on }: { on: "catalog" | "rules" }) {
+  return (
+    <div className="tabs" role="tablist" aria-label="Banks">
+      <button role="tab" aria-selected={on === "catalog"} className={on === "catalog" ? "tab on" : "tab"} onClick={() => go("#banks")}>
+        Payout catalog
+      </button>
+      <button role="tab" aria-selected={on === "rules"} className={on === "rules" ? "tab on" : "tab"} onClick={() => go("#banks:rules")}>
+        Bank rules
+      </button>
+    </div>
+  );
+}
+
+// ---------- Payout catalog ----------
+
+/**
+ * The payout catalog moved here from nbloans-catalog.vercel.app: NoBroker, 3rd party (FinWizz) and CarDekho vehicle
+ * loans. It is its own page (/catalog/, served by the Worker) shown in a frame, and reads its data with this
+ * person's NB 360 sign-in. Downloads and the change log show for super admins only; the Worker enforces it.
+ */
+function PayoutCatalog() {
+  return (
+    <section className="stack">
+      <BanksSwitch on="catalog" />
+      <iframe
+        src="/catalog/"
+        title="Payout catalog"
+        style={{ width: "100%", height: "calc(100vh - 190px)", minHeight: 520, border: "1px solid var(--line)", borderRadius: 12, background: "#fff" }}
+      />
+    </section>
+  );
 }
 
 function BankList() {
@@ -45,6 +80,7 @@ function BankList() {
   const r = useQuery(api.banks.list, { search });
   return (
     <section className="stack">
+      <BanksSwitch on="rules" />
       <div>
         <h1>Bank rules</h1>
         <p className="muted">
@@ -118,7 +154,7 @@ function BankPage({ id, version }: { id: string; version?: number }) {
   if (editing) return <BankEditor page={p} base={r.current} onDone={() => setEditing(false)} />;
   return (
     <section className="stack">
-      <button className="btn ghost back" onClick={() => go("#banks")}>
+      <button className="btn ghost back" onClick={() => go("#banks:rules")}>
         ← All banks
       </button>
       <div className="bar">

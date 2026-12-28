@@ -25,6 +25,11 @@
   // "r2_buckets": [{ "binding": "FILES", "bucket_name": "nb360-files" }],
   // The public DSA form (/dsa) allows each visitor 30 calls a minute, so references can't be guessed by brute force.
   "ratelimits": [{ "name": "DSA_LIMIT", "namespace_id": "3601", "simple": { "limit": 30, "period": 60 } }],
+  // The payout catalog's page, scripts and PDF artwork (static/catalog → /catalog/). Static files are served as they are;
+  // its data needs a sign-in and comes from the Worker (worker/catalog).
+  "assets": { "directory": "./static" },
+  // Fonts for the server-made change-log PDF, bundled as data.
+  "rules": [{ "type": "Data", "globs": ["**/*.ttf"], "fallthrough": true }],
   "observability": { "enabled": true },
   // Only the one address; no per-version preview addresses.
   "workers_dev": true,

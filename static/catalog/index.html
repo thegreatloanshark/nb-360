@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
+<meta content="#0c0c0f" name="theme-color"/>
+<title>NoBroker Loans · Banking codes &amp; payout catalog</title>
+<link rel="icon" type="image/png" sizes="68x68" href="./favicon.png"/>
+<link rel="shortcut icon" type="image/png" href="./favicon.png"/>
+<meta name="application-name" content="NoBroker Loans Catalog"/>
+<!-- NoBroker catalog data loads from /api/catalog (server-side). -->
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"/>
+<link rel="stylesheet" href="./styles.css"/>
+<link rel="stylesheet" href="./theme.css?v=20261209-catfilter"/>
+
+<script src="./nb360-bridge.js?v=20261228"></script>
+<script src="./deter.js?v=20261208"></script></head>
+<body>
+<div aria-hidden="true" class="screenshot-guard" id="screenshot-guard"><strong>private information screenshot permission missing.</strong></div>
+<header class="site-shell">
+<a aria-label="NoBroker Loans catalog" class="brand brand-logo-only" href="#"><img alt="NoBroker Loans" src="./assets/nbl-logo.png" width="594" height="180"/></a>
+<nav class="top-nav" id="top-nav">
+<button class="nav-pill active" id="code-catalog-tab" type="button">Code Catalog</button><button class="nav-pill" id="payout-catalog-tab" type="button">Payouts</button>
+</nav>
+</header>
+<main>
+<section class="hero">
+<div class="hero-copy">
+<p class="hero-eyebrow">NoBroker Loans · Partner catalog</p>
+<h1>Banking codes &amp; <em>payout catalog</em></h1>
+<p class="hero-sub">Lender codes, payout basis and applicable cities across every partner institution, in one place.</p>
+<p class="source-status" id="source-status" hidden></p>
+</div>
+<div class="hero-stats" aria-live="polite">
+<div class="hero-stat accent"><b id="stat-institutions">–</b><span>Institutions</span></div>
+<div class="hero-stat"><b id="stat-records">–</b><span>Product records</span></div>
+<div class="hero-stat"><b id="stat-source">NoBroker</b><span>Catalog</span></div>
+</div>
+</section>
+<section aria-label="Internal catalog views" class="internal-switcher hidden" id="internal-switcher">
+<div class="view-tabs" id="view-tabs"></div>
+<label class="city-view-picker hidden" id="city-view-picker"><span>City view</span><select id="city-view-select"></select></label>
+</section>
+<section class="catalog-toolbar">
+<div class="search-wrap"><span>⌕</span><input autocomplete="off" id="search-input" placeholder="Search banks, products, cities · use commas for several"/><button id="search-clear" title="Clear">×</button></div>
+<div class="toolbar-row">
+<div class="catalog-source-switcher" id="catalog-source-switcher" aria-label="Catalog source">
+  <button class="active" data-catalog-source="main" type="button">NoBroker Catalog</button>
+  <button data-catalog-source="finwizz" type="button">3rd Party Catalog</button>
+</div>
+<div class="filter-cluster" id="filter-cluster"></div>
+<div aria-label="Catalog layout" class="view-toggle" role="group"><button class="active" id="list-view-btn">☷ List</button><button id="grid-view-btn">▦ Grid</button></div>
+</div>
+<div class="selection-row hidden" id="selection-row"><button id="select-visible">Select all visible</button><button id="clear-selection">Clear selection</button><span id="selection-count">0 selected</span></div>
+</section>
+<section class="catalog-meta"><span id="result-count"></span><span id="active-view-label"></span></section>
+<div aria-label="Catalog results" class="catalog-scroll-zone" id="catalog-scroll-zone"><section aria-live="polite" class="catalog list-mode" id="catalog"></section><section class="empty-state hidden" id="empty-state">No records match the current search and filters.</section></div>
+
+
+</main>
+<footer class="site-footer"><span>NoBroker Loans Catalog</span><a class="footer-link" id="footer-changelog" href="#change-log">Change log</a></footer>
+<button class="download-fab hidden" id="download-fab" type="button">⇩ Download</button>
+<!-- Bank detail -->
+<div aria-hidden="true" class="overlay" id="detail-overlay"><section class="modal detail-modal"><button class="modal-close" data-close="detail-overlay">×</button><div id="detail-content"></div></section></div>
+<div aria-hidden="true" class="overlay" id="download-auth-overlay"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="download-auth-title" style="width:min(420px,94vw);padding:28px"><button class="modal-close" data-close="download-auth-overlay" type="button" aria-label="Close">×</button><h2 id="download-auth-title">Sign in to download</h2><p class="auth-note">Sign in with your Clerk account. Only people added to the catalog can sign in.</p><p id="download-auth-error" role="alert" style="color:#d80000;min-height:20px"></p><button class="primary-btn" id="clerk-signin" type="button" style="display:block;width:100%;background:#d80000;color:white;padding:12px">Sign in</button></section></div>
+<!-- Download Studio -->
+<div aria-hidden="true" class="overlay studio-overlay" id="download-overlay"><section class="modal download-studio" style="width:min(680px,94vw);max-height:90dvh;display:flex;flex-direction:column;overflow:hidden"><button class="modal-close" data-close="download-overlay">×</button>
+<header class="studio-head"><div><p class="eyebrow">Download Studio</p><h2 id="download-title">Download catalog</h2><p class="muted" id="download-description">Compact payout conditions in a nine-column table.</p></div></header>
+<div class="studio-layout" style="display:flex;flex-direction:column;min-height:0;overflow:hidden">
+<div class="studio-controls" style="overflow-y:auto;min-height:0;max-height:none">
+
+<section class="studio-card" id="changes-card" aria-live="polite"></section>
+<section class="studio-card" id="calc-card"><h3>PDF payout calculator</h3><p class="muted">Choose the payout basis for this PDF. Rates are scaled from the standard 90% basis using Round Down.</p><div class="factor-row"><input aria-label="PDF payout basis percentage" id="factor-input" min="0" max="90" step="any" value="90" type="number"/><b>%</b><span id="factor-cap"></span></div></section>
+<section class="studio-card" id="download-city-card"><h3>Applicable Cities</h3><select id="download-city-filter"><option value="">All applicable-city values</option></select></section>
+
+
+
+
+
+<section class="studio-card consent-card"><label><input id="network-consent" type="checkbox"/> I understand that this download will stamp the public network IP, date and time into the output for verification.</label></section>
+</div>
+<div class="download-actions" style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;flex-shrink:0;background:white;border-top:1px solid #ddd;position:relative;z-index:2"><span id="download-summary" aria-live="polite"></span><div style="display:flex;gap:10px"><button class="secondary-btn" data-close="download-overlay">Cancel</button><button class="primary-btn" type="button" style="display:inline-flex!important;visibility:visible!important;opacity:1!important;background:#d80000;color:white;min-height:44px;padding:12px 20px" id="final-download">Download PDF</button></div></div>
+</div>
+</section></div>
+<script src="./script.js?v=20261209-logos" defer></script>
+<script src="./theme.js?v=20261209-catfilter" defer></script>
+
+</body>
+</html>

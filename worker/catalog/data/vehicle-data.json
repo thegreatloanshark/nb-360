@@ -1,0 +1,4611 @@
+{
+  "provider": "CarDekho",
+  "title": "Vehicle Loans",
+  "source": "10-12- NCF-Channel Scheme-Dec'26- 10th Dec (1).pdf; Payout Scheme_FY'26-27 Dec'26 V1 (1).pdf",
+  "updatedOn": "2026-12-10",
+  "payoutMultiplier": "0.90",
+  "payoutRounding": "ROUND_DOWN, 2 decimal places in percentage points",
+  "newCarPeriod": "NCF Channel Scheme - 10 Dec 2026",
+  "usedCarPeriod": "UC_Payout Scheme_Dec'26",
+  "newCar": [
+    {
+      "title": "BOB",
+      "headers": [
+        "Bank",
+        "GMV (Per Case) In Lakhs",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        2
+      ],
+      "rows": [
+        [
+          "BOB",
+          "All",
+          "1.17%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: NIL Payout for existing car loan customer\nMaximum Pay-out to be 7 lakhs\nNR% to be maintained at 0.80% (Overall bank wise portfolio)"
+      ],
+      "sourcePage": 1
+    },
+    {
+      "title": "BOI",
+      "headers": [
+        "Bank",
+        "GMV (Per Case) In Lakhs",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        2
+      ],
+      "rows": [
+        [
+          "BOI",
+          "All",
+          "1.35%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: 1. Min Ticket Size- 5 Lacs else NIL payout\n2. NIL payout for Pre-Approved cases\n3. NIL Payout for Non-Retail (Taxi, Agri, commercial)\n4. NR% to be maintained at 0.95% (Overall bank wise portfolio)\n5. Maximum Pay-out to be 8 lakhs"
+      ],
+      "sourcePage": 1
+    },
+    {
+      "title": "Canara Bank",
+      "headers": [
+        "Bank",
+        "GMV (Per Case) In Lakhs",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        2
+      ],
+      "rows": [
+        [
+          "Canara Bank",
+          "All",
+          "0.63%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: 1. PO%-0.45% for Rahul Gupta\n2. Payout for only Passenger Vehicle, Nil payout for Fleet Taxi, CV, and Old Vehicle\n3. Nil payout for ETB customers"
+      ],
+      "sourcePage": 1
+    },
+    {
+      "title": "IOB",
+      "headers": [
+        "Bank",
+        "GMV (Per Case) In Lakhs",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        2
+      ],
+      "rows": [
+        [
+          "IOB",
+          "All",
+          "1.57%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: 1. Payout for only Passenger Vehicle, Nil payout for Fleet Taxi, CV, and Old Vehicle\n2. Min Ticket Size- 3 Lacs else NIL payout, NIL PO for ETB customers of IOB and Company cases"
+      ],
+      "sourcePage": 1
+    },
+    {
+      "title": "UCO",
+      "headers": [
+        "Bank",
+        "GMV (Per Case) In Lakhs",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        2
+      ],
+      "rows": [
+        [
+          "UCO",
+          "All",
+          "1.08%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: Maximum Pay-out to be 1.3 Lakhs"
+      ],
+      "sourcePage": 1
+    },
+    {
+      "title": "PSB",
+      "headers": [
+        "Bank",
+        "GMV (Per Case) In Lakhs",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        2
+      ],
+      "rows": [
+        [
+          "PSB",
+          "All",
+          "1.17%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: 1. Payout to be release after RC/FOP/Form24 submission\n2. Maximum Pay-out to be 3.5 Lakhs\n3. Min Ticket Size- 5 Lacs else NIL payout\n4. Agri Profile- NIL Payout"
+      ],
+      "sourcePage": 1
+    },
+    {
+      "title": "Indian Bank",
+      "headers": [
+        "Bank",
+        "GMV (Per Case) In Lakhs",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        2
+      ],
+      "rows": [
+        [
+          "Indian Bank",
+          "All",
+          "0.81%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: Max Payout- 3 Lakhs\nETB customers are allowed."
+      ],
+      "sourcePage": 1
+    },
+    {
+      "title": "HDFC",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Loan Amount",
+        "Tenure",
+        "CIBIL",
+        "ROI Grid",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        7
+      ],
+      "rows": [
+        [
+          "HDFC",
+          "Normal",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730",
+          "< 10 Lakh",
+          "39-60",
+          ">=730",
+          "9.20%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730",
+          "< 10 Lakh",
+          "39-60",
+          "No Hit, < 730",
+          "9.30%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730",
+          "10 to 20 lacs",
+          "39-60",
+          ">=730",
+          "9.15%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730",
+          "10 to 20 lacs",
+          "39-60",
+          "No Hit, < 730",
+          "9.25%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730",
+          "20 to 25 lacs",
+          "39-60",
+          ">=730",
+          "9.15%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730",
+          "20 to 25 lacs",
+          "39-60",
+          "No Hit, < 730",
+          "9.25%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730",
+          ">=25 lac to < 50 lakh",
+          "39-60",
+          ">=730",
+          "8.70%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730",
+          ">=25 lac to < 50 lakh",
+          "39-60",
+          "No Hit, < 730",
+          "8.80%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730",
+          ">= 50 lakh",
+          "39-60",
+          ">=730",
+          "8.45%",
+          "0.13%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730",
+          ">= 50 lakh",
+          "39-60",
+          "No Hit, < 730",
+          "8.50%",
+          "0.13%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "Company",
+          "<10 lacs",
+          "39-60",
+          "",
+          "9.20%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "Company",
+          "10 to 20 lacs",
+          "39-60",
+          "",
+          "9.15%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "Company",
+          "20 to 25 lacs",
+          "39-60",
+          "",
+          "9.15%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "Company",
+          "25 to 50 lacs",
+          "39-60",
+          "",
+          "8.70%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "Company",
+          ">50 lacs",
+          "39-60",
+          "",
+          "8.45%",
+          "0.13%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730",
+          "< 10 Lakh",
+          "39-60",
+          ">=730",
+          "9.30%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730",
+          "< 10 Lakh",
+          "39-60",
+          "No Hit, < 730",
+          "9.40%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730",
+          "10 to 20 lacs",
+          "39-60",
+          ">=730",
+          "9.25%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730",
+          "10 to 20 lacs",
+          "39-60",
+          "No Hit, < 730",
+          "9.35%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730",
+          "20 to 25 lacs",
+          "39-60",
+          ">=730",
+          "9.15%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730",
+          "20 to 25 lacs",
+          "39-60",
+          "No Hit, < 730",
+          "9.25%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730",
+          ">=25 lac to < 50 lakh",
+          "39-60",
+          ">=730",
+          "8.70%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730",
+          ">=25 lac to < 50 lakh",
+          "39-60",
+          "No Hit, < 730",
+          "8.80%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730",
+          ">= 50 lakh",
+          "39-60",
+          ">=730",
+          "8.45%",
+          "0.13%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Normal",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730",
+          ">= 50 lakh",
+          "39-60",
+          "No Hit, < 730",
+          "8.50%",
+          "0.13%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          "<10 lac",
+          "12 to 38 months",
+          "No Hit, < 730",
+          "9.40%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          "<10 lac",
+          "12 to 38 months",
+          ">=730 / PA / PQ",
+          "9.35%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          "<10 lac",
+          "39-60",
+          "No Hit, < 730",
+          "9.30%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          "<10 lac",
+          "39-60",
+          ">=730 / PA / PQ",
+          "9.20%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          "10 - 20 lac",
+          "12 to 38 months",
+          "No Hit, < 730",
+          "9.40%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          "10 - 20 lac",
+          "12 to 38 months",
+          ">=730 / PA / PQ",
+          "9.35%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          "10 - 20 lac",
+          "39-60",
+          "No Hit, < 730",
+          "9.25%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          "10 - 20 lac",
+          "39-60",
+          ">=730 / PA / PQ",
+          "9.15%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          "20 - 25 lac",
+          "12 to 38 months",
+          "No Hit, < 730",
+          "9.40%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          "20 - 25 lac",
+          "12 to 38 months",
+          ">=730 / PA / PQ",
+          "9.35%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          "20 - 25 lac",
+          "39-60",
+          "No Hit, < 730",
+          "9.25%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          "20 - 25 lac",
+          "39-60",
+          ">=730 / PA / PQ",
+          "9.15%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          ">=25 lac to < 50 lakh",
+          "12 to 38 months",
+          "No Hit, < 730",
+          "9.40%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          ">=25 lac to < 50 lakh",
+          "12 to 38 months",
+          ">=730 / PA / PQ",
+          "9.35%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          ">=25 lac to < 50 lakh",
+          "39-60",
+          "No Hit, < 730",
+          "8.80%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          ">=25 lac to < 50 lakh",
+          "39-60",
+          ">=730 / PA / PQ",
+          "8.70%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          ">= 50 lakh",
+          "12 to 38 months",
+          "No Hit, < 730",
+          "9.40%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          ">= 50 lakh",
+          "12 to 38 months",
+          ">=730 / PA / PQ",
+          "9.35%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          ">= 50 lakh",
+          "39-60",
+          "No Hit, < 730",
+          "8.50%",
+          "0.13%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SALARIED_NO HIT,< 730\nSALARIED_>=730/PA/PQ",
+          ">= 50 lakh",
+          "39-60",
+          ">=730 / PA / PQ",
+          "8.50%",
+          "0.13%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          "<10 lac",
+          "12 to 38 months",
+          "No Hit, < 730",
+          "9.40%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          "<10 lac",
+          "12 to 38 months",
+          ">=730 / PA / PQ",
+          "9.35%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          "<10 lac",
+          "39-60",
+          "No Hit, < 730",
+          "9.40%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          "<10 lac",
+          "39-60",
+          ">=730 / PA / PQ",
+          "9.30%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          "10 - 20 lac",
+          "12 to 38 months",
+          "No Hit, < 730",
+          "9.40%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          "10 - 20 lac",
+          "12 to 38 months",
+          ">=730 / PA / PQ",
+          "9.35%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          "10 - 20 lac",
+          "39-60",
+          "No Hit, < 730",
+          "9.35%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          "10 - 20 lac",
+          "39-60",
+          ">=730 / PA / PQ",
+          "9.25%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          "20 - 25 lac",
+          "12 to 38 months",
+          "No Hit, < 730",
+          "9.40%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          "20 - 25 lac",
+          "12 to 38 months",
+          ">=730 / PA / PQ",
+          "9.35%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          "20 - 25 lac",
+          "39-60",
+          "No Hit, < 730",
+          "9.25%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          "20 - 25 lac",
+          "39-60",
+          ">=730 / PA / PQ",
+          "9.15%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          ">=25 lac to < 50 lakh",
+          "12 to 38 months",
+          "No Hit, < 730",
+          "9.40%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          ">=25 lac to < 50 lakh",
+          "12 to 38 months",
+          ">=730 / PA / PQ",
+          "8.70%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          ">=25 lac to < 50 lakh",
+          "39-60",
+          "No Hit, < 730",
+          "8.80%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          ">=25 lac to < 50 lakh",
+          "39-60",
+          ">=730 / PA / PQ",
+          "9.20%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          ">= 50 lakh",
+          "12 to 38 months",
+          "No Hit, < 730",
+          "9.40%",
+          "0.13%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          ">= 50 lakh",
+          "12 to 38 months",
+          ">=730 / PA / PQ",
+          "9.35%",
+          "0.13%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          ">= 50 lakh",
+          "39-60",
+          "No Hit, < 730",
+          "8.50%",
+          "0.13%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "DIAL( Xpress Car Loans)",
+          "SELF EMPLOYED_NO HIT,< 730\nSELF EMPLOYED_>=730/PA/PQ",
+          ">= 50 lakh",
+          "39-60",
+          ">=730 / PA / PQ",
+          "8.45%",
+          "0.13%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Zip Drive",
+          "Zip Drive",
+          "<10 lac",
+          "12 to 38 months",
+          "N.A",
+          "9.35%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Zip Drive",
+          "Zip Drive",
+          "<10 lac",
+          "39 to 60 months",
+          "N.A",
+          "9.20%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Zip Drive",
+          "Zip Drive",
+          "10 lac - >20lac",
+          "12 to 38 months",
+          "N.A",
+          "9.35%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Zip Drive",
+          "Zip Drive",
+          "10 lac - >20lac",
+          "39 to 60 months",
+          "N.A",
+          "9.15%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Zip Drive",
+          "Zip Drive",
+          ">=20lac to 25lacs",
+          "12 to 38 months",
+          "N.A",
+          "9.35%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Zip Drive",
+          "Zip Drive",
+          ">=20lac to 25lacs",
+          "39 to 60 months",
+          "N.A",
+          "9.15%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Zip Drive",
+          "Zip Drive",
+          ">=25 lacs",
+          "12 to 38 months",
+          "N.A",
+          "9.35%",
+          "0.31%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "Zip Drive",
+          "Zip Drive",
+          ">=25 lacs",
+          "39 to 60 months",
+          "N.A",
+          "8.70%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "SPECIAL SCHEME FOR CSD (Defence Personal)",
+          "ALCSD - No Hit, <730",
+          "<10 L",
+          "39-60",
+          "No Hit, < 730",
+          "9.15%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "SPECIAL SCHEME FOR CSD (Defence Personal)",
+          "ALCSD - No Hit, <730",
+          "10 L to <20 L",
+          "39-60",
+          "",
+          "9.10%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "SPECIAL SCHEME FOR CSD (Defence Personal)",
+          "ALCSD - No Hit, <730",
+          ">20L - 25L",
+          "39-60",
+          "",
+          "9.10%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "SPECIAL SCHEME FOR CSD (Defence Personal)",
+          "ALCSD - No Hit, <730",
+          ">=25 lacs to 50 lacs",
+          "39-60",
+          "",
+          "8.80%",
+          "0.45%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "SPECIAL SCHEME FOR CSD (Defence Personal)",
+          "ALCSD - No Hit, <730",
+          ">50 lacs",
+          "39-60",
+          "",
+          "8.50%",
+          "0.45%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "SPECIAL SCHEME FOR CSD (Defence Personal)",
+          "ALCSD - >=730",
+          "<10 L",
+          "39-60",
+          ">=730",
+          "9.05%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "SPECIAL SCHEME FOR CSD (Defence Personal)",
+          "ALCSD - >=730",
+          "10 L to <20 L",
+          "39-60",
+          "",
+          "9.00%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "SPECIAL SCHEME FOR CSD (Defence Personal)",
+          "ALCSD - >=730",
+          ">20L - 25L",
+          "39-60",
+          "",
+          "9.00%",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "SPECIAL SCHEME FOR CSD (Defence Personal)",
+          "ALCSD - >=730",
+          ">=25 lacs to 50 lacs",
+          "39-60",
+          "",
+          "8.70%",
+          "0.45%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "SPECIAL SCHEME FOR CSD (Defence Personal)",
+          "ALCSD - >=730",
+          ">50 lacs",
+          "39-60",
+          "",
+          "8.45%",
+          "0.45%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "EVCARAL",
+          "EVCARAL - >=730 for Individual ,Corporate\nand Company Cases",
+          "<10 L",
+          "39-60",
+          ">=730",
+          "9.05%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "EVCARAL",
+          "EVCARAL - >=730 for Individual ,Corporate\nand Company Cases",
+          "10 L to <20 L",
+          "39-60",
+          ">=730",
+          "9.00%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "EVCARAL",
+          "EVCARAL - >=730 for Individual ,Corporate\nand Company Cases",
+          "20 L to <25 L",
+          "39-60",
+          ">=730",
+          "9.00%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "EVCARAL",
+          "EVCARAL - >=730 for Individual ,Corporate\nand Company Cases",
+          "25 L to <50 L",
+          "39-60",
+          ">=730",
+          "8.70%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "EVCARAL",
+          "EVCARAL - >=730 for Individual ,Corporate\nand Company Cases",
+          ">=50 L",
+          "39-60",
+          ">=730",
+          "8.45%",
+          "0.13%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "HYBRIDAL",
+          "HYBRIDAL - >=730 for Individual ,Corporate\nand Company Cases",
+          "<10 L",
+          "39-60",
+          ">=730",
+          "9.05%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "HYBRIDAL",
+          "HYBRIDAL - >=730 for Individual ,Corporate\nand Company Cases",
+          "10 L to <20 L",
+          "39-60",
+          ">=730",
+          "9.00%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "HYBRIDAL",
+          "HYBRIDAL - >=730 for Individual ,Corporate\nand Company Cases",
+          "20 L to <25 L",
+          "39-60",
+          ">=730",
+          "9.00%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "HYBRIDAL",
+          "HYBRIDAL - >=730 for Individual ,Corporate\nand Company Cases",
+          "25 L to <50 L",
+          "39-60",
+          ">=730",
+          "8.70%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "HYBRIDAL",
+          "HYBRIDAL - >=730 for Individual ,Corporate\nand Company Cases",
+          ">=50 L",
+          "39-60",
+          ">=730",
+          "8.45%",
+          "0.13%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "HYBRIDAL",
+          "HYBRIDAL - <730",
+          "<10 L",
+          "39-60",
+          "<730",
+          "9.15%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "HYBRIDAL",
+          "HYBRIDAL - <730",
+          "10 L to <20 L",
+          "39-60",
+          "<730",
+          "9.10%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "HYBRIDAL",
+          "HYBRIDAL - <730",
+          "20 L to <25 L",
+          "39-60",
+          "<730",
+          "9.10%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "HYBRIDAL",
+          "HYBRIDAL - <730",
+          "25 L to <50 L",
+          "39-60",
+          "<730",
+          "8.80%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "HYBRIDAL",
+          "HYBRIDAL - <730",
+          ">=50 L",
+          "39-60",
+          "<730",
+          "8.50%",
+          "0.13%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "URCAL",
+          "URCAL - >=730 for Individual ,Corporate and\nCompany Cases",
+          "<10 L",
+          "39-60",
+          ">=730",
+          "9.15%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "URCAL",
+          "URCAL - >=730 for Individual ,Corporate and\nCompany Cases",
+          "10 L to <20 L",
+          "39-60",
+          ">=730",
+          "9.10%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "URCAL",
+          "URCAL - >=730 for Individual ,Corporate and\nCompany Cases",
+          "20 L to <25 L",
+          "39-60",
+          ">=730",
+          "9.00%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "URCAL",
+          "URCAL - >=730 for Individual ,Corporate and\nCompany Cases",
+          "25 L to <50 L",
+          "39-60",
+          ">=730",
+          "8.70%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "URCAL",
+          "URCAL - >=730 for Individual ,Corporate and\nCompany Cases",
+          ">=50 L",
+          "39-60",
+          ">=730",
+          "8.45%",
+          "0.13%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "URCAL",
+          "URCAL - <730",
+          "<10 L",
+          "39-60",
+          "<730",
+          "9.25%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "URCAL",
+          "URCAL - <730",
+          "10 L to <20 L",
+          "39-60",
+          "<730",
+          "9.20%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "URCAL",
+          "URCAL - <730",
+          "20 L to <25 L",
+          "39-60",
+          "<730",
+          "9.10%",
+          "0.49%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "URCAL",
+          "URCAL - <730",
+          "25 L to <50 L",
+          "39-60",
+          "<730",
+          "8.80%",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "URCAL",
+          "URCAL - <730",
+          ">=50 L",
+          "39-60",
+          "<730",
+          "8.50%",
+          "0.13%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "TAXI/TRAVEL",
+          "TAXI Aggregator",
+          "",
+          "39 - 60",
+          "N.A",
+          "10.50%",
+          "0.31%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "TAXI/TRAVEL",
+          "TAXI MEDIUM OPERATOR & SMALL FLEET",
+          "",
+          "39 - 60",
+          "N.A",
+          "10.00%",
+          "0.18%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "TAXI/TRAVEL",
+          "Taxi funding 1-9 vehicle owner",
+          "",
+          "39 - 60",
+          "N.A",
+          "13.00%",
+          "0.90%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "TAXI/TRAVEL",
+          "TAXI FTU",
+          "10 lacs only",
+          "49-60",
+          "N.A",
+          "14.00%",
+          "1.12%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "TAXI/TRAVEL",
+          "",
+          "",
+          "49-60",
+          "",
+          "14%+",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "TAXI/TRAVEL",
+          "",
+          "",
+          "12-48.",
+          "",
+          "13.50%",
+          "1.12%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "TAXI/TRAVEL",
+          "",
+          "",
+          "12-48.",
+          "",
+          "14.50%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "GO4IT",
+          "Normal",
+          "upto 15 lakh",
+          "39-60",
+          "no hit < 730",
+          "9.60%",
+          "0.81%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "GO4IT",
+          "Normal",
+          "upto 15 lakh",
+          "39-60",
+          "> 730",
+          "9.50%",
+          "0.81%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "GO4IT",
+          "Normal",
+          "upto 15 lakh",
+          "39-60",
+          "no hit < 730",
+          "9.45%",
+          "0.63%",
+          "C1"
+        ],
+        [
+          "HDFC",
+          "GO4IT",
+          "Normal",
+          "upto 15 lakh",
+          "39-60",
+          "> 730",
+          "9.35%",
+          "0.63%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: Tenure loading of 10 bps will be applicable for tenure above 60 months. All rates below the MCLR must be for NET tenure of 39 months or more, not 36 months or more. DDSA/DSA Pay-out reduces by 45 BPS below 39 months. No Pay -out (to DDSA/DSA) in 24 Months & below tenures. Disbursal promo code will be considered in scenarios where the promo code gets changed at the time of disbursement. For Every 15 BPS increase on the above rack grid, DDSA/DSA pay-out would be 9 BPS higher For < 10 Lakh, For every 15 BPS IRR decrease on rack rate, DDSA/DSA payout would be reduced by 9 BPS upto 9%. Nil payout for cases done below 9%. (Also applicable for URCAL, BIZIP & Xpress Car Loan cases) For >=10 Lakh to < 25 Lakh, For every 15 BPS IRR decrease on rack rate, DDSA/DSA payout would be reduced by 18 BPS upto 8.80%. Nil payout for cases done below 8.80%. (Also applicable for URCAL, BIZIP & Xpress Car Loan cases) For >=25 Lakh to < 50 Lakh & APL, For every 25 BPS IRR decrease on rack rate, DDSA/DSA payout would be reduced by 9 BPS upto 8.45%. Below which upto 8.30% payout of 0.18%. Nil payout for cases done below 8.30%. (Also applicable for URCAL, BIZIP & Xpress Car Loan cases) For >=50 Lakh & APL, For every 25 BPS IRR decrease on rack rate, DDSA/DSA payout would be reduced by 9 BPS upto 8.45%. Below which upto 8.25% payout of 0.18%. Nil payout for cases done below 8.25%. (Also applicable for URCAL, BIZIP & Xpress Car Loan cases)"
+      ],
+      "sourcePage": "2-3"
+    },
+    {
+      "title": "Axis",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Car Segment",
+        "Minimum rates - Car Category wise",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        5
+      ],
+      "rows": [
+        [
+          "Axis",
+          "NORMAL",
+          "Income Proof",
+          "Seg A",
+          "9.75%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "Income Proof",
+          "Seg B",
+          "9.50%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "Income Proof",
+          "Seg C",
+          "9.10%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "Income Proof",
+          "Seg C+",
+          "9.00%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "Income Proof",
+          "Seg D",
+          "8.75%",
+          "1.08%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "Income Proof",
+          "Seg D",
+          ">=8.50%-8.75%",
+          "0.36%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: 1. No Deviation allowed under any scheme\n2. NIL Payout if, Tenure <39 months and Demo Cars"
+      ],
+      "sourcePage": 3
+    },
+    {
+      "title": "Axis",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Car Segment",
+        "Minimum rates - Car Category wise",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        5
+      ],
+      "rows": [
+        [
+          "Axis",
+          "NORMAL",
+          "SURROGATE",
+          "Seg A",
+          "10.85%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "SURROGATE",
+          "Seg B",
+          "10.45%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "SURROGATE",
+          "Seg C",
+          "10.20%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "SURROGATE",
+          "Seg C+",
+          "10.10%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "SURROGATE",
+          "Seg D",
+          "9.85%",
+          "1.08%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: 1. No Deviation allowed under any scheme\n2. NIL Payout if, Tenure <39 months and Demo Cars"
+      ],
+      "sourcePage": 3
+    },
+    {
+      "title": "Axis",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Car Segment",
+        "Minimum rates - Car Category wise",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        5
+      ],
+      "rows": [
+        [
+          "Axis",
+          "NORMAL",
+          "Universal NIP",
+          "Seg A",
+          "11.25%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "Universal NIP",
+          "Seg B",
+          "11.25%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "Universal NIP",
+          "Seg C",
+          "11.15%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "Universal NIP",
+          "Seg C+",
+          "11.15%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "Universal NIP",
+          "Seg D",
+          "-",
+          "-",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: 1. No Deviation allowed under any scheme\n2. NIL Payout if, Tenure <39 months and Demo Cars"
+      ],
+      "sourcePage": 3
+    },
+    {
+      "title": "Axis",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Car Segment",
+        "Minimum rates - Fleet Non-FTU & Others",
+        "Minimum rates - Fleet - More than 50 cars",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        6
+      ],
+      "rows": [
+        [
+          "Axis",
+          "NORMAL",
+          "Non-FTU & Others\nMore than 50 Cars",
+          "Seg A",
+          "10.85%",
+          "10.20%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "Non-FTU & Others\nMore than 50 Cars",
+          "Seg B",
+          "10.65%",
+          "9.80%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "Non-FTU & Others\nMore than 50 Cars",
+          "Seg C",
+          "10.40%",
+          "9.65%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "Non-FTU & Others\nMore than 50 Cars",
+          "Seg C+",
+          "10.15%",
+          "9.55%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "Non-FTU & Others\nMore than 50 Cars",
+          "Seg D",
+          "9.90%",
+          "9.30%",
+          "1.08%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: 1. No Deviation allowed under any scheme\n2. NIL Payout if, Tenure <39 months and Demo Cars"
+      ],
+      "sourcePage": 3
+    },
+    {
+      "title": "Axis",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Car Segment",
+        "Minimum rates - Car Category wise",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        5
+      ],
+      "rows": [
+        [
+          "Axis",
+          "NORMAL",
+          "Preapproved/Insta Journey",
+          "Seg A",
+          "as per Bank",
+          "0.72%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "Preapproved/Insta Journey",
+          "Seg B",
+          "as per Bank",
+          "0.72%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "Preapproved/Insta Journey",
+          "Seg C",
+          "as per Bank",
+          "0.72%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "Preapproved/Insta Journey",
+          "Seg C+",
+          "as per Bank",
+          "0.72%",
+          "C1"
+        ],
+        [
+          "Axis",
+          "NORMAL",
+          "Preapproved/Insta Journey",
+          "Seg D",
+          "as per Bank",
+          "0.72%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: 1. No Deviation allowed under any scheme\n2. NIL Payout if, Tenure <39 months and Demo Cars"
+      ],
+      "sourcePage": 3
+    },
+    {
+      "title": "Bandhan Bank",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "ROI",
+        "DSA Payout CIBIL < 700",
+        "DSA Payout CIBIL >700< 730",
+        "DSA Payout CIBIL >730< 750",
+        "DSA Payout CIBIL >750",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "rows": [
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n<10 Lacs\n>=37 months to 72 months",
+          "9.00%",
+          "0.22%",
+          "0.45%",
+          "0.67%",
+          "0.90%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n<10 Lacs\n>=37 months to 72 months",
+          "9.25%",
+          "0.45%",
+          "0.67%",
+          "0.90%",
+          "0.99%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n<10 Lacs\n>=37 months to 72 months",
+          "9.50%",
+          "0.67%",
+          "0.90%",
+          "1.12%",
+          "1.12%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n<10 Lacs\n>=37 months to 72 months",
+          "9.75%",
+          "0.90%",
+          "1.12%",
+          "1.35%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n<10 Lacs\n>=37 months to 72 months",
+          "10.00%",
+          "1.12%",
+          "1.35%",
+          "1.35%",
+          "1.57%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n<10 Lacs\n>=37 months to 72 months",
+          "10.25%",
+          "1.35%",
+          "1.35%",
+          "1.57%",
+          "1.57%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n<10 Lacs\n>=37 months to 72 months",
+          "10.50%",
+          "1.57%",
+          "1.57%",
+          "1.57%",
+          "1.57%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n<10 Lacs\n>=37 months to 72 months",
+          "10.75%",
+          "1.57%",
+          "1.57%",
+          "1.57%",
+          "1.57%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: 1.Tenor > 72 months up to 84 months 10 BPS will be higher ROI .\n2.For NIP/Single ITR Cases/Low LTV/FD lien Program/Repayment track program/CIBIL -1 cases 10-50 BPS will be higher ROI.\n3.No payout applicable for rates lower than the grid.\nFor below 36 months minimum ROI is to be 12% else Nil payout\n- Nil Payout for tenure up to 15 months.\n- 0.36% Payout for Tenure >=16 months < =24 months\n- 0.54% Payout for Tenure >=25 months =< 29 months.\n- 0.90% Payout for Tenure >=30 months <= 36 months."
+      ],
+      "sourcePage": 3
+    },
+    {
+      "title": "Bandhan Bank",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "ROI",
+        "DSA Payout CIBIL < 700",
+        "DSA Payout CIBIL >700< 730",
+        "DSA Payout CIBIL >730< 750",
+        "DSA Payout CIBIL >750",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "rows": [
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n>=10 Lacs<25 Lacs\n>=37 months to 72 months",
+          "8.90%",
+          "0.22%",
+          "0.45%",
+          "0.67%",
+          "0.90%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n>=10 Lacs<25 Lacs\n>=37 months to 72 months",
+          "9.00%",
+          "0.45%",
+          "0.67%",
+          "0.90%",
+          "0.99%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n>=10 Lacs<25 Lacs\n>=37 months to 72 months",
+          "9.25%",
+          "0.67%",
+          "0.90%",
+          "1.12%",
+          "1.12%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n>=10 Lacs<25 Lacs\n>=37 months to 72 months",
+          "9.50%",
+          "0.90%",
+          "1.12%",
+          "1.35%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n>=10 Lacs<25 Lacs\n>=37 months to 72 months",
+          "9.75%",
+          "1.12%",
+          "1.35%",
+          "1.35%",
+          "1.57%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n>=10 Lacs<25 Lacs\n>=37 months to 72 months",
+          "10.00%",
+          "1.35%",
+          "1.35%",
+          "1.57%",
+          "1.57%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n>=10 Lacs<25 Lacs\n>=37 months to 72 months",
+          "10.25%",
+          "1.57%",
+          "1.57%",
+          "1.57%",
+          "1.57%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n>=10 Lacs<25 Lacs\n>=37 months to 72 months",
+          "10.50%",
+          "1.57%",
+          "1.57%",
+          "1.57%",
+          "1.57%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: 1.Tenor > 72 months up to 84 months 10 BPS will be higher ROI .\n2.For NIP/Single ITR Cases/Low LTV/FD lien Program/Repayment track program/CIBIL -1 cases 10-50 BPS will be higher ROI.\n3.No payout applicable for rates lower than the grid.\nFor below 36 months minimum ROI is to be 12% else Nil payout\n- Nil Payout for tenure up to 15 months.\n- 0.36% Payout for Tenure >=16 months < =24 months\n- 0.54% Payout for Tenure >=25 months =< 29 months.\n- 0.90% Payout for Tenure >=30 months <= 36 months."
+      ],
+      "sourcePage": 3
+    },
+    {
+      "title": "Bandhan Bank",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "ROI",
+        "DSA Payout CIBIL < 700",
+        "DSA Payout CIBIL >700< 730",
+        "DSA Payout CIBIL >730< 750",
+        "DSA Payout CIBIL >750",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "rows": [
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n>=25 Lacs\n>=37 months to 72 months",
+          "8.90%",
+          "0.22%",
+          "0.45%",
+          "0.67%",
+          "0.90%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n>=25 Lacs\n>=37 months to 72 months",
+          "9.00%",
+          "0.45%",
+          "0.67%",
+          "0.90%",
+          "0.99%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n>=25 Lacs\n>=37 months to 72 months",
+          "9.25%",
+          "0.67%",
+          "0.90%",
+          "1.12%",
+          "1.12%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n>=25 Lacs\n>=37 months to 72 months",
+          "9.50%",
+          "0.90%",
+          "1.12%",
+          "1.35%",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n>=25 Lacs\n>=37 months to 72 months",
+          "9.75%",
+          "1.12%",
+          "1.35%",
+          "1.35%",
+          "1.57%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n>=25 Lacs\n>=37 months to 72 months",
+          "10.00%",
+          "1.35%",
+          "1.35%",
+          "1.57%",
+          "1.57%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n>=25 Lacs\n>=37 months to 72 months",
+          "10.25%",
+          "1.57%",
+          "1.57%",
+          "1.57%",
+          "1.57%",
+          "C1"
+        ],
+        [
+          "Bandhan Bank",
+          "Normal",
+          "CIBIL >=750\nCIBIL >730< 750\nCIBIL > 700<730\nCIBIL<700\n>=25 Lacs\n>=37 months to 72 months",
+          "-",
+          "1.57%",
+          "1.57%",
+          "1.57%",
+          "1.57%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: 1.Tenor > 72 months up to 84 months 10 BPS will be higher ROI .\n2.For NIP/Single ITR Cases/Low LTV/FD lien Program/Repayment track program/CIBIL -1 cases 10-50 BPS will be higher ROI.\n3.No payout applicable for rates lower than the grid.\nFor below 36 months minimum ROI is to be 12% else Nil payout\n- Nil Payout for tenure up to 15 months.\n- 0.36% Payout for Tenure >=16 months < =24 months\n- 0.54% Payout for Tenure >=25 months =< 29 months.\n- 0.90% Payout for Tenure >=30 months <= 36 months."
+      ],
+      "sourcePage": 3
+    },
+    {
+      "title": "Federal Bank",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Loan Amount",
+        "CIBIL and Tenure",
+        "Rate Bracket",
+        "DSA Payout in New Car - TL",
+        "DSA Payout in New Car - OD",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        6,
+        7
+      ],
+      "rows": [
+        [
+          "Federal Bank",
+          "Normal",
+          "Normal",
+          "All",
+          "As per Bank Policy",
+          "7.9-8.09",
+          "0.67%",
+          "-",
+          "C1"
+        ],
+        [
+          "Federal Bank",
+          "Normal",
+          "Normal",
+          "All",
+          "As per Bank Policy",
+          "8.10-8.29",
+          "0.90%",
+          "-",
+          "C1"
+        ],
+        [
+          "Federal Bank",
+          "Normal",
+          "Normal",
+          "All",
+          "As per Bank Policy",
+          "8.30 to 8.49",
+          "0.99%",
+          "-",
+          "C1"
+        ],
+        [
+          "Federal Bank",
+          "Normal",
+          "Normal",
+          "All",
+          "As per Bank Policy",
+          "8.50 to 8.69",
+          "1.08%",
+          "-",
+          "C1"
+        ],
+        [
+          "Federal Bank",
+          "Normal",
+          "Normal",
+          "All",
+          "As per Bank Policy",
+          "8.70-8.89",
+          "1.21%",
+          "-",
+          "C1"
+        ],
+        [
+          "Federal Bank",
+          "Normal",
+          "Normal",
+          "All",
+          "As per Bank Policy",
+          "8.90 & above",
+          "1.30%",
+          "",
+          "C1"
+        ],
+        [
+          "Federal Bank",
+          "Normal",
+          "Normal",
+          "All",
+          "As per Bank Policy",
+          ">=9%",
+          "1.30%",
+          "0.72%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: Repayment through a Federal Bank account is a mandatory requirement for customers to avail interest rates below 8.35%."
+      ],
+      "sourcePage": 3
+    },
+    {
+      "title": "Bajaj",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Loan Amount",
+        "CIBIL and Tenure",
+        "Rate Bracket",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        6
+      ],
+      "rows": [
+        [
+          "Bajaj",
+          "Normal",
+          "Normal",
+          "All",
+          "As per Policy",
+          "As per Policy",
+          "0.90%",
+          "C1"
+        ],
+        [
+          "Bajaj",
+          "Normal",
+          "Luxury",
+          "All",
+          "As per Policy",
+          "8.00%",
+          "0.58%",
+          "C2"
+        ],
+        [
+          "Bajaj",
+          "Normal",
+          "Luxury",
+          "All",
+          "As per Policy",
+          "8.25%",
+          "0.67%",
+          "C2"
+        ],
+        [
+          "Bajaj",
+          "Normal",
+          "Luxury",
+          "All",
+          "As per Policy",
+          "8.50%",
+          "0.81%",
+          "C2"
+        ],
+        [
+          "Bajaj",
+          "Normal",
+          "Luxury",
+          "All",
+          "As per Policy",
+          "8.75%",
+          "0.90%",
+          "C2"
+        ]
+      ],
+      "notes": [
+        "C1: As per communication in shared grid",
+        "C2: Mercedes -benz, BMW, JLR, Audi, Maserati, Rolls Royce, Buggati, Ferrari,\nLambhorgini, Toyota Velfire, Porsche, Bentley, Volvo, Aston Martin, Lexus,\nMcLaren, Alfa Romeo, Toyota Land Cruiser"
+      ],
+      "sourcePage": 4
+    },
+    {
+      "title": "Kogta Finance",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Band",
+        "Tenure",
+        "IRR",
+        "GMV (Per channel)",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        7
+      ],
+      "rows": [
+        [
+          "Kogta Finance",
+          "Normal",
+          "Normal",
+          "All",
+          ">36",
+          "13-13.99%",
+          "All",
+          "0.45%",
+          "C1"
+        ],
+        [
+          "Kogta Finance",
+          "Normal",
+          "Normal",
+          "All",
+          ">36",
+          ">14%",
+          "All",
+          "0.72%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: Loan Amount <55 Lacs\nMinimum ROI to be maintained is 13% % else channel PO will be zero.\nOnly Private Use Vehicle and Existing Taxi fleet Cases to be funded .\nNo Commercial Usage Vehicle Allowed"
+      ],
+      "sourcePage": 4
+    },
+    {
+      "title": "Mahindra Finance",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Band",
+        "Tenure",
+        "IRR",
+        "Loan Amount",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        7
+      ],
+      "rows": [
+        [
+          "Mahindra Finance",
+          "Normal",
+          "Normal",
+          "All",
+          ">36",
+          "As per Policy",
+          "All",
+          "0.81%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: Minimum ROI to be maintained is 12 % else channel PO will be zero.\nOnly Private Use Vehicle allowed to be funded\nNo New or Existing Taxi fleet Cases or Commercial Usage Vehicle cases to be funded"
+      ],
+      "sourcePage": 4
+    },
+    {
+      "title": "Saraswat",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Tenure",
+        "Band",
+        "ROI",
+        "GMV",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        7
+      ],
+      "rows": [
+        [
+          "Saraswat",
+          "Normal",
+          "Income Proof CIBIL",
+          "As per Bank",
+          "CIBIL >=700 and -1",
+          "9.00%-9.50%",
+          "All",
+          "0.90%",
+          "C1"
+        ],
+        [
+          "Saraswat",
+          "Normal",
+          "Income Proof CIBIL",
+          "As per Bank",
+          "CIBIL >=700 and -1",
+          "9.51%-9.80%",
+          "All",
+          "0.99%",
+          "C1"
+        ],
+        [
+          "Saraswat",
+          "Normal",
+          "Income Proof CIBIL",
+          "As per Bank",
+          "CIBIL >=700 and -1",
+          ">9.80%",
+          "All",
+          "0.99%",
+          "C1"
+        ],
+        [
+          "Saraswat",
+          "Normal",
+          "Pragati/NIP",
+          "As per Bank",
+          "Pragati/NIP",
+          "10.75%",
+          "All",
+          "0.90%",
+          "C1"
+        ],
+        [
+          "Saraswat",
+          "Normal",
+          "Pragati/NIP",
+          "As per Bank",
+          "Pragati/NIP",
+          "11.25%",
+          "All",
+          "0.99%",
+          "C1"
+        ],
+        [
+          "Saraswat",
+          "Normal",
+          "Pragati/NIP",
+          "As per Bank",
+          "Pragati/NIP",
+          "12.25%",
+          "All",
+          "1.17%",
+          "C1"
+        ],
+        [
+          "Saraswat",
+          "Normal",
+          "Pragati/NIP",
+          "As per Bank",
+          "Pragati/NIP",
+          "13.25%",
+          "All",
+          "1.35%",
+          "C1"
+        ],
+        [
+          "Saraswat",
+          "Normal",
+          "Pragati/NIP",
+          "As per Bank",
+          "Pragati/NIP",
+          ">14.00%",
+          "All",
+          "1.80%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: 1. ROI waiver approval to be taken from Business Product\n2. NIL Payout for tenure below 1 year\n3. For all No Income proof customer rate will be 1% higher\n4. Payout reduces proportionately when the ROI is lowered. For example, a 25 BPS reduction in ROI reduces the partner payout by 22 BPS."
+      ],
+      "sourcePage": 4
+    },
+    {
+      "title": "ICICI Bank",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "ROI & Tenure",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        4
+      ],
+      "rows": [
+        [
+          "ICICI Bank",
+          "Loan Amount",
+          "< 14.99 L",
+          ">=9.60%",
+          "1.08%",
+          "C1"
+        ],
+        [
+          "ICICI Bank",
+          "Loan Amount",
+          "15 - 29.99 L",
+          ">=9.60%",
+          "0.99%",
+          "C1"
+        ],
+        [
+          "ICICI Bank",
+          "Loan Amount",
+          ">=30 L",
+          ">=9.60%",
+          "0.99%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: ALPA cases- PO%- 0.45%\nIf processing of cases through I process employee, then 0.22% PO to be reduced for the case.\nCorporate cases to be done at grid rate only (Applicable only for Top Large Corporates, e.g Infosys)"
+      ],
+      "sourcePage": 4
+    },
+    {
+      "title": "Yes",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Loan Amount",
+        "Tenure",
+        "IRR % From",
+        "IRR % To",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        7
+      ],
+      "rows": [
+        [
+          "Yes",
+          "NORMAL",
+          "NORMAL",
+          "Upto 12.5 Lacs",
+          ">36",
+          ">9.25",
+          "<=9.50",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "Yes",
+          "NORMAL",
+          "NORMAL",
+          "Upto 12.5 Lacs",
+          ">36",
+          ">9.50",
+          "<=10.00",
+          "0.31%",
+          "C1"
+        ],
+        [
+          "Yes",
+          "NORMAL",
+          "NORMAL",
+          "Upto 12.5 Lacs",
+          ">36",
+          ">10.00",
+          "<=10.50",
+          "0.45%",
+          "C1"
+        ],
+        [
+          "Yes",
+          "NORMAL",
+          "NORMAL",
+          "Upto 12.5 Lacs",
+          ">36",
+          ">10.50",
+          "",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "Yes",
+          "NORMAL",
+          "NORMAL",
+          "Above 12. 5 lacs",
+          ">36",
+          ">8.90",
+          "<=9.15",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "Yes",
+          "NORMAL",
+          "NORMAL",
+          "Above 12. 5 lacs",
+          ">36",
+          ">9.15",
+          "<=9.40",
+          "0.31%",
+          "C1"
+        ],
+        [
+          "Yes",
+          "NORMAL",
+          "NORMAL",
+          "Above 12. 5 lacs",
+          ">36",
+          ">9.40",
+          "<=10.00",
+          "0.45%",
+          "C1"
+        ],
+        [
+          "Yes",
+          "NORMAL",
+          "NORMAL",
+          "Above 12. 5 lacs",
+          ">36",
+          ">10.00",
+          "",
+          "0.58%",
+          "C1"
+        ],
+        [
+          "Yes",
+          "Special Model Scheme",
+          "Standard( CIBIL > 730)",
+          "NA",
+          ">36",
+          ">=9.00",
+          "<=9.40",
+          "0.36%",
+          "C1"
+        ],
+        [
+          "Yes",
+          "Special Model Scheme",
+          "Standard( CIBIL > 750)",
+          "NA",
+          ">36",
+          ">=8.85",
+          "<=9.40",
+          "0.36%",
+          "C1"
+        ],
+        [
+          "Yes",
+          "Special Model Scheme",
+          "Standard( CIBIL > 770)",
+          "NA",
+          ">36",
+          ">=8.75",
+          "<=9.40",
+          "0.36%",
+          "C1"
+        ],
+        [
+          "Yes",
+          "Special Model Scheme",
+          "Premium( CIBIL > 730)",
+          "NA",
+          ">36",
+          ">=8.70",
+          "<=8.90",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "Yes",
+          "Special Model Scheme",
+          "Premium( CIBIL > 750)",
+          "NA",
+          ">36",
+          ">=8.60",
+          "<=8.90",
+          "0.22%",
+          "C1"
+        ],
+        [
+          "Yes",
+          "Special Model Scheme",
+          "Premium( CIBIL > 770)",
+          "NA",
+          ">36",
+          ">8.50",
+          "<=8.90",
+          "0.22%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: No Payout to DSA If tenure is less than 36 Months and ROI -10.00%\nROI grid to be followed strictly ,No ROI deviation allowed"
+      ],
+      "sourcePage": 4
+    },
+    {
+      "title": "AU bank",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Rate Range (Pvt)",
+        "DSA PO% Pvt",
+        "Rate Range (Taxi)",
+        "DSA PO% Taxi",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        4,
+        6
+      ],
+      "rows": [
+        [
+          "AU bank",
+          "Normal",
+          "Private\nTaxi",
+          "9.01% - 9.49%",
+          "0.36%",
+          "11.00% - 11.99%",
+          "0.45%",
+          "C1"
+        ],
+        [
+          "AU bank",
+          "Normal",
+          "Private\nTaxi",
+          "9.50% - 9.99%",
+          "0.40%",
+          "12.00% - 12.99%",
+          "0.54%",
+          "C1"
+        ],
+        [
+          "AU bank",
+          "Normal",
+          "Private\nTaxi",
+          "10.00% - 10.49%",
+          "0.49%",
+          "13.00%- 13..99%",
+          "0.72%",
+          "C1"
+        ],
+        [
+          "AU bank",
+          "Normal",
+          "Private\nTaxi",
+          "10.50% - 10.99%",
+          "0.63%",
+          "14.00% -14.99%",
+          "0.90%",
+          "C1"
+        ],
+        [
+          "AU bank",
+          "Normal",
+          "Private\nTaxi",
+          "11.00% - 11.49%",
+          "0.72%",
+          "15.00% - &above",
+          "1.08%",
+          "C1"
+        ],
+        [
+          "AU bank",
+          "Normal",
+          "Private\nTaxi",
+          "11.50% - 11.99%",
+          "0.81%",
+          "-",
+          "-",
+          "C1"
+        ],
+        [
+          "AU bank",
+          "Normal",
+          "Private\nTaxi",
+          "12.00% -12.51%",
+          "0.94%",
+          "-",
+          "-",
+          "C1"
+        ],
+        [
+          "AU bank",
+          "Normal",
+          "Private\nTaxi",
+          "12.51% -13.00%",
+          "1.12%",
+          "-",
+          "-",
+          "C1"
+        ],
+        [
+          "AU bank",
+          "Normal",
+          "Private\nTaxi",
+          "13.00%&above",
+          "1.35%",
+          "-",
+          "-",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: 1. Loan tenure – up to 17 month – NIL pay-out.\n2. Loan Tenure – 18-24 Months – 50 % (Half) of applicable pay-out slab.\n3.Nil payout for ROI less than 9.01% for private and 11% for Fleet/Taxi"
+      ],
+      "sourcePage": 4
+    },
+    {
+      "title": "Mannapuram",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Loan Amount",
+        "Tenure",
+        "IRR % From",
+        "IRR % To",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        7
+      ],
+      "rows": [
+        [
+          "Mannapuram",
+          "Normal",
+          "Normal",
+          "All",
+          "All",
+          ">18%",
+          "",
+          "3.37%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: 1.Payout of canceled cases within 6 months of disbursal will be reversed back\n2.WIRR of 18% to be maintained\n3.Min quareterly volume of 2.5 Cr"
+      ],
+      "sourcePage": 4
+    },
+    {
+      "title": "HDB Financial Services",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Band",
+        "Tenure",
+        "IRR",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        6
+      ],
+      "rows": [
+        [
+          "HDB Financial Services",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-84 M",
+          ">13.76%",
+          "1.98%",
+          "C1"
+        ],
+        [
+          "HDB Financial Services",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-84 M",
+          "13.51% to 13.75%",
+          "1.80%",
+          "C1"
+        ],
+        [
+          "HDB Financial Services",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-84 M",
+          "13.26% to 13.50%",
+          "1.62%",
+          "C1"
+        ],
+        [
+          "HDB Financial Services",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-84 M",
+          "13.01% to 13.25%",
+          "1.44%",
+          "C1"
+        ],
+        [
+          "HDB Financial Services",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-84 M",
+          "12.76% to 13.00%",
+          "1.44%",
+          "C1"
+        ],
+        [
+          "HDB Financial Services",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-84 M",
+          "12.51% to 12.75%",
+          "1.26%",
+          "C1"
+        ],
+        [
+          "HDB Financial Services",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-84 M",
+          "12.26% to 12.50%",
+          "1.12%",
+          "C1"
+        ],
+        [
+          "HDB Financial Services",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-84 M",
+          "12.01% to 12.25%",
+          "1.12%",
+          "C1"
+        ],
+        [
+          "HDB Financial Services",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-84 M",
+          "11.76% to 12.00%",
+          "0.99%",
+          "C1"
+        ],
+        [
+          "HDB Financial Services",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-84 M",
+          "11.51% - 11.75%",
+          "0.81%",
+          "C1"
+        ],
+        [
+          "HDB Financial Services",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-84 M",
+          "11.26% - 11.50%",
+          "0.72%",
+          "C1"
+        ],
+        [
+          "HDB Financial Services",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-84 M",
+          "11.01% - 11.25%",
+          "0.54%",
+          "C1"
+        ],
+        [
+          "HDB Financial Services",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-84 M",
+          "10.76% - 11.00%",
+          "0.31%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: For Fleet taxi /commercial cases IRR will be decided on a case to case basis.\n• For less than 24 months - nil payout\n• Call on tenor greater than 60 months to be taken on cases to case basis\n• Minimum CIBIL criteria are CIBIL-1 and 650\n• No payout below the rate of 11.01 %."
+      ],
+      "sourcePage": 4
+    },
+    {
+      "title": "ESAF Small Finance Bank",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Band",
+        "Tenure",
+        "IRR",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        6
+      ],
+      "rows": [
+        [
+          "ESAF Small Finance Bank",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-60 M",
+          "10.01% - 11.00%",
+          "0.72%",
+          "C1"
+        ],
+        [
+          "ESAF Small Finance Bank",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-60 M",
+          "11.01% -12.50%",
+          "1.08%",
+          "C1"
+        ],
+        [
+          "ESAF Small Finance Bank",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-60 M",
+          "12.51% -13.50%",
+          "1.80%",
+          "C1"
+        ],
+        [
+          "ESAF Small Finance Bank",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-60 M",
+          "13.51% -14.50 %",
+          "2.25%",
+          "C1"
+        ],
+        [
+          "ESAF Small Finance Bank",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-60 M",
+          "14.51% -15.00%",
+          "2.47%",
+          "C1"
+        ],
+        [
+          "ESAF Small Finance Bank",
+          "Normal\nFleet & Taxi",
+          "Normal\nFleet & Taxi",
+          "All",
+          ">24-60 M",
+          ">15%",
+          "2.70%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: • For Fleet taxi /commercial cases rates will 1% higher.\n• For < 24 months or >60 months - nil payout\n• Call on tenor greater than 60 months to be taken on cases to case basis by the Bank\n• No payout below the rate of 10.01 %."
+      ],
+      "sourcePage": 4
+    },
+    {
+      "title": "South Indian Bank",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Band",
+        "IRR",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        5
+      ],
+      "rows": [
+        [
+          "South Indian Bank",
+          "Normal",
+          "Normal",
+          "All",
+          "8.75% and above",
+          "1.08%",
+          "C1"
+        ],
+        [
+          "South Indian Bank",
+          "Normal",
+          "Normal",
+          "All",
+          "8.60% to 8.74%",
+          "0.90%",
+          "C1"
+        ],
+        [
+          "South Indian Bank",
+          "Normal",
+          "Normal",
+          "All",
+          "8.45% to 8.59%",
+          "0.63%",
+          "C1"
+        ],
+        [
+          "South Indian Bank",
+          "Normal",
+          "Normal",
+          "All",
+          "8.35% to 8.44%",
+          "0.45%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: As per communication in shared grid"
+      ],
+      "sourcePage": 4
+    },
+    {
+      "title": "Indostar Capital",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Band",
+        "IRR",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        5
+      ],
+      "rows": [
+        [
+          "Indostar Capital",
+          "Normal",
+          "Normal",
+          "All",
+          ">13.01%",
+          "0.90%",
+          "C1"
+        ],
+        [
+          "Indostar Capital",
+          "Normal",
+          "Normal",
+          "All",
+          ">14.01%",
+          "1.12%",
+          "C1"
+        ],
+        [
+          "Indostar Capital",
+          "Normal",
+          "Normal",
+          "All",
+          ">15.01%",
+          "1.80%",
+          "C1"
+        ],
+        [
+          "Indostar Capital",
+          "Normal",
+          "Normal",
+          "All",
+          ">15.51%",
+          "2.02%",
+          "C1"
+        ]
+      ],
+      "notes": [
+        "C1: As per communication in shared grid"
+      ],
+      "sourcePage": 4
+    },
+    {
+      "title": "Tata Capital",
+      "headers": [
+        "Bank",
+        "Parent PromoCode",
+        "Child PromoCode",
+        "Band",
+        "Tenure",
+        "IRR( Passenger Vehicle)",
+        "(Fleet Taxi/Commercial)",
+        "DSA Payout",
+        "Conditions reference"
+      ],
+      "payoutColumns": [
+        7
+      ],
+      "rows": [
+        [
+          "Tata Capital",
+          "Normal,\nFLEET & TAXI",
+          "Normal,\nFLEET & TAXI",
+          "All",
+          ">24",
+          ">9.99% - 10.49%",
+          ">9.99% - 10.49%",
+          "0.45%",
+          ""
+        ],
+        [
+          "Tata Capital",
+          "Normal,\nFLEET & TAXI",
+          "Normal,\nFLEET & TAXI",
+          "All",
+          ">24",
+          ">=10.50 -11.49%",
+          ">=10.50 -11.49%",
+          "0.72%",
+          ""
+        ],
+        [
+          "Tata Capital",
+          "Normal,\nFLEET & TAXI",
+          "Normal,\nFLEET & TAXI",
+          "All",
+          ">24",
+          ">=11.50 -12.49%",
+          ">=11.50 -12.49%",
+          "0.99%",
+          ""
+        ],
+        [
+          "Tata Capital",
+          "Normal,\nFLEET & TAXI",
+          "Normal,\nFLEET & TAXI",
+          "All",
+          ">24",
+          ">=12.50%",
+          ">=12.50%",
+          "1.12%",
+          ""
+        ]
+      ],
+      "notes": [],
+      "sourcePage": 4
+    }
+  ],
+  "usedCar": [
+    {
+      "title": "Delta",
+      "headers": [
+        "Bank",
+        "0-15 lakh",
+        "15.01-30 lakh",
+        "30.01-50 lakh",
+        "50.01-100 lakh",
+        "Above 100 lakh"
+      ],
+      "payoutColumns": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "rows": [
+        [
+          "AXIS BANK",
+          "3.15%",
+          "3.60%",
+          "3.60%",
+          "3.60%",
+          "3.60%"
+        ],
+        [
+          "Tata Capital",
+          "3.15%",
+          "3.15%",
+          "3.37%",
+          "3.60%",
+          "3.60%"
+        ],
+        [
+          "Kotak Mahindra",
+          "2.92%",
+          "3.15%",
+          "3.37%",
+          "3.60%",
+          "3.60%"
+        ],
+        [
+          "Jana Small Finance Bank",
+          "3.37%",
+          "3.37%",
+          "3.60%",
+          "3.60%",
+          "3.60%"
+        ],
+        [
+          "Piramal",
+          "3.15%",
+          "3.15%",
+          "3.15%",
+          "3.37%",
+          "3.60%"
+        ],
+        [
+          "Poonawalla Fincorp",
+          "3.15%",
+          "3.15%",
+          "3.37%",
+          "3.60%",
+          "3.60%"
+        ],
+        [
+          "Mahindra Finance (IP SE, Salaried)",
+          "2.70%",
+          "3.15%",
+          "3.37%",
+          "3.60%",
+          "3.60%"
+        ],
+        [
+          "HDFC Bank (refer point 2 of Terms & Conditions )",
+          "3.37%",
+          "3.37%",
+          "3.37%",
+          "3.37%",
+          "3.60%"
+        ],
+        [
+          "IDFC First Bank (Urban & Rural)",
+          "2.70%",
+          "2.70%",
+          "3.15%",
+          "3.60%",
+          "3.60%"
+        ],
+        [
+          "HDBFS",
+          "3.15%",
+          "3.15%",
+          "3.37%",
+          "3.60%",
+          "3.60%"
+        ],
+        [
+          "ICICI Bank",
+          "2.92%",
+          "2.92%",
+          "3.15%",
+          "3.15%",
+          "3.60%"
+        ]
+      ],
+      "notes": [],
+      "sourcePage": 1
+    },
+    {
+      "title": "Gamma",
+      "headers": [
+        "Bank",
+        "0-15 lakh",
+        "15.01-30 lakh",
+        "30.01-50 lakh",
+        "50.01-100 lakh",
+        "Above 100 lakh"
+      ],
+      "payoutColumns": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "rows": [
+        [
+          "Muthoot Capital",
+          "2.70%",
+          "2.70%",
+          "2.92%",
+          "2.92%",
+          "3.15%"
+        ],
+        [
+          "AXIS BANK (Internal Top Up)",
+          "2.70%",
+          "3.15%",
+          "3.15%",
+          "3.15%",
+          "3.15%"
+        ],
+        [
+          "HDFC Bank (Jaldi 5) (refer point 2 of Terms & Conditions )",
+          "2.70%",
+          "2.70%",
+          "2.70%",
+          "2.92%",
+          "3.15%"
+        ],
+        [
+          "INDUSIND Bank",
+          "2.25%",
+          "2.70%",
+          "2.70%",
+          "2.70%",
+          "3.15%"
+        ],
+        [
+          "The Federal Bank Limited",
+          "2.70%",
+          "2.70%",
+          "2.70%",
+          "2.92%",
+          "2.92%"
+        ],
+        [
+          "YES BANK LTD",
+          "2.70%",
+          "2.70%",
+          "2.92%",
+          "2.92%",
+          "2.92%"
+        ],
+        [
+          "Indostar Capital Finance Limited",
+          "2.92%",
+          "2.92%",
+          "2.92%",
+          "2.92%",
+          "2.92%"
+        ],
+        [
+          "TVS Credit",
+          "2.25%",
+          "2.70%",
+          "2.70%",
+          "2.70%",
+          "2.92%"
+        ],
+        [
+          "Saraswat Co-operative Bank",
+          "2.47%",
+          "2.92%",
+          "2.92%",
+          "2.92%",
+          "2.92%"
+        ],
+        [
+          "Bajaj Finserv",
+          "2.70%",
+          "2.70%",
+          "2.92%",
+          "2.92%",
+          "2.92%"
+        ],
+        [
+          "ESAF Small Finance Bank Limited",
+          "2.70%",
+          "2.70%",
+          "2.70%",
+          "2.70%",
+          "2.70%"
+        ],
+        [
+          "Suryoday Small Finance Bank Limited",
+          "2.47%",
+          "2.70%",
+          "2.70%",
+          "2.70%",
+          "2.70%"
+        ],
+        [
+          "ITI Finance",
+          "2.47%",
+          "2.47%",
+          "2.70%",
+          "2.70%",
+          "2.70%"
+        ],
+        [
+          "EQUITAS SMALL FINANCE BANK",
+          "2.47%",
+          "2.70%",
+          "2.70%",
+          "2.70%",
+          "2.70%"
+        ],
+        [
+          "Toyota Financial",
+          "2.02%",
+          "2.25%",
+          "2.47%",
+          "2.70%",
+          "2.70%"
+        ],
+        [
+          "AUF",
+          "2.47%",
+          "2.47%",
+          "2.47%",
+          "2.47%",
+          "2.70%"
+        ],
+        [
+          "Bandhan Bank",
+          "2.25%",
+          "2.70%",
+          "2.70%",
+          "2.70%",
+          "2.70%"
+        ],
+        [
+          "Mahindra Finance (NIP SE)",
+          "0.90%",
+          "1.80%",
+          "1.80%",
+          "2.70%",
+          "2.70%"
+        ],
+        [
+          "Cholamandalam Investment And Finance Company",
+          "2.70%",
+          "2.70%",
+          "2.70%",
+          "2.70%",
+          "2.70%"
+        ],
+        [
+          "Arka Fincap",
+          "2.25%",
+          "2.25%",
+          "2.47%",
+          "2.47%",
+          "2.47%"
+        ],
+        [
+          "Sundaram Finance",
+          "2.02%",
+          "2.02%",
+          "2.25%",
+          "2.25%",
+          "2.25%"
+        ],
+        [
+          "ICICI Bank (Internal BT)",
+          "1.57%",
+          "1.57%",
+          "1.57%",
+          "1.57%",
+          "1.57%"
+        ],
+        [
+          "ICICI Bank (Internal Top-Up)",
+          "1.26%",
+          "1.26%",
+          "1.26%",
+          "1.26%",
+          "1.26%"
+        ],
+        [
+          "ICICI Bank (ALPA)",
+          "2.25%",
+          "2.25%",
+          "2.25%",
+          "2.25%",
+          "2.25%"
+        ],
+        [
+          "State Bank of India",
+          "2.02%",
+          "2.02%",
+          "2.02%",
+          "2.02%",
+          "2.02%"
+        ]
+      ],
+      "notes": [],
+      "sourcePage": 1
+    },
+    {
+      "title": "Alpha",
+      "headers": [
+        "Bank",
+        "0-15 lakh",
+        "15.01-30 lakh",
+        "30.01-50 lakh",
+        "50.01-100 lakh",
+        "Above 100 lakh"
+      ],
+      "payoutColumns": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "rows": [
+        [
+          "Kogta Financier",
+          "1.80%",
+          "1.80%",
+          "1.80%",
+          "1.80%",
+          "1.80%"
+        ],
+        [
+          "Ambit Finvest Private Limited",
+          "1.80%",
+          "1.80%",
+          "1.80%",
+          "1.80%",
+          "1.80%"
+        ],
+        [
+          "IKF Finance (White Board Cars)",
+          "1.80%",
+          "1.80%",
+          "1.80%",
+          "1.80%",
+          "1.80%"
+        ],
+        [
+          "SK Finance",
+          "1.80%",
+          "1.80%",
+          "1.80%",
+          "1.80%",
+          "1.80%"
+        ],
+        [
+          "Vastu Finserve",
+          "1.80%",
+          "1.80%",
+          "1.80%",
+          "1.80%",
+          "1.80%"
+        ]
+      ],
+      "notes": [],
+      "sourcePage": 1
+    }
+  ],
+  "usedCarNotes": [
+    "1) NIL payout for Internal Topup cases in Mahindra, AU, Kogta, IndusInd, Equitas, IKF, Suryoday, Bandhan,Kotak, Saraswat, Bajaj, ITI, Jana Small Finance Bank, SBI and HDB.",
+    "2) The payout for all loan products and cases will be calculated based on the Net GMV."
+  ],
+  "models": {
+    "title": "Vehicle model classifications",
+    "headers": [
+      "Make",
+      "Model",
+      "Car Segment"
+    ],
+    "payoutColumns": [],
+    "rows": [
+      [
+        "MARUTI",
+        "ALTO K10",
+        "CAT B"
+      ],
+      [
+        "HYUNDAI",
+        "CRETA",
+        "CAT C"
+      ],
+      [
+        "BMW",
+        "BMW",
+        "CAT D"
+      ],
+      [
+        "MAHINDRA & MAHINDRA",
+        "SCORPIO CLASSIC",
+        "CAT C"
+      ],
+      [
+        "MG MOTOR",
+        "HECTOR",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "FRONX",
+        "CAT C"
+      ],
+      [
+        "HYUNDAI",
+        "EXTER",
+        "CAT C"
+      ],
+      [
+        "HYUNDAI",
+        "VENUE",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "CELERIO",
+        "CAT B"
+      ],
+      [
+        "MARUTI",
+        "BALENO",
+        "CAT C"
+      ],
+      [
+        "MAHINDRA & MAHINDRA",
+        "SCORPIO-N",
+        "CAT C+"
+      ],
+      [
+        "KIA MOTORS",
+        "CARENS",
+        "CAT C"
+      ],
+      [
+        "SKODA",
+        "KUSHAQ",
+        "CAT C"
+      ],
+      [
+        "MAHINDRA & MAHINDRA",
+        "SCORPIO",
+        "CAT C"
+      ],
+      [
+        "HYUNDAI",
+        "NIOS",
+        "CAT B"
+      ],
+      [
+        "MARUTI",
+        "GRAND VITARA",
+        "CAT C"
+      ],
+      [
+        "SKODA",
+        "SLAVIA",
+        "CAT C"
+      ],
+      [
+        "NISSAN",
+        "MAGNITE",
+        "CAT C"
+      ],
+      [
+        "MAHINDRA & MAHINDRA",
+        "THAR",
+        "CAT C"
+      ],
+      [
+        "TOYOTA",
+        "URBAN CRUISER HYRYDER",
+        "CAT C"
+      ],
+      [
+        "MAHINDRA & MAHINDRA",
+        "BOLERO",
+        "CAT C"
+      ],
+      [
+        "HYUNDAI",
+        "AURA",
+        "CAT C"
+      ],
+      [
+        "TATA",
+        "PUNCH",
+        "CAT C"
+      ],
+      [
+        "MAHINDRA & MAHINDRA",
+        "XUV 3XO",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "SWIFT DZIRE",
+        "CAT C"
+      ],
+      [
+        "TATA",
+        "NEXON",
+        "CAT C"
+      ],
+      [
+        "KIA MOTORS",
+        "SELTOS",
+        "CAT C"
+      ],
+      [
+        "HYUNDAI",
+        "VERNA",
+        "CAT C"
+      ],
+      [
+        "KIA MOTORS",
+        "SONET",
+        "CAT C"
+      ],
+      [
+        "TOYOTA",
+        "GLANZA",
+        "CAT C"
+      ],
+      [
+        "TOYOTA",
+        "FORTUNER LEGENDER",
+        "CAT D"
+      ],
+      [
+        "MARUTI",
+        "EECO",
+        "CAT A"
+      ],
+      [
+        "TOYOTA",
+        "FORTUNER",
+        "CAT D"
+      ],
+      [
+        "MARUTI",
+        "WAGON R",
+        "CAT B"
+      ],
+      [
+        "MAHINDRA & MAHINDRA",
+        "XUV 700",
+        "CAT C+"
+      ],
+      [
+        "TOYOTA",
+        "INNOVA",
+        "CAT C+"
+      ],
+      [
+        "HYUNDAI",
+        "I20",
+        "CAT C"
+      ],
+      [
+        "MAHINDRA & MAHINDRA",
+        "BOLERO NEO",
+        "CAT C"
+      ],
+      [
+        "HONDA",
+        "AMAZE",
+        "CAT C"
+      ],
+      [
+        "CITROEN",
+        "C3",
+        "CAT B"
+      ],
+      [
+        "VOLKSWAGEN",
+        "VIRTUS",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "SWIFT CNG",
+        "CAT B"
+      ],
+      [
+        "MARUTI",
+        "BREZZA",
+        "CAT C"
+      ],
+      [
+        "RENAULT",
+        "TRIBER",
+        "CAT B"
+      ],
+      [
+        "TATA",
+        "CURVV",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "SWIFT",
+        "CAT B"
+      ],
+      [
+        "MAHINDRA & MAHINDRA",
+        "THAR ROXX",
+        "CAT C+"
+      ],
+      [
+        "MARUTI",
+        "XL6 CNG",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "ERTIGA",
+        "CAT C"
+      ],
+      [
+        "RENAULT",
+        "KIGER",
+        "CAT C"
+      ],
+      [
+        "TATA",
+        "CURVV EV",
+        "CAT C+"
+      ],
+      [
+        "BENZ",
+        "MERCEDES BENZ",
+        "CAT D"
+      ],
+      [
+        "TOYOTA",
+        "RUMION",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "INVICTO",
+        "CAT C+"
+      ],
+      [
+        "TATA",
+        "HARRIER",
+        "CAT C"
+      ],
+      [
+        "TATA",
+        "TIAGO",
+        "CAT B"
+      ],
+      [
+        "TOYOTA",
+        "INNOVA HYCROSS",
+        "CAT C+"
+      ],
+      [
+        "HONDA",
+        "HONDA CITY",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "VITARA BREZZA",
+        "CAT C"
+      ],
+      [
+        "TATA",
+        "SAFARI",
+        "CAT C+"
+      ],
+      [
+        "TATA",
+        "TIGOR",
+        "CAT C"
+      ],
+      [
+        "VOLKSWAGEN",
+        "TAIGUN",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "IGNIS",
+        "CAT B"
+      ],
+      [
+        "BYD",
+        "ATTO 3 EV",
+        "CAT D"
+      ],
+      [
+        "BMW",
+        "BMW 530D AT BSIV DIESEL",
+        "CAT D"
+      ],
+      [
+        "HYUNDAI",
+        "ALCAZAR",
+        "CAT C+"
+      ],
+      [
+        "TOYOTA",
+        "URBAN CRUISER TAISOR",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "CIAZ",
+        "CAT C"
+      ],
+      [
+        "TATA",
+        "ALTROZ",
+        "CAT C"
+      ],
+      [
+        "HYUNDAI",
+        "I20 N LINE",
+        "CAT C"
+      ],
+      [
+        "RENAULT",
+        "KWID",
+        "CAT B"
+      ],
+      [
+        "HONDA",
+        "ELEVATE",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "S PRESSO",
+        "CAT B"
+      ],
+      [
+        "TATA",
+        "PUNCH EV",
+        "CAT C"
+      ],
+      [
+        "MG MOTOR",
+        "COMET EV",
+        "CAT B"
+      ],
+      [
+        "MG MOTOR",
+        "WINDSOR EV",
+        "CAT C+"
+      ],
+      [
+        "MG MOTOR",
+        "ASTOR",
+        "CAT C"
+      ],
+      [
+        "MG MOTOR",
+        "HECTOR PLUS",
+        "CAT C+"
+      ],
+      [
+        "MG MOTOR",
+        "GLOSTER",
+        "CAT D"
+      ],
+      [
+        "KIA MOTORS",
+        "CARNIVAL",
+        "CAT D"
+      ],
+      [
+        "MARUTI",
+        "XL6",
+        "CAT C"
+      ],
+      [
+        "TATA",
+        "NEXON EV",
+        "CAT C"
+      ],
+      [
+        "CITROEN",
+        "C3 AIRCROSS",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "BREZZA CNG",
+        "CAT C"
+      ],
+      [
+        "TATA",
+        "TIAGO EV",
+        "CAT C"
+      ],
+      [
+        "HYUNDAI",
+        "GRAND I10",
+        "CAT B"
+      ],
+      [
+        "BMW",
+        "BMW-X5",
+        "CAT D"
+      ],
+      [
+        "MARUTI",
+        "BALENO CNG",
+        "CAT C"
+      ],
+      [
+        "MAHINDRA & MAHINDRA",
+        "THAR RWD",
+        "CAT C"
+      ],
+      [
+        "BYD",
+        "SEAL",
+        "CAT D"
+      ],
+      [
+        "TOYOTA",
+        "INNOVA CRYSTA",
+        "CAT C+"
+      ],
+      [
+        "HYUNDAI",
+        "VENUE S PLUS",
+        "CAT C"
+      ],
+      [
+        "PORCHE",
+        "PANAMERA D",
+        "CAT D"
+      ],
+      [
+        "BMW",
+        "X7 40D M SPORT",
+        "CAT D"
+      ],
+      [
+        "TATA",
+        "PUNCH - CNG",
+        "CAT C"
+      ],
+      [
+        "FORCE MOTORS",
+        "FORCE ONE",
+        "CAT D"
+      ],
+      [
+        "AUDI",
+        "AUDI",
+        "CAT D"
+      ],
+      [
+        "JEEP",
+        "COMPASS",
+        "CAT C+"
+      ],
+      [
+        "LAND ROVER",
+        "DEFENDER",
+        "CAT D"
+      ],
+      [
+        "MARUTI SUZUKI",
+        "VICTORIS",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "ERTIGA",
+        "CAT C"
+      ],
+      [
+        "HYUNDAI",
+        "EXTER",
+        "CAT C"
+      ],
+      [
+        "MAHINDRA & MAHINDRA",
+        "SCORPIO CLASSIC",
+        "CAT C"
+      ],
+      [
+        "MAHINDRA",
+        "XUV7XO",
+        "CAT C+"
+      ],
+      [
+        "MAHINDRA",
+        "THAR ROXX",
+        "CAT C+"
+      ],
+      [
+        "TATA",
+        "NEXON",
+        "CAT C"
+      ],
+      [
+        "MG MOTOR",
+        "WINDSOR EV",
+        "CAT C+"
+      ],
+      [
+        "MARUTI",
+        "BREZZA",
+        "CAT C"
+      ],
+      [
+        "TOYOTA",
+        "INNOVA",
+        "CAT C+"
+      ],
+      [
+        "HONDA",
+        "AMAZE",
+        "CAT C"
+      ],
+      [
+        "MAHINDRA & MAHINDRA",
+        "THAR",
+        "CAT C"
+      ],
+      [
+        "HYUNDAI",
+        "I20",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "SWIFT CNG",
+        "CAT B"
+      ],
+      [
+        "TOYOTA",
+        "URBAN CRUISER HYRYDER",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "BALENO",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "WAGON R",
+        "CAT B"
+      ],
+      [
+        "MARUTI",
+        "EECO",
+        "CAT A"
+      ],
+      [
+        "TATA",
+        "PUNCH EV",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "FRONX",
+        "CAT C"
+      ],
+      [
+        "HYUNDAI",
+        "CRETA",
+        "CAT C"
+      ],
+      [
+        "TATA",
+        "HARRIER - EV",
+        "CAT C+"
+      ],
+      [
+        "KIA",
+        "KIA CARENS CLAVIS",
+        "CAT C+"
+      ],
+      [
+        "MARUTI",
+        "GRAND VITARA",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "SWIFT",
+        "CAT B"
+      ],
+      [
+        "MAHINDRA",
+        "SCORPIO-N",
+        "CAT C+"
+      ],
+      [
+        "MAHINDRA",
+        "XEV9S - EV",
+        "CAT C+"
+      ],
+      [
+        "KIA MOTORS",
+        "SELTOS",
+        "CAT C"
+      ],
+      [
+        "RENAULT",
+        "KIGER",
+        "CAT C"
+      ],
+      [
+        "HYUNDAI",
+        "VENUE",
+        "CAT C"
+      ],
+      [
+        "TOYOTA",
+        "RUMION",
+        "CAT C"
+      ],
+      [
+        "TOYOTA",
+        "FORTUNER LEGENDER",
+        "CAT D"
+      ],
+      [
+        "SKODA",
+        "KUSHAQ",
+        "CAT C"
+      ],
+      [
+        "TATA",
+        "SAFARI",
+        "CAT C+"
+      ],
+      [
+        "TATA",
+        "SIERRA",
+        "CAT C"
+      ],
+      [
+        "RENAULT",
+        "TRIBER",
+        "CAT B"
+      ],
+      [
+        "MARUTI",
+        "SWIFT DZIRE",
+        "CAT C"
+      ],
+      [
+        "TATA",
+        "PUNCH",
+        "CAT C"
+      ],
+      [
+        "NISSAN",
+        "MAGNITE",
+        "CAT C"
+      ],
+      [
+        "TOYOTA",
+        "FORTUNER",
+        "CAT D"
+      ],
+      [
+        "KIA MOTORS",
+        "CARENS",
+        "CAT C"
+      ],
+      [
+        "TOYOTA",
+        "INNOVA HYCROSS",
+        "CAT C+"
+      ],
+      [
+        "HYUNDAI",
+        "AURA",
+        "CAT C"
+      ],
+      [
+        "TATA",
+        "NEXON EV",
+        "CAT C"
+      ],
+      [
+        "KIA MOTORS",
+        "SONET",
+        "CAT C"
+      ],
+      [
+        "TOYOTA",
+        "GLANZA",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "ALTO K10",
+        "CAT B"
+      ],
+      [
+        "MARUTI",
+        "S PRESSO",
+        "CAT B"
+      ],
+      [
+        "TATA",
+        "TIAGO",
+        "CAT B"
+      ],
+      [
+        "MARUTI",
+        "EVITARA EV",
+        "CAT C+"
+      ],
+      [
+        "MARUTI",
+        "XL6 CNG",
+        "CAT C"
+      ],
+      [
+        "MAHINDRA",
+        "BOLERO",
+        "CAT C"
+      ],
+      [
+        "MAHINDRA",
+        "XUV 3XO",
+        "CAT C"
+      ],
+      [
+        "KIA MOTORS",
+        "SYROS",
+        "CAT C"
+      ],
+      [
+        "VINFAST",
+        "VINFAST VF6",
+        "CAT C"
+      ],
+      [
+        "LAND ROVER",
+        "DEFENDER",
+        "CAT D"
+      ],
+      [
+        "MAHINDRA & MAHINDRA",
+        "BOLERO NEO",
+        "CAT C"
+      ],
+      [
+        "TOYOTA",
+        "URBAN CRUISER TAISOR",
+        "CAT C"
+      ],
+      [
+        "BENZ",
+        "MERCEDES BENZ",
+        "CAT D"
+      ],
+      [
+        "BMW",
+        "BMW",
+        "CAT D"
+      ],
+      [
+        "HYUNDAI",
+        "NIOS",
+        "CAT B"
+      ],
+      [
+        "TATA",
+        "TIAGO EV",
+        "CAT C"
+      ],
+      [
+        "MARUTI",
+        "CELERIO",
+        "CAT B"
+      ],
+      [
+        "TATA",
+        "HARRIER",
+        "CAT C"
+      ],
+      [
+        "TATA",
+        "CURVV",
+        "CAT C"
+      ],
+      [
+        "NISSAN",
+        "GRAVITE",
+        "CAT B"
+      ],
+      [
+        "HYUNDAI",
+        "VENUE N LINE",
+        "CAT C"
+      ],
+      [
+        "SKODA",
+        "KYLAQ",
+        "CAT C"
+      ],
+      [
+        "TOYOTA",
+        "URBAN CRUISER",
+        "CAT C"
+      ],
+      [
+        "HONDA",
+        "HONDA CITY",
+        "CAT C"
+      ],
+      [
+        "TATA",
+        "ALTROZ",
+        "CAT C"
+      ],
+      [
+        "RENAULT",
+        "DUSTER",
+        "CAT C"
+      ]
+    ],
+    "notes": []
+  }
+}

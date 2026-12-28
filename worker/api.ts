@@ -41,6 +41,9 @@ import { adminTeamsOf, noticeLowRating, routeNew } from "./routing";
 
 export type Env = {
   DB: D1Database;
+  /** The payout catalog's Supabase project (read-only, see worker/catalog/supabase.ts). Set both as Worker secrets. */
+  CATALOG_SUPABASE_URL?: string;
+  CATALOG_SUPABASE_SECRET_KEY?: string;
   /** Per-visitor limit on the public DSA endpoints. */
   DSA_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   /** The Clerk app's issuer, e.g. https://evolved-snail-2041.clerk.accounts.dev */

@@ -165,6 +165,8 @@ const viewAsHeaders = (): Record<string, string> => {
 let getToken: () => Promise<string | null> = async () => null;
 export const setTokenGetter = (fn: () => Promise<string | null>) => {
   getToken = fn;
+  // The payout catalog (Banks → Payout catalog) runs in a same-origin frame and asks for the token here.
+  (window as unknown as { __nb360CatalogToken?: () => Promise<string | null> }).__nb360CatalogToken = fn;
 };
 
 /** Headers to open a ticket's file (GET /files/<id>) as the signed-in person. */

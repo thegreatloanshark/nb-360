@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c0c0f">
+<title>Vehicle Loans | NoBroker Loans</title>
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<!-- Same layout and theme as index.html: vehicle-loans.css supplies the base styles that styles.css gives the main catalog. -->
+<link rel="stylesheet" href="vehicle-loans.css?v=20261127f">
+<link rel="stylesheet" href="theme.css?v=20261209-catfilter">
+<script src="vehicle-loans.js?v=20261210-payouts" defer></script>
+<script src="theme.js?v=20261209-catfilter" defer></script>
+<script src="nb360-bridge.js?v=20261228"></script>
+<script src="deter.js?v=20261208"></script></head>
+<body class="vehicle-page">
+<header class="site-shell">
+<a aria-label="NoBroker Loans catalog" class="brand brand-logo-only" href="./index.html"><img alt="NoBroker Loans" src="./assets/nbl-logo.png" width="594" height="180"></a>
+<nav class="top-nav" aria-label="Catalog views"><a class="nav-pill" href="./index.html">Code Catalog</a><a class="nav-pill" href="./index.html#payouts">Payouts</a></nav>
+</header>
+<main>
+<section class="hero">
+<div class="hero-copy">
+<p class="hero-eyebrow">NoBroker Loans · Partner catalog</p>
+<h1>Vehicle <em>Loans</em></h1>
+<p class="hero-sub">New and used car lender payouts, GMV bands and conditions.</p>
+</div>
+<div class="hero-stats" aria-live="polite">
+<div class="hero-stat accent"><b id="stat-institutions">–</b><span>Lenders</span></div>
+<div class="hero-stat"><b id="stat-records">–</b><span>Payout rows</span></div>
+<div class="hero-stat"><b>Vehicle</b><span>Catalog</span></div>
+</div>
+</section>
+<section class="catalog-toolbar">
+<div class="search-wrap"><span>⌕</span><input id="search" type="search" autocomplete="off" placeholder="Search banks, schemes, CIBIL · use commas for several"><button id="search-clear" type="button" title="Clear">×</button></div>
+<div class="toolbar-row">
+<nav class="catalog-source-switcher" id="catalog-source-switcher" aria-label="Catalog source">
+<a href="./index.html">NoBroker Catalog</a><a href="./index.html#third-party">3rd Party Catalog</a><a class="active" aria-current="page" href="./vehicle-loans.html">Vehicle Loans</a>
+</nav>
+<div class="filter-cluster v-two" id="filter-cluster">
+<label class="filter-control"><span>Product</span><select id="product"><option value="all">All vehicle loans</option><option value="newCar">New Car</option><option value="usedCar">Used Car</option></select></label>
+<label class="filter-control"><span>Bank / lender</span><select id="bank"><option value="">All banks</option></select></label>
+</div>
+<button id="reset" class="reset-btn" type="button">Reset filters</button>
+</div>
+</section>
+<section class="catalog-meta"><span id="result-count"></span><span id="active-view-label">CarDekho · 3rd Party payouts</span></section>
+<div aria-label="Vehicle loan payouts" class="catalog-scroll-zone" id="catalog-scroll-zone"><p id="status" role="status" hidden></p><p id="error" role="alert"></p>
+<div id="catalog"></div></div>
+</main>
+<footer class="site-footer"><span>NoBroker Loans Catalog · <a href="https://nb360.nbloans.workers.dev/#banks" target="_top">NB 360 · Banks</a></span><a class="footer-link" href="./index.html#change-log">Change log</a></footer>
+<button class="download-fab" id="download" type="button" disabled>⇩ Download Vehicle Loans PDF</button>
+<dialog id="auth"><form id="auth-form"><h2>Sign in to download</h2><p>Sign in with your Clerk account. Only people added to the catalog can sign in.</p><p id="auth-error" role="alert"></p><div class="actions"><button type="button" class="secondary" id="cancel">Cancel</button><button type="submit" id="auth-signin">Sign in</button></div></form></dialog>
+</body>
+</html>
+
