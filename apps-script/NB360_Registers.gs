@@ -1,4 +1,4 @@
-// NB360 register sync. Add this file to the same Apps Script project as NB360_Directory.gs and NB360_Tickets.gs:
+// NB360 register sync (Hold register, Missing MIS and the Collections tracker). Add this file to the same Apps Script project as NB360_Directory.gs and NB360_Tickets.gs:
 // it uses NB360_SITE and NB360_SHEET_ID from NB360_Directory.gs, the NB360_DIRECTORY_SECRET script property, and
 // nb360Cell_ from NB360_Tickets.gs.
 // Every 5 minutes it reads the Hold register and the Missing-MIS register from NB 360 and keeps one row per entry
@@ -27,11 +27,20 @@ const NB360_REGISTER_TABS = {
       ['Closed on','closedAt'], ['Ticket','ticket'], ['Added by','addedBy'], ['Added on','addedAt'], ['Last change','updatedAt'],
     ],
   },
+  tracker: {
+    name: 'Collections Tracker',
+    key: 'rowId',
+    columns: [
+      ['Row ID','rowId'], ['Bank','bank'], ['Month','month'], ['Invoice number','invoiceNo'], ['Invoice date','invoiceDate'], ['Invoiced','invoiceAmount'],
+      ['Received','receivedAmount'], ['Received on','receivedDate'], ['Bank reference','bankRef'], ['Still to come','outstanding'], ['Status','status'],
+      ['Cases','cases'], ['LANs','lans'], ['Note','note'], ['Last changed by','updatedBy'], ['Last change','updatedAt'],
+    ],
+  },
 };
 // Times (ms) become date-times; YYYY-MM-DD fields become dates; amounts and counts stay numbers.
 const NB360_REG_TIME_KEYS = ['closedAt','addedAt','updatedAt','lastFollowupAt'];
-const NB360_REG_DAY_KEYS = ['heldSince','nextActionDue','disbursedOn','firstRequestedOn'];
-const NB360_REG_NUMBER_KEYS = ['amount','ageDays','recoveryAmount','followups','payoutImpact'];
+const NB360_REG_DAY_KEYS = ['heldSince','nextActionDue','disbursedOn','firstRequestedOn','invoiceDate','receivedDate'];
+const NB360_REG_NUMBER_KEYS = ['amount','ageDays','recoveryAmount','followups','payoutImpact','invoiceAmount','receivedAmount','outstanding','cases'];
 
 function nb360FetchRegisters_() {
   const token = PropertiesService.getScriptProperties().getProperty('NB360_DIRECTORY_SECRET') || '';
@@ -46,7 +55,8 @@ function nb360FetchRegisters_() {
   if (status!==200) throw Error('Register fetch failed. HTTP '+status+': '+text);
   const result = JSON.parse(text);
   if (result.ok!==true || !Array.isArray(result.holds) || !Array.isArray(result.mis) ||
-      result.holdCount!==result.holds.length || result.misCount!==result.mis.length)
+      result.holdCount!==result.holds.length || result.misCount!==result.mis.length ||
+      !Array.isArray(result.tracker) || result.trackerCount!==result.tracker.length)
     throw Error('Unconfirmed register fetch: '+text.slice(0,300));
   return result;
 }
@@ -86,7 +96,7 @@ function nb360RegisterFormats_(spec, tab, rows) {
     const range = tab.getRange(2,i+1,rows,1);
     if (NB360_REG_TIME_KEYS.includes(k)) range.setNumberFormat('dd mmm yyyy, h:mm am/pm');
     else if (NB360_REG_DAY_KEYS.includes(k)) range.setNumberFormat('dd mmm yyyy');
-    else if (NB360_REG_NUMBER_KEYS.includes(k)) range.setNumberFormat(k==='ageDays' || k==='followups' ? '0' : '#,##0.00');
+    else if (NB360_REG_NUMBER_KEYS.includes(k)) range.setNumberFormat(k==='ageDays' || k==='followups' || k==='cases' ? '0' : '#,##0.00');
     else range.setNumberFormat('@');
   });
 }
@@ -119,7 +129,8 @@ function nb360WriteRegister_(spec, rows) {
 function previewNB360Registers() {
   const r = nb360FetchRegisters_();
   const report = {holds:r.holds.length, openHolds:r.holds.filter(h => h.status==='On hold' || h.status==='Release asked for').length,
-    mis:r.mis.length, missing:r.mis.filter(m => m.status==='Missing').length};
+    mis:r.mis.length, missing:r.mis.filter(m => m.status==='Missing').length,
+    trackerRows:r.tracker.length, notFullyReceived:r.tracker.filter(t => t.status!=='Received').length};
   console.log(JSON.stringify(report));
   return report;
 }
@@ -133,6 +144,7 @@ function syncNB360Registers() {
     const report = {
       holds: nb360WriteRegister_(NB360_REGISTER_TABS.holds, r.holds),
       mis: nb360WriteRegister_(NB360_REGISTER_TABS.mis, r.mis),
+      tracker: nb360WriteRegister_(NB360_REGISTER_TABS.tracker, r.tracker),
     };
     console.log(JSON.stringify(report));
   } finally { lock.releaseLock(); }

@@ -9,7 +9,7 @@ const q = (v: unknown) => (v === null || v === undefined ? "NULL" : typeof v ===
 const out: string[] = [];
 const ins = (table: string, row: Record<string, unknown>) => out.push(`INSERT INTO ${table} (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).map(q).join(", ")});`);
 
-out.push("DELETE FROM notifications;", "DELETE FROM attachments;", "DELETE FROM ticket_messages;", "DELETE FROM register_log;", "DELETE FROM holds;", "DELETE FROM missing_mis;", "UPDATE tickets SET parent_id = NULL;", "DELETE FROM tickets;", "DELETE FROM incidents;", "DELETE FROM vhs;", "DELETE FROM people WHERE id <> 'p_dsa';");
+out.push("DELETE FROM notifications;", "DELETE FROM attachments;", "DELETE FROM ticket_messages;", "DELETE FROM register_log;", "DELETE FROM bank_page_versions;", "DELETE FROM bank_pages;", "DELETE FROM collections_tracker;", "DELETE FROM holds;", "DELETE FROM missing_mis;", "UPDATE tickets SET parent_id = NULL;", "DELETE FROM tickets;", "DELETE FROM incidents;", "DELETE FROM vhs;", "DELETE FROM people WHERE id <> 'p_dsa';");
 
 // Location (Team table, column D). Farhan (City Ops) covers Pune and Mumbai, so he sees only those tickets.
 const DEMO_PLACES: Record<string, string[]> = {
@@ -230,6 +230,66 @@ plog("mis", "mm2", "p_ritu", "followed up", "Desk says the MIS goes out on Frida
 plog("mis", "mm3", "p_vivek", "received", "In HDFC's December MIS.", now - 2 * D);
 note("p_pooja", "hold.owner", "HOLD000001 (LAN AX88012, Axis) is yours to clear", "#registers:hold:h1", now - 50 * 60_000);
 for (const p of ["p_arjun", "p_deepak", "p_vivek", "p_anita", "p_kavya", "p_neha"]) note(p, "incident.opened", "INC000001 opened: SBI partner portal: File status not updating for partner logins", "#incidents:i1", now - 2 * D - 4 * H, true);
+
+// Phase 4b: bank rules (kept by Banking Alliance, with versions) and the Collections tracker.
+const page = (id: string, bank: string, c: { grid: [string, string, string, string][]; caps: string; eligibility: string; conditions: string; documents: string; contacts: [string, string, string, string][]; vh: string }, versions: [number, string, string, number][]) => {
+  const content = {
+    bank,
+    payoutGrid: c.grid.map(([product, condition, rate, note]) => ({ product, condition, rate, note })),
+    caps: c.caps, eligibility: c.eligibility, conditions: c.conditions, documents: c.documents,
+    contacts: c.contacts.map(([name, role, phone, email]) => ({ name, role, phone, email })),
+    vhSummary: c.vh,
+  };
+  const last = versions[versions.length - 1];
+  ins("bank_pages", { id, bank, bank_key: bank.toLowerCase(), version: last[0], payout_grid: JSON.stringify(content.payoutGrid), caps: c.caps, eligibility: c.eligibility,
+    conditions: c.conditions, documents: c.documents, contacts: JSON.stringify(content.contacts), vh_summary: c.vh, active: 1, created_by: "p_vivek", updated_by: last[2],
+    created_at: now - versions[0][3], updated_at: now - last[3] });
+  for (const [v, note, by, ago] of versions) {
+    // Older versions differ only where the note says: version 1 had the earlier grid rate.
+    const snap = v === last[0] ? content : { ...content, payoutGrid: content.payoutGrid.map((g, i) => (i === 0 ? { ...g, rate: "0.50%" } : g)) };
+    ins("bank_page_versions", { id: `bv_${id}_${v}`, page_id: id, version: v, snapshot: JSON.stringify(snap), note, edited_by: by, created_at: now - ago });
+  }
+};
+page("b_hdfc", "HDFC Bank", {
+  grid: [["Home loan", "Loan up to ₹75 lakh", "0.55%", ""], ["Home loan", "Loan above ₹75 lakh", "0.65%", "Capped at ₹1.5 lakh a case"], ["LAP", "Residential property", "0.75%", ""], ["Balance transfer", "With top-up", "0.40%", "On the transferred amount only"]],
+  caps: "Payout capped at ₹1.5 lakh a case. No payout on cases cancelled within 90 days of disbursal.",
+  eligibility: "Salaried: 2 years in current job, CIBIL 700+.\nSelf-employed: 3 years of ITR, business vintage 3 years.",
+  conditions: "Payout is on the disbursed amount. Part-disbursed cases are paid on each tranche, in the month the bank's MIS shows it.",
+  documents: "Sanction letter, disbursal memo and the bank's MIS line are needed before payout.",
+  contacts: [["Neeraj K.", "CPC, Pune", "020 4000 1234", "cpc.pune@example.com"], ["Alliance desk", "Payout queries", "", "alliance@example.com"]],
+  vh: "Home loan, LAP and balance transfer. Salaried customers need 2 years in their current job and a CIBIL score of 700+. Self-employed: 3 years of ITR.",
+}, [[1, "First version", "p_vivek", 60 * D], [2, "Home loan rate up to ₹75 lakh raised from 0.50% to 0.55% from 1 Dec", "p_vivek", 4 * D]]);
+page("b_sbi", "SBI", {
+  grid: [["Home loan", "All amounts", "0.35%", "Paid quarterly"], ["Home loan (Maxgain)", "All amounts", "0.30%", ""]],
+  caps: "₹50,000 a case.",
+  eligibility: "Salaried and self-employed. Age at maturity up to 70.",
+  conditions: "SBI pays NoBroker quarterly; DSA payouts follow the month after SBI pays.",
+  documents: "Login receipt with the application number.",
+  contacts: [["Alliance desk", "Chennai", "", "sbi.alliance@example.com"]],
+  vh: "Home loans, salaried and self-employed. Payouts follow SBI's quarterly payment, so they arrive later than other banks'.",
+}, [[1, "First version", "p_vivek", 45 * D]]);
+page("b_axis", "Axis Bank", {
+  grid: [["Home loan", "All amounts", "0.50%", ""], ["LAP", "Commercial property", "0.80%", ""]],
+  caps: "",
+  eligibility: "Self-employed LAP: 3 years of ITR.",
+  conditions: "Cases missing from Axis's monthly MIS are paid once they appear in a later MIS.",
+  documents: "Sanction letter; Axis MIS line.",
+  contacts: [["Rahul S.", "CPC, Mumbai", "022 4000 5678", ""]],
+  vh: "",
+}, [[1, "First version", "p_vivek", 30 * D]]);
+note("p_arjun", "bank.updated", "Bank rules for HDFC Bank updated (version 2): Payout grid. Home loan rate up to ₹75 lakh raised from 0.50% to 0.55% from 1 Dec", "#banks:b_hdfc", now - 4 * D);
+note("p_deepak", "bank.updated", "Bank rules for HDFC Bank updated (version 2): Payout grid. Home loan rate up to ₹75 lakh raised from 0.50% to 0.55% from 1 Dec", "#banks:b_hdfc", now - 4 * D, true);
+
+const mon = (back: number) => { const d = new Date(now + 5.5 * H); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - back); return d.toISOString().slice(0, 7); };
+const track = (id: string, bank: string, month: string, r: Record<string, unknown>, lans: string[], by: string, ago: number) =>
+  ins("collections_tracker", { id, bank, bank_key: bank.toLowerCase(), month, lans: JSON.stringify(lans), created_by: by, updated_by: by, created_at: now - ago - 5 * D, updated_at: now - ago, note: "", ...r });
+track("c1", "HDFC Bank", mon(2), { invoice_no: "NBL/HDFC/0921", invoice_date: day(50), invoice_amount: 412500, received_amount: 412500, received_date: day(20), bank_ref: "UTR HDFC2391144", status: "received" }, ["HD55102", "HD55188", "HD55231"], "p_ritu", 20 * D);
+track("c2", "HDFC Bank", mon(1), { invoice_no: "NBL/HDFC/1004", invoice_date: day(18), invoice_amount: 389000, received_amount: 250000, received_date: day(3), bank_ref: "UTR HDFC2400871", status: "part_received", note: "HDFC held ₹1.39 lakh for 4 cases pending their MIS confirmation." }, ["HD56010", "HD56044", "HD56102", "HD56119"], "p_ritu", 3 * D);
+track("c3", "Axis Bank", mon(1), { invoice_no: "NBL/AXIS/0412", invoice_date: day(17), invoice_amount: 198000, status: "raised" }, ["AX87990", "AX88001"], "p_ritu", 17 * D);
+track("c4", "SBI", mon(3), { invoice_no: "NBL/SBI/Q3", invoice_date: day(70), invoice_amount: 640000, status: "raised", note: "Quarterly invoice; SBI alliance desk says payment is in their next run." }, ["SB77120", "SB77188", "SB78001"], "p_vivek", 9 * D);
+track("c5", "Axis Bank", mon(0), { status: "not_raised", note: "Waiting for Axis's MIS; AX88012 missing (MIS000001)." }, ["AX88012"], "p_ritu", 1 * D);
+plog("tracker", "c2", "p_ritu", "updated", "Invoice raised → Part received; received — → 250000. HDFC held ₹1.39 lakh for 4 cases pending their MIS confirmation.", now - 3 * D);
+plog("tracker", "c4", "p_vivek", "updated", "Quarterly invoice; SBI alliance desk says payment is in their next run.", now - 9 * D);
 
 out.push(`INSERT INTO sync_state (key, value) VALUES ('vh_directory', ${now}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`);
 return out;

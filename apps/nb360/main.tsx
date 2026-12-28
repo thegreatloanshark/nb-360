@@ -12,6 +12,7 @@ import { Profile } from "../../src/nb360/Profile";
 import { Avatar } from "../../src/shared/ui";
 import { Tickets } from "../../src/screens/Tickets";
 import { ReportsScreen } from "../../src/nb360/Reports";
+import { BanksScreen, CollectionsScreen } from "../../src/nb360/Banks";
 import { IncidentsScreen, RegistersScreen } from "../../src/nb360/Registers";
 import { DEMO, withDemoBar } from "../../src/shared/demo";
 
@@ -88,9 +89,9 @@ function Root() {
 }
 
 /** Everyone gets Incidents and Registers; team admins also get Routing; admins, Leadership, City Ops, PM and BFA get Reports; super admins also get People, Settings and the audit log. */
-const PAGES = ["tickets", "incidents", "registers", "routing", "reports", "people", "settings", "audit"] as const;
+const PAGES = ["tickets", "incidents", "registers", "banks", "collections", "routing", "reports", "people", "settings", "audit"] as const;
 type Page = (typeof PAGES)[number];
-const PAGE_LABEL: Record<Page, string> = { tickets: "Tickets", incidents: "Incidents", registers: "Registers", routing: "Routing", reports: "Reports", people: "People", settings: "Settings", audit: "Audit log" };
+const PAGE_LABEL: Record<Page, string> = { tickets: "Tickets", incidents: "Incidents", registers: "Registers", banks: "Bank rules", collections: "Collections", routing: "Routing", reports: "Reports", people: "People", settings: "Settings", audit: "Audit log" };
 const pageOf = (): Page => (PAGES as readonly string[]).find((p) => p !== "tickets" && (location.hash === `#${p}` || location.hash.startsWith(`#${p}:`))) as Page | undefined ?? "tickets";
 
 function App() {
@@ -133,7 +134,7 @@ function App() {
     );
   }
   const allowed: Page[] = PAGES.filter(
-    (p) => p === "tickets" || p === "incidents" || p === "registers" || (p === "routing" ? me.adminTeams.length > 0 : p === "reports" ? me.can.reports : me.can.superAdmin),
+    (p) => p === "tickets" || p === "incidents" || p === "registers" || p === "banks" || (p === "collections" ? me.can.tracker : p === "routing" ? me.adminTeams.length > 0 : p === "reports" ? me.can.reports : me.can.superAdmin),
   );
   const shown: Page = allowed.includes(page) ? page : "tickets";
   return (
@@ -185,6 +186,10 @@ function App() {
           <IncidentsScreen />
         ) : shown === "registers" ? (
           <RegistersScreen />
+        ) : shown === "banks" ? (
+          <BanksScreen />
+        ) : shown === "collections" ? (
+          <CollectionsScreen />
         ) : shown === "reports" ? (
           <ReportsScreen />
         ) : shown === "people" ? (

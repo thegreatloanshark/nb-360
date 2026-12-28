@@ -93,7 +93,7 @@ function SignOut() {
 
 // ---------- The desk ----------
 
-type Tab = "queries" | "raise" | "link";
+type Tab = "queries" | "raise" | "link" | "banks";
 const refFromHash = () => (/^#(DSAT\d{6}-[A-Z0-9]{6})$/i.exec(location.hash)?.[1] ?? "").toUpperCase();
 
 function App() {
@@ -154,6 +154,7 @@ function App() {
             ["queries", "Your DSAs' queries"],
             ["raise", "Raise for a DSA"],
             ["link", "Your DSA help link"],
+            ...(me.banks.length ? ([["banks", "Banks"]] as const) : []),
           ] as const
         ).map(([id, label]) => (
           <button
@@ -188,6 +189,26 @@ function App() {
         ))}
       {tab === "raise" && <Raise me={me} onOpen={open} onRaised={() => void reload()} />}
       {tab === "link" && <HelpLink me={me} />}
+      {tab === "banks" && <Banks me={me} />}
+    </div>
+  );
+}
+
+/** Banking Alliance's short summary per bank. The full rules stay inside NB 360. */
+function Banks({ me }: { me: Me }) {
+  const [q, setQ] = useState("");
+  const shown = me.banks.filter((b) => !q || `${b.bank} ${b.summary}`.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <div className="stack">
+      <input className="search" value={q} placeholder="Search banks" onChange={(e) => setQ(e.target.value)} aria-label="Search banks" />
+      {shown.map((b) => (
+        <div key={b.bank} className="card stack-sm">
+          <h3>{b.bank}</h3>
+          <p className="pre">{b.summary}</p>
+          <p className="muted small">Updated {fmtTime(b.updatedAt)}. For anything not here, raise a query to CRM.</p>
+        </div>
+      ))}
+      {!shown.length && <p className="muted">Nothing matches.</p>}
     </div>
   );
 }
