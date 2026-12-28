@@ -223,3 +223,27 @@ label.inline select { width: auto; }
 .pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .grid-row { display: grid; grid-template-columns: 1.1fr 1.6fr .8fr 1.2fr auto; gap: 6px; align-items: center; }
 @media (max-width: 720px) { .grid-row { grid-template-columns: 1fr 1fr; } }
+
+/* Branding requests (NB 360, VH360 and the DSA page) */
+.rating { display: flex; gap: 6px; }
+.rating button { font: inherit; width: 40px; height: 36px; border-radius: 8px; border: 1px solid #d6d6d6; background: #fff; cursor: pointer; }
+.rating button.on { background: var(--red); border-color: var(--red); color: #fff; }
+.br-steps { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0; }
+.br-steps span { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #f1f1f1; color: #666; }
+.br-steps span.done { background: var(--ok-soft); color: var(--ok); }
+.br-steps span.now { background: var(--red); color: #fff; font-weight: 600; }
+.br-time { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.br-time li { display: grid; grid-template-columns: 150px 1fr; gap: 8px; font-size: 13px; }
+.br-time .note-text { white-space: pre-wrap; color: #555; }
+.br-links { display: grid; gap: 4px; }
+.br-table { width: 100%; border-collapse: collapse; }
+.br-table th, .br-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: top; }
+.br-table tr.click { cursor: pointer; }
+.br-table tr.click:hover td { background: #fafafa; }
+.br-stats { display: flex; gap: 10px; flex-wrap: wrap; }
+.br-stats > div { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; min-width: 120px; }
+.br-stats strong { display: block; font-size: 20px; }
+@media (max-width: 640px) { .br-time li { grid-template-columns: 1fr; } }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.filters select { width: auto; }
+.filters .pills .tab { font-size: 13px; }

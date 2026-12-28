@@ -9,7 +9,7 @@ const q = (v: unknown) => (v === null || v === undefined ? "NULL" : typeof v ===
 const out: string[] = [];
 const ins = (table: string, row: Record<string, unknown>) => out.push(`INSERT INTO ${table} (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).map(q).join(", ")});`);
 
-out.push("DELETE FROM notifications;", "DELETE FROM attachments;", "DELETE FROM ticket_messages;", "DELETE FROM register_log;", "DELETE FROM bank_page_versions;", "DELETE FROM bank_pages;", "DELETE FROM collections_tracker;", "DELETE FROM holds;", "DELETE FROM missing_mis;", "UPDATE tickets SET parent_id = NULL;", "DELETE FROM tickets;", "DELETE FROM incidents;", "DELETE FROM vhs;", "DELETE FROM people WHERE id <> 'p_dsa';");
+out.push("DELETE FROM branding_events;", "DELETE FROM branding_codes;", "DELETE FROM branding_outbox;", "DELETE FROM branding_requests;", "DELETE FROM finance_emails;", "DELETE FROM payout_rows;", "DELETE FROM notifications;", "DELETE FROM attachments;", "DELETE FROM ticket_messages;", "DELETE FROM register_log;", "DELETE FROM bank_page_versions;", "DELETE FROM bank_pages;", "DELETE FROM collections_tracker;", "DELETE FROM holds;", "DELETE FROM missing_mis;", "UPDATE tickets SET parent_id = NULL;", "DELETE FROM tickets;", "DELETE FROM incidents;", "DELETE FROM vhs;", "DELETE FROM people WHERE id <> 'p_dsa';");
 
 // Location (Team table, column D). Farhan (City Ops) covers Pune and Mumbai, so he sees only those tickets.
 const DEMO_PLACES: Record<string, string[]> = {
@@ -290,6 +290,61 @@ track("c4", "SBI", mon(3), { invoice_no: "NBL/SBI/Q3", invoice_date: day(70), in
 track("c5", "Axis Bank", mon(0), { status: "not_raised", note: "Waiting for Axis's MIS; AX88012 missing (MIS000001)." }, ["AX88012"], "p_ritu", 1 * D);
 plog("tracker", "c2", "p_ritu", "updated", "Invoice raised → Part received; received — → 250000. HDFC held ₹1.39 lakh for 4 cases pending their MIS confirmation.", now - 3 * D);
 plog("tracker", "c4", "p_vivek", "updated", "Quarterly invoice; SBI alliance desk says payment is in their next run.", now - 9 * D);
+
+// Branding requests: a staff request delivered and waiting on its raiser, a VH's in progress, a DSA's accepted.
+const brand = (id: string, n: number, r: Record<string, unknown>, events: [number, string, string | null, string | null][]) => {
+  ins("branding_requests", { id, number: n, files: "[]", delivered: "[]", rounds: 0, status: "open", synced_at: now, ...r });
+  events.forEach(([ago, label, note, by], i) => ins("branding_events", { id: `${id}_e${i}`, request_id: id, at: now - ago, label, note, by_label: by }));
+};
+brand("br1", 1, {
+  raised_kind: "staff", raised_by: "p_arjun", raiser_name: "Arjun Rao", raiser_email: "arjun.rao@demo.nb360", raiser_team: "crm",
+  title: "HDFC home loan rate card for DSAs", type: "poster", style: "infographic", audience: "all_vhs",
+  brief: "One-page rate card for HDFC home loans from 1 Dec: payout up to ₹75 lakh is 0.55%, above is 0.45%. NoBroker Loans logo, HDFC logo, contact line for the CRM desk.",
+  purpose: "WhatsApp to all VHs and their DSAs.", createve_as: "arjun.rao@demo.nb360", createve_code: "CVE-DEMO-1",
+  stage: "delivered", stage_label: "Delivered", deadline: now - 1 * D, delivered: JSON.stringify([{ version: 1, driveLink: "https://drive.google.com/file/d/demo-rate-card/view" }]),
+  delivered_at: now - 5 * H, created_at: now - 4 * D, updated_at: now - 5 * H,
+}, [[4 * D, "Sent to Branding", null, "Arjun Rao"], [3 * D, "Accepted by Branding", "Deadline set.", "Branding"], [2 * D, "In progress", null, "Branding"], [5 * H, "Delivered", null, "Branding"]]);
+ins("branding_codes", { code: "CVE-DEMO-1", request_id: "br1", round: 0 });
+brand("br2", 2, {
+  raised_kind: "vh", raiser_name: "Meera Pillai", raiser_email: "meera.pillai@demo.nb360", vh_code: "DSA00900001",
+  title: "Standee for the Pune builders' meet", type: "event", audience: "one_vh",
+  brief: "6 ft standee: 'Home loans from 8 banks, one desk'. Logos of HDFC, SBI, Axis, ICICI. QR code to Meera's help link.",
+  purpose: "Builders' meet in Pune on the 14th.", createve_as: "brand.main@demo.nb360", createve_code: "CVE-DEMO-2",
+  stage: "in_progress", stage_label: "In progress", deadline: now + 3 * D, created_at: now - 2 * D, updated_at: now - 1 * D,
+}, [[2 * D, "Sent to Branding", null, "Meera Pillai (VH)"], [1.5 * D, "Accepted by Branding", "Deadline set.", "Branding"], [1 * D, "In progress", null, "Branding"]]);
+ins("branding_codes", { code: "CVE-DEMO-2", request_id: "br2", round: 0 });
+brand("br3", 3, {
+  raised_kind: "dsa", ref: "DSAC000003-DEMO3K", raiser_name: "Suresh Yadav", vh_code: "DSA00900001",
+  dsa_name: "Suresh Yadav", dsa_code: "NBST400101", dsa_mobile: "9811100101", dsa_email: "suresh.yadav@example.com", dsa_city: "Pune",
+  title: "WhatsApp post: balance transfer offer", type: "poster", style: "minimalistic", audience: "one_vh",
+  brief: "Square post: 'Moving your home loan? Lower EMI with a balance transfer.' Suresh's name and number at the bottom.",
+  purpose: "Suresh's WhatsApp status and groups.", createve_as: "brand.main@demo.nb360", createve_code: "CVE-DEMO-3",
+  stage: "delivered", stage_label: "Delivered", deadline: now - 6 * D, delivered: JSON.stringify([{ version: 1, driveLink: "https://drive.google.com/file/d/demo-bt-post/view" }]),
+  delivered_at: now - 7 * D, status: "accepted", rating_speed: 4, rating_quality: 5, rating_comment: "Looks great, thank you.",
+  closed_at: now - 6 * D, created_at: now - 10 * D, updated_at: now - 6 * D,
+}, [[10 * D, "Sent to Branding", null, "Suresh Yadav (DSA)"], [7 * D, "Delivered", null, "Branding"], [6 * D, "Accepted and rated", "Speed 4/5, quality 5/5.", "Suresh Yadav (DSA)"]]);
+ins("branding_codes", { code: "CVE-DEMO-3", request_id: "br3", round: 0 });
+
+// Payouts tab and finance emails: two drafts waiting for Payouts, one sent.
+const pm = mon(1);
+const pay = (dsa: string, name: string, email: string, vh: string, lan: string, bank: string, amount: number, status: string, r: Record<string, unknown> = {}) =>
+  ins("payout_rows", { id: `${pm}|${dsa}|${lan}`, month: pm, dsa_code: dsa, dsa_name: name, dsa_email: email, vh_email: `${vh}@demo.nb360`, lan, bank, amount, status, present: 1, first_seen: now - 9 * D, changed_at: now - 1 * D, ...r });
+pay("NBST400101", "Suresh Yadav", "suresh.yadav@example.com", "meera.pillai", "HD56010", "HDFC Bank", 18400, "processed", { paid_date: day(1), utr: "UTR NBL5521901" });
+pay("NBST400101", "Suresh Yadav", "suresh.yadav@example.com", "meera.pillai", "HD56044", "HDFC Bank", 9200, "on_hold", { hold_reason: "Waiting for HDFC's MIS confirmation" });
+pay("NBST400205", "Manoj Tiwari", "manoj.tiwari@example.com", "karan.malhotra", "AX87990", "Axis Bank", 12750, "processed", { paid_date: day(4), utr: "UTR NBL5519020" });
+pay("NBST400311", "Divya Krishnan", "divya.k@example.com", "lakshmi.reddy", "SB77188", "SBI", 22000, "pending");
+const sign = "\n\nRegards,\nPayouts team\nNoBroker Loans";
+const mail = (id: string, kind: string, dedupe: string, dsa: string, name: string, to: string, cc: string, subject: string, body: string, lans: string[], r: Record<string, unknown> = {}) =>
+  ins("finance_emails", { id, kind, dedupe, month: pm, dsa_code: dsa, dsa_name: name, to_email: to, cc_email: cc, subject, body, rows: JSON.stringify(lans.map((l) => `${pm}|${dsa}|${l}`)), status: "draft", created_at: now - 1 * D, updated_at: now - 1 * D, ...r });
+mail("fe1", "processed", `processed:${pm}|NBST400101|HD56010:UTR NBL5521901:${day(1)}`, "NBST400101", "Suresh Yadav", "suresh.yadav@example.com", "meera.pillai@demo.nb360",
+  "Payout processed: HD56010, HDFC Bank", `Dear Suresh Yadav,\n\nYour payout for HD56010 (HDFC Bank) of ₹18,400 has been processed on ${day(1)}. UTR: UTR NBL5521901.${sign}`, ["HD56010"]);
+mail("fe2", "on_hold", `on_hold:${pm}|NBST400101|HD56044:Waiting for HDFC's MIS confirmation`, "NBST400101", "Suresh Yadav", "suresh.yadav@example.com", "meera.pillai@demo.nb360",
+  "Payout on hold: HD56044, HDFC Bank", `Dear Suresh Yadav,\n\nYour payout for HD56044 (HDFC Bank) of ₹9,200 is on hold. Reason: Waiting for HDFC's MIS confirmation.\n\nWe'll write again once it's released.${sign}`, ["HD56044"]);
+mail("fe3", "processed", `processed:${pm}|NBST400205|AX87990:UTR NBL5519020:${day(4)}`, "NBST400205", "Manoj Tiwari", "manoj.tiwari@example.com", "karan.malhotra@demo.nb360",
+  "Payout processed: AX87990, Axis Bank", `Dear Manoj Tiwari,\n\nYour payout for AX87990 (Axis Bank) of ₹12,750 has been processed on ${day(4)}. UTR: UTR NBL5519020.${sign}`, ["AX87990"],
+  { status: "sent", sent_by: "Deepak Nair", sent_at: now - 3 * D, message_id: "demo-1", updated_at: now - 3 * D });
+out.push(`INSERT INTO sync_state (key, value) VALUES ('payouts_baseline', ${now - 9 * D}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`);
+out.push(`INSERT INTO sync_state (key, value) VALUES ('payouts_synced_at', ${now - 20 * 60_000}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`);
 
 out.push(`INSERT INTO sync_state (key, value) VALUES ('vh_directory', ${now}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`);
 return out;

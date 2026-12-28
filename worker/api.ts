@@ -67,12 +67,39 @@ export type Env = {
   VH_CLERK_ISSUER?: string;
   /** Secret: that Clerk app's secret key, used only to read a signing-in VH's verified email. */
   VH_CLERK_SECRET_KEY?: string;
+  /** CreateVE's requester API (its Convex site address). Branding requests are sent there. */
+  CREATEVE_API_URL?: string;
+  /** Secret: the key CreateVE's requester API takes (CREATEVE_API_KEY on the CreateVE side too). */
+  CREATEVE_API_KEY?: string;
+  /** Secret: signs CreateVE's stage updates to /createve/webhook (CREATEVE_WEBHOOK_SECRET on the CreateVE side too). */
+  CREATEVE_WEBHOOK_SECRET?: string;
+  /** Secret: the Branding account (a nobroker.in address on CreateVE's team) that VH and DSA requests go in under. */
+  BRANDING_REQUESTER_EMAIL?: string;
+  /** Cloudflare Email Service: sends finance emails. Sends nothing until a domain is set up for sending. */
+  EMAIL?: {
+    send(m: {
+      from: { email: string; name: string };
+      to: string;
+      cc?: string;
+      replyTo?: string;
+      subject: string;
+      text: string;
+      html: string;
+    }): Promise<{ messageId: string }>;
+  };
+  /** Secret: the address finance emails come from, on a domain set up for sending in Cloudflare. */
+  FINANCE_FROM_EMAIL?: string;
+  /** The name finance emails come from. Default: NoBroker Loans Payouts. */
+  FINANCE_FROM_NAME?: string;
+  /** Where DSAs' replies to finance emails go, if not the sender address. */
+  FINANCE_REPLY_TO?: string;
 };
 
 /** A refusal the person should see, sent as HTTP 400 with its message. */
 export class UserError extends Error {}
 
 import { canReadTracker } from "./banks";
+import { canFinance } from "./finance";
 export type Person = {
   id: string;
   name: string;
@@ -102,6 +129,7 @@ export const VIEW_AS_READS = new Set([
   "people.me", "tickets.list", "tickets.counts", "tickets.get", "tickets.options", "tickets.targets", "tickets.vhs",
   "notifications.mine", "routing.get", "templates.list", "reports.get", "profile.get",
   "registers.options", "incidents.list", "incidents.get", "registers.forTicket", "holds.list", "holds.get", "mis.list", "mis.get", "banks.list", "banks.get", "tracker.list", "tracker.get",
+  "branding.options", "branding.list", "branding.get", "finance.overview", "finance.list", "finance.get", "finance.payouts",
 ]);
 
 /** The person a super admin is viewing as, or a refusal. */
@@ -659,7 +687,7 @@ export const handlers = {
       ticketTeams: myTeams(p),
       adminTeams: adminTeamsOf(p),
       away: { away: !!p.away, note: p.away_note },
-      can: { seeAll: canSeeAll(p) || cityScoped(p), superAdmin: !!p.super_admin, reports: reportScope(p) !== null, tracker: canReadTracker(p) },
+      can: { seeAll: canSeeAll(p) || cityScoped(p), superAdmin: !!p.super_admin, reports: reportScope(p) !== null, tracker: canReadTracker(p), finance: canFinance(p) },
       locations: locationsOf(p),
       cityScoped: cityScoped(p),
       viewingAs: ctx.viewAs ? { by: ctx.viewAs.name } : null,
@@ -1586,7 +1614,7 @@ export const profileHandlers = {
   },
 };
 
-export type Handlers = typeof handlers & typeof peopleHandlers & typeof profileHandlers & typeof import("./settings").settingsHandlers & typeof import("./routing").routingHandlers & typeof import("./reports").reportHandlers & typeof import("./registers").registerHandlers & typeof import("./banks").bankHandlers;
+export type Handlers = typeof handlers & typeof peopleHandlers & typeof profileHandlers & typeof import("./settings").settingsHandlers & typeof import("./routing").routingHandlers & typeof import("./reports").reportHandlers & typeof import("./registers").registerHandlers & typeof import("./banks").bankHandlers & typeof import("./branding").brandingHandlers & typeof import("./finance").financeHandlers;
 
 /** Hourly: open tickets go to L2 one working day past their deadline, and to L3 three working days past. Once per level. */
 export async function escalateOverdue(env: Env) {

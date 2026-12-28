@@ -197,6 +197,10 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "ticket.delete": "Deleted a ticket",
   "ticket.merge": "Merged a ticket",
   "view_as": "Viewed NB 360 as someone",
+  "finance.send": "Sent a finance email",
+  "finance.discard": "Discarded finance emails",
+  "finance.restore": "Brought back finance emails",
+  "branding.decide": "Decided on more Branding changes",
 };
 
 const SETTING_LABEL: Record<Key, string> = {

@@ -9,6 +9,8 @@ import { INDIA_CITIES } from "../../src/shared/indiaCities";
 import { CloseForm, ReopenForm, DsaCode } from "./dsaParts";
 import { DEMO, demoSlug, withDemoBar } from "../../src/shared/demo";
 import type { dsaHandlers } from "../../worker/dsa";
+import type { dsaBrandingHandlers } from "../../worker/branding";
+import { BrandingForm, BrandingStatus, type BrandingOptions, type BrandingView } from "../../src/shared/branding";
 
 /**
  * The DSA help desk, part of VH360: no sign-in. A DSA opens their VH's help link (/h/<code>), raises a query
@@ -17,7 +19,7 @@ import type { dsaHandlers } from "../../worker/dsa";
  */
 installInspectDeterrent();
 
-type H = typeof dsaHandlers;
+type H = typeof dsaHandlers & typeof dsaBrandingHandlers;
 type Res<N extends keyof H> = Awaited<ReturnType<H[N]>>;
 type View = Res<"dsa.status">;
 
@@ -58,7 +60,7 @@ const slug = DEMO ? demoSlug() : (/^\/h\/([a-z0-9]+)/i.exec(location.pathname)?.
 
 function App() {
   const [ref, setRef] = useState(refFromHash());
-  const [tab, setTab] = useState<"raise" | "check">(ref || !slug ? "check" : "raise");
+  const [tab, setTab] = useState<"raise" | "creative" | "check">(ref || !slug ? "check" : "raise");
   const [opts, setOpts] = useState<Res<"dsa.options"> | null>(null);
   const [optsErr, setOptsErr] = useState("");
   useEffect(() => {
@@ -95,8 +97,8 @@ function App() {
         <h1>{opts?.vh ? `${opts.vh.name}'s DSA help desk` : "Questions about a case or a payout?"}</h1>
         <p className="muted">
           {slug
-            ? "Raise a query and keep the reference number, like a flight PNR. Use it any time to see the answer, reply, or close the query once it's resolved. Your VH can follow it too."
-            : "Check a query with its reference number: see the answer, reply, or close it once it's resolved. To raise a new query, open your VH's help link."}
+            ? "Raise a query, or ask for a creative, and keep the reference number, like a flight PNR. Use it any time to see where it is, reply, or close it. Your VH can follow it too."
+            : "Check a query or creative request with its reference number: see where it is, reply, or close it. To raise something new, open your VH's help link."}
         </p>
       </section>
       {slug && optsErr && <div className="alert">{optsErr}</div>}
@@ -106,8 +108,11 @@ function App() {
           <button className={tab === "raise" ? "tab on" : "tab"} onClick={() => setTab("raise")}>
             Raise a query
           </button>
+          <button className={tab === "creative" ? "tab on" : "tab"} onClick={() => setTab("creative")}>
+            Request a creative
+          </button>
           <button className={tab === "check" ? "tab on" : "tab"} onClick={() => setTab("check")}>
-            Check a query
+            Check a reference
           </button>
         </nav>
       )}
@@ -118,6 +123,17 @@ function App() {
         ) : (
           <RaiseForm
             opts={opts}
+            onRaised={(r) => {
+              remember(r);
+              setJustRaised(r);
+            }}
+          />
+        ))}
+      {tab === "creative" && slug && !optsErr &&
+        (justRaised ? (
+          <Raised refNo={justRaised} what="creative request" onOpen={() => open(justRaised)} onAnother={() => setJustRaised(null)} />
+        ) : (
+          <CreativeForm
             onRaised={(r) => {
               remember(r);
               setJustRaised(r);
@@ -244,14 +260,14 @@ function RaiseForm({ opts, onRaised }: { opts: Res<"dsa.options">; onRaised: (re
   );
 }
 
-function Raised({ refNo, onOpen, onAnother }: { refNo: string; onOpen: () => void; onAnother: () => void }) {
+function Raised({ refNo, what = "query", onOpen, onAnother }: { refNo: string; what?: string; onOpen: () => void; onAnother: () => void }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="card stack dsa-pnr">
-      <div className="muted">Your query is raised. Your reference number:</div>
+      <div className="muted">Your {what} is raised. Your reference number:</div>
       <div className="pnr mono">{refNo}</div>
       <div className="muted small">
-        Save it: take a screenshot or copy it somewhere safe. Anyone with this number can see the query, so share it only with
+        Save it: take a screenshot or copy it somewhere safe. Anyone with this number can see it, so share it only with
         people you trust. This browser also remembers it.
       </div>
       <div className="actions start">
@@ -277,11 +293,67 @@ function Raised({ refNo, onOpen, onAnother }: { refNo: string; onOpen: () => voi
   );
 }
 
+// ---------- Request a creative ----------
+
+function CreativeForm({ onRaised }: { onRaised: (ref: string) => void }) {
+  const [opts, setOpts] = useState<BrandingOptions | null>(null);
+  const [err, setErr] = useState("");
+  const [me, setMe] = useState<Me>(savedMe());
+  const setM = (k: keyof Me) => (e: React.ChangeEvent<HTMLInputElement>) => setMe({ ...me, [k]: e.target.value });
+  useEffect(() => {
+    call("dsa.brandingOptions", { slug }).then(setOpts, (e) => setErr((e as Error).message));
+  }, []);
+  if (err) return <div className="alert">{err}</div>;
+  if (!opts) return <div className="muted">Loading…</div>;
+  return (
+    <div className="dsa-form">
+      <p className="muted">Ask NoBroker Loans' Branding team for a poster, standee, video or other creative for your work. Your VH sees it too.</p>
+      <BrandingForm
+        options={opts}
+        submitLabel="Send request"
+        onSubmit={async (f) => {
+          const r = await call("dsa.brandingCreate", { slug, ...me, ...f });
+          localStorage.setItem(ME, JSON.stringify(me));
+          onRaised(r.ref);
+        }}
+      >
+        <h3>Your details</h3>
+        <div className="grid2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+          <label>
+            Your name *
+            <input value={me.name} onChange={setM("name")} autoComplete="name" placeholder="As per PAN card" maxLength={120} required />
+          </label>
+          <DsaCode value={me.code} onChange={setM("code")} />
+          <label>
+            Your mobile *
+            <input value={me.mobile} onChange={setM("mobile")} type="tel" inputMode="numeric" pattern="[6-9][0-9]{9}" maxLength={10} placeholder="FastPay number" required />
+          </label>
+          <label>
+            Your email *
+            <input value={me.email} onChange={setM("email")} type="email" autoComplete="email" placeholder="FastPay email" maxLength={180} required />
+          </label>
+          <label>
+            Your city *
+            <input value={me.city} onChange={setM("city")} list="india-cities-c" autoComplete="address-level2" placeholder="Search city" maxLength={80} required />
+          </label>
+        </div>
+        <datalist id="india-cities-c">
+          {INDIA_CITIES.map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
+        <h3>What you need</h3>
+      </BrandingForm>
+    </div>
+  );
+}
+
 // ---------- Check ----------
 
 function Check({ refNo, onOpen, filesEnabled }: { refNo: string; onOpen: (ref: string) => void; filesEnabled: boolean }) {
   const [input, setInput] = useState(refNo);
   const [view, setView] = useState<View | null>(null);
+  const [creative, setCreative] = useState<BrandingView | null>(null);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(savedRefs());
@@ -289,9 +361,21 @@ function Check({ refNo, onOpen, filesEnabled }: { refNo: string; onOpen: (ref: s
   useEffect(() => {
     setInput(refNo);
     setView(null);
+    setCreative(null);
     setErr("");
     if (!refNo) return;
     setLoading(true);
+    if (refNo.startsWith("DSAC")) {
+      call("dsa.brandingStatus", { ref: refNo })
+        .then((v) => {
+          setCreative(v);
+          remember(v.ref!);
+          setSaved(savedRefs());
+        })
+        .catch((e) => setErr((e as Error).message))
+        .finally(() => setLoading(false));
+      return;
+    }
     call("dsa.status", { ref: refNo })
       .then((v) => {
         setView(v);
@@ -314,7 +398,7 @@ function Check({ refNo, onOpen, filesEnabled }: { refNo: string; onOpen: (ref: s
         <label>
           Reference number
           <div className="lookup-row">
-            <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="DSAT000123-AB7KQM" className="mono" autoCapitalize="characters" />
+            <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="DSAT000123-AB7KQM or DSAC000123-AB7KQM" className="mono" autoCapitalize="characters" />
             <button className="btn primary">Check</button>
           </div>
         </label>
@@ -328,7 +412,7 @@ function Check({ refNo, onOpen, filesEnabled }: { refNo: string; onOpen: (ref: s
             ))}
           </div>
         )}
-        {saved.length > 0 && !view && (
+        {saved.length > 0 && !view && !creative && (
           <div className="saved">
             <span className="muted small">On this device:</span>
             {saved.map((r) => (
@@ -355,6 +439,16 @@ function Check({ refNo, onOpen, filesEnabled }: { refNo: string; onOpen: (ref: s
       {loading && <div className="muted">Loading…</div>}
       {err && <div className="alert">{err}</div>}
       {view && <Status view={view} onChange={setView} filesEnabled={filesEnabled} />}
+      {creative && (
+        <BrandingStatus
+          r={creative}
+          acts={{
+            accept: async (x) => setCreative(await call("dsa.brandingAccept", { ref: creative.ref!, ...x })),
+            changes: async (x) => setCreative(await call("dsa.brandingChanges", { ref: creative.ref!, ...x })),
+            revise: async (x) => setCreative(await call("dsa.brandingRevise", { ref: creative.ref!, ...x })),
+          }}
+        />
+      )}
     </div>
   );
 }

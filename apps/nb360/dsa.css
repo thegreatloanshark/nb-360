@@ -18,9 +18,6 @@
 .saved-ref { display: inline-flex; gap: 6px; align-items: center; }
 .dsa-subject { font-size: 18px; margin: 2px 0; }
 .pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.rating { display: flex; gap: 6px; }
-.rating button { font: inherit; width: 40px; height: 36px; border-radius: 8px; border: 1px solid #d6d6d6; background: #fff; cursor: pointer; }
-.rating button.on { background: var(--red); border-color: var(--red); color: #fff; }
 .dsa-close { border-top: 1px solid var(--line); padding-top: 14px; }
 .dsa-foot { margin-top: 32px; text-align: center; }
 @media (max-width: 520px) { .pnr { font-size: 20px; } .dsa-hero h1 { font-size: 22px; } }
