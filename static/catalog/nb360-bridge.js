@@ -23,8 +23,8 @@ window.fetch=async function(input,init){
 // The catalog's old Clerk hooks, answered by NB 360's session: "signing in" just returns it.
 var session={getToken:token};
 window.CatalogClerk={signedIn:async function(){return{session:session,signOut:async function(){}};},onSignedIn:async function(){},token:token,signOut:async function(){},signOutAndReload:function(){}};
-var me={name:'',superAdmin:false};
-window.NB360Catalog={me:me,get superAdmin(){return me.superAdmin;},ready:window.fetch('/catalog/api/me',{cache:'no-store'}).then(function(r){return r.ok?r.json():{};}).then(function(j){me.name=j.name||'';me.superAdmin=j.superAdmin===true;document.documentElement.classList.toggle('nb360-can-download',me.superAdmin);}).catch(function(){})};
+var me={name:'',superAdmin:false,canDownload:false};
+window.NB360Catalog={me:me,get superAdmin(){return me.superAdmin;},get canDownload(){return me.canDownload;},ready:window.fetch('/catalog/api/me',{cache:'no-store'}).then(function(r){return r.ok?r.json():{};}).then(function(j){me.name=j.name||'';me.superAdmin=j.superAdmin===true;me.canDownload=j.canDownload===true;document.documentElement.classList.toggle('nb360-can-download',me.canDownload);document.documentElement.classList.toggle('nb360-super',me.superAdmin);}).catch(function(){})};
 
 // ---------- Layout inside NB 360 ----------
 // No logo bar, banner or fixed footer (nb360-embed.css). On wide screens the frame grows to the page's full height, so

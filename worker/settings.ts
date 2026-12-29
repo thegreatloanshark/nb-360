@@ -195,6 +195,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "person.away": "Changed away status",
   "template.change": "Changed a saved reply",
   "ticket.delete": "Deleted a ticket",
+  "catalog.download": "Downloaded a catalog PDF",
   "ticket.merge": "Merged a ticket",
   "view_as": "Viewed NB 360 as someone",
   "finance.send": "Sent a finance email",

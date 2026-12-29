@@ -541,5 +541,5 @@ main>.hero .source-status:not(:empty)::before{content:"!";display:inline-grid;pl
   .account-signout{padding:6px 10px}
 }
 
-/* NB 360: only super admins can download or open the change log */
-html:not(.nb360-can-download) .download-fab,html:not(.nb360-can-download) .footer-link[href*="change-log"]{display:none!important}
+/* NB 360: everyone signed in can download (after the IP consent); only super admins open the change log */
+html:not(.nb360-can-download) .download-fab,html:not(.nb360-super) .footer-link[href*="change-log"]{display:none!important}

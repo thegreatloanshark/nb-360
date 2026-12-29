@@ -11,10 +11,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <!-- Same layout and theme as index.html: vehicle-loans.css supplies the base styles that styles.css gives the main catalog. -->
 <link rel="stylesheet" href="vehicle-loans.css?v=20261127f">
-<link rel="stylesheet" href="theme.css?v=20261209-catfilter">
-<script src="vehicle-loans.js?v=20261210-payouts" defer></script>
+<link rel="stylesheet" href="theme.css?v=20261209-catfilter-dl">
+<script src="vehicle-loans.js?v=20261210-payouts-dl" defer></script>
 <script src="theme.js?v=20261209-catfilter" defer></script>
-<script src="nb360-bridge.js?v=20261229"></script>
+<script src="nb360-bridge.js?v=20261229b"></script>
 <script src="deter.js?v=20261208"></script><link rel="stylesheet" href="nb360-embed.css?v=20261229"/>
 </head>
 <body class="vehicle-page">
@@ -54,7 +54,7 @@
 </main>
 <footer class="site-footer"><span>NoBroker Loans Catalog · <a href="https://nb360.nbloans.workers.dev/#banks" target="_top">NB 360 · Banks</a></span><a class="footer-link" href="./index.html#change-log">Change log</a></footer>
 <button class="download-fab" id="download" type="button" disabled>⇩ Download Vehicle Loans PDF</button>
-<dialog id="auth"><form id="auth-form"><h2>Sign in to download</h2><p>Sign in with your Clerk account. Only people added to the catalog can sign in.</p><p id="auth-error" role="alert"></p><div class="actions"><button type="button" class="secondary" id="cancel">Cancel</button><button type="submit" id="auth-signin">Sign in</button></div></form></dialog>
+<dialog id="auth"><form id="auth-form"><h2>Download Vehicle Loans PDF</h2><p><label><input id="vehicle-consent" type="checkbox"> I understand that this download will stamp my name, the public network IP, date and time into the output for verification.</label></p><p id="auth-error" role="alert"></p><div class="actions"><button type="button" class="secondary" id="cancel">Cancel</button><button type="submit" id="auth-signin">Download PDF</button></div></form></dialog>
 </body>
 </html>
 
