@@ -1,0 +1,35 @@
+/* The catalog inside NB 360 (Banks → Payout catalog). Loaded last; nb360-bridge.js adds the classes.
+   nb360-embed: always inside NB 360. No logo bar, banner or fixed footer; a small counts line instead.
+   nb360-flow:  wide screens. The page grows to its full height and NB 360's page scrolls (no inner scroll). */
+html.nb360-embed .site-shell,
+html.nb360-embed .hero,
+html.nb360-embed .site-footer{display:none!important}
+html.nb360-embed body{background:#fff!important;padding-bottom:0!important}
+html.nb360-embed main{padding-top:2px!important}
+
+/* Counts line above the filters ("71 institutions · 154 product records · NoBroker catalog"), plus Change log. */
+html.nb360-embed .nb360-counts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:1440px;margin:0 auto 8px;color:#6b6b72;font-size:12px}
+html.nb360-embed .nb360-counts b{color:#121216;font-weight:700}
+html.nb360-embed .nb360-counts .footer-link{margin-left:auto;color:#d80000;font-weight:600;text-decoration:none}
+html.nb360-embed .nb360-counts .footer-link:hover{text-decoration:underline}
+
+/* Filters: a plain bordered panel, flush with NB 360 (no floating card over a banner). */
+html.nb360-embed .catalog-toolbar{margin-top:0!important;box-shadow:none!important;border:1px solid #e6e6e6!important;border-radius:10px!important}
+html.nb360-embed .toolbar-row .top-nav{display:inline-flex!important;flex:0 0 auto;margin:0}
+
+/* Mobile: nothing above the pinned search dock now. */
+html.nb360-embed #m-dock{top:0!important}
+
+/* Wide screens: one page scroll. */
+html.nb360-flow,html.nb360-flow body{height:auto!important;min-height:0!important}
+html.nb360-flow{overflow:hidden!important}
+html.nb360-flow body{overflow:visible!important}
+/* While a pop-up is open the frame covers the window: see-through page, its own scroll. */
+html.nb360-flow.nb360-modal{overflow:auto!important;background:transparent!important}
+html.nb360-modal body{background:transparent!important}
+html.nb360-flow body{display:block!important}
+html.nb360-flow main{display:block!important;height:auto!important;min-height:0!important;overflow:visible!important;padding:2px 0 24px!important}
+html.nb360-flow .catalog-scroll-zone{display:block!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;padding:0!important}
+html.nb360-flow .catalog-toolbar{position:relative!important;top:auto!important}
+/* The Download button follows NB 360's window (nb360-bridge.js sets its top). */
+html.nb360-flow .download-fab{position:absolute!important;bottom:auto!important}
