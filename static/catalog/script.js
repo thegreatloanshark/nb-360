@@ -143,7 +143,7 @@ function loadImageAsset(src){return new Promise((resolve,reject)=>{const img=new
 async function fixedRichPageData(orientation,pageIndex){const key=`${orientation}:${pageIndex}`;if(RICH_PAGE_CACHE.has(key))return RICH_PAGE_CACHE.get(key);if(!RICH_PAGE_IMAGE_PROMISE)RICH_PAGE_IMAGE_PROMISE=loadImageAsset(RICH_PAGE_ATLAS);const img=await RICH_PAGE_IMAGE_PROMISE;const landH=1447,landW=2048,portY=1447,portW=1055,portH=1492;const sx=orientation==='portrait'?pageIndex*portW:pageIndex*landW,sy=orientation==='portrait'?portY:0,sw=orientation==='portrait'?portW:landW,sh=orientation==='portrait'?portH:landH;const canvas=document.createElement('canvas');canvas.width=sw;canvas.height=sh;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,sw,sh);ctx.drawImage(img,sx,sy,sw,sh,0,0,sw,sh);const data=canvas.toDataURL('image/jpeg',0.94);RICH_PAGE_CACHE.set(key,data);return data;}
 function richFont(key,orientation){const base=Number(state.print?.richText?.[key]??RICH_TEXT_DEFAULTS[key]);return base*(orientation==='portrait'?(RICH_PORTRAIT_RATIO[key]||1):1);}
 function richMonthStampOverlay(doc,w,h,orientation){const bw=orientation==='portrait'?42:30,bh=orientation==='portrait'?10:8,x=w-bw-10,y=10;doc.setFillColor(255,255,255);if(doc.setGState)doc.setGState(new doc.GState({opacity:0.86}));doc.roundedRect(x,y,bw,bh,3,3,'F');if(doc.setGState)doc.setGState(new doc.GState({opacity:1}));doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(richFont('month',orientation));doc.text(monthStamp(),x+bw/2,y+bh/2+1.2,{align:'center',maxWidth:bw-4});}
-function richAuditOverlay(doc,audit,w,h,orientation){const bw=orientation==='portrait'?84:95,bh=orientation==='portrait'?16:14,x=10,y=h-bh-8;doc.setFillColor(255,255,255);if(doc.setGState)doc.setGState(new doc.GState({opacity:0.84}));doc.roundedRect(x,y,bw,bh,3,3,'F');if(doc.setGState)doc.setGState(new doc.GState({opacity:1}));doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(richFont('auditTitle',orientation));doc.text('Download audit',x+4,y+4.8,{maxWidth:bw-8});doc.setFont('helvetica','normal');doc.setFontSize(richFont('auditBody',orientation));doc.text(`Public IP: ${audit.ip}`,x+4,y+8.5,{maxWidth:bw-8});doc.text(`${audit.date}  ${audit.time}  •  ${audit.tz}`,x+4,y+12.2,{maxWidth:bw-8});}
+function richAuditOverlay(doc,audit,w,h,orientation){const bw=orientation==='portrait'?84:95,bh=orientation==='portrait'?16:14,x=10,y=h-bh-8;doc.setFillColor(255,255,255);if(doc.setGState)doc.setGState(new doc.GState({opacity:0.84}));doc.roundedRect(x,y,bw,bh,3,3,'F');if(doc.setGState)doc.setGState(new doc.GState({opacity:1}));doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(richFont('auditTitle',orientation));doc.text('Download audit',x+4,y+4.8,{maxWidth:bw-8});doc.setFont('helvetica','normal');doc.setFontSize(richFont('auditBody',orientation));doc.text(`${audit.name?audit.name+' · ':''}IP: ${audit.ip}`,x+4,y+8.5,{maxWidth:bw-8});doc.text(`${audit.date}  ${audit.time}  •  ${audit.tz}`,x+4,y+12.2,{maxWidth:bw-8});}
 
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -162,7 +162,7 @@ function upcomingLabel(){return 'Upcoming Banks';}
 function initials(name){return String(name||'').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();}
 function currentTier(){if(state.view==='raw')return 'RAW'; if(state.view==='t2')return 'T2'; if(state.view==='city')return /^Vijaywada$/i.test(state.city)?'T2':'T1'; return state.view==='t1'?'T1':'';}
 function currentCap(){return currentTier()==='T2'?85:90;}
-function canDownload(){return !!(window.NB360Catalog&&NB360Catalog.superAdmin);} // NB 360: super admins only
+function canDownload(){return !!(window.NB360Catalog&&NB360Catalog.canDownload);} // NB 360: everyone signed in, after the IP consent
 function apiHeaders(){return {};}
 function localProviderFlag(rec){const t=[rec.institutionName,rec.code,rec.variant,rec.conditions].join(' ').toLowerCase().replace(/\s+/g,'');return t.includes('finwizz')?'FinWizz':'';}
 function localFloor(n){let x=Math.floor((n+1e-10)*100)/100;if(Math.floor((x+1e-10)*100)%10===1)x=Math.floor((x-.01+1e-10)*100)/100;return x;}
@@ -640,7 +640,7 @@ function readPdfFactor(){
  return valid?value:null;
 }
 function refreshForFactor(){const value=readPdfFactor();if(value!==null)state.pdfFactor=value;updateDownloadButton();}
-async function getNetworkStamp(){const timestamp=new Date().toISOString();try{const r=await fetch('./api/stamp',{method:'POST',cache:'no-store'});if(r.ok){const j=await r.json();if(j?.ip)return {ip:j.ip,timestamp:j.timestamp||timestamp};}}catch(e){}for(const url of ['https://api.ipify.org?format=json','https://api64.ipify.org?format=json']){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),3000);try{const r=await fetch(url,{cache:'no-store',signal:controller.signal});if(!r.ok)continue;const j=await r.json();if(j?.ip)return {ip:j.ip,timestamp};}catch(e){}finally{clearTimeout(timer);}}return {ip:'Unavailable',timestamp};}
+async function getNetworkStamp(catalog){const timestamp=new Date().toISOString();try{const r=await fetch('./api/stamp',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({catalog:catalog||'main'})});if(r.ok){const j=await r.json();if(j?.ip)return {ip:j.ip,name:j.name||'',timestamp:j.timestamp||timestamp};}}catch(e){}for(const url of ['https://api.ipify.org?format=json','https://api64.ipify.org?format=json']){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),3000);try{const r=await fetch(url,{cache:'no-store',signal:controller.signal});if(!r.ok)continue;const j=await r.json();if(j?.ip)return {ip:j.ip,timestamp};}catch(e){}finally{clearTimeout(timer);}}return {ip:'Unavailable',timestamp};}
 function monthStamp(){return new Intl.DateTimeFormat('en-US',{month:'short',year:'2-digit'}).format(new Date()).replace(' ','-')}
 function fileBase(){return `Master Catalog ${monthStamp().replace(/[^a-z0-9]/gi,'').toUpperCase()}`}
 async function lazyScript(src,globalName){if(globalName&&window[globalName])return window[globalName];return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=()=>resolve(globalName?window[globalName]:true);s.onerror=reject;document.head.appendChild(s)})}
@@ -672,7 +672,7 @@ async function logoForInstitution(name){
 }
 
 function wrap(doc,text,width,fontSize){doc.setFontSize(fontSize);return doc.splitTextToSize(String(text||''),width)}
-function auditText(stamp){const dt=new Date(stamp.timestamp||Date.now());return {ip:stamp.ip||'Unavailable',date:dt.toLocaleDateString(),time:dt.toLocaleTimeString(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'Local'};}
+function auditText(stamp){const dt=new Date(stamp.timestamp||Date.now());return {name:stamp.name||'',ip:stamp.ip||'Unavailable',date:dt.toLocaleDateString(),time:dt.toLocaleTimeString(),tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'Local'};}
 
 const COMPACT_HEADERS=['Logo','bank','code','type','Product Type','Payout %','payout dates','conditions','City'];
 const COMPACT_GROUPS=[['Public|Spot','PSU Banks SPOT'],['Public|MIS','PSU Banks MIS'],['Private|Spot','Private Banks SPOT'],['Private|MIS','Private Banks MIS'],['NBFC|Spot','NBFC SPOT'],['NBFC|MIS','NBFC MIS']];
@@ -735,7 +735,7 @@ async function generateRevampedPdf(recs,stamp,payoutFactor=90,{source='main'}={}
   const pageLabel=`Page ${page}`;doc.text(pageLabel,margin,207);
   const ctaX=margin+doc.getTextWidth(pageLabel)+4,cta='Visit the catalog: nb360.nbloans.workers.dev';
   doc.setTextColor(216,0,0);doc.textWithLink(cta,ctaX,207,{url:'https://nb360.nbloans.workers.dev/#banks'});
-  doc.setTextColor(0);doc.setFontSize(5);const audit=auditText(stamp);doc.text(`${audit.date} ${audit.time} | IP: ${audit.ip}`,259,207,{align:'right'});
+  doc.setTextColor(0);doc.setFontSize(5);const audit=auditText(stamp);doc.text(`${audit.name?audit.name+' | ':''}${audit.date} ${audit.time} | IP: ${audit.ip}`,259,207,{align:'right'});
  }
  const groups=fin?[['MIS','FinWizz MIS'],['Spot','FinWizz SPOT']]:COMPACT_GROUPS;
  for(const [key,title] of groups){
@@ -804,7 +804,7 @@ async function finalDownload(){
   if(!fin){await loadCatalogSource(true);await loadCatalog(state.view,state.factor);}
   const recs=recordsForPdfDownload().map(r=>({...r}));
   if(!recs.length)throw new Error('No selected printable products remain in the latest catalog.');
-  const stamp=await getNetworkStamp();const doc=await generateRevampedPdf(recs,stamp,payoutFactor,{source:fin?'finwizz':'main'});
+  const stamp=await getNetworkStamp(fin?'finwizz':'main');const doc=await generateRevampedPdf(recs,stamp,payoutFactor,{source:fin?'finwizz':'main'});
   doc.save(CatalogAssets.filename(fin?'finwizz':'main'));if(!fin)markCatalogDownloaded();closeOverlay('download-overlay');
  }catch(e){console.error('Download failed',e);alert(`Download failed: ${e?.message||e}`);}
  finally{pdfDownloadBusy=false;updateDownloadButton();}

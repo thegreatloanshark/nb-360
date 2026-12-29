@@ -7,14 +7,15 @@
  *   GET  /catalog/finwizz-data.json    the FinWizz / 3rd party catalog          (same)
  *   GET  /catalog/vehicle-data.json    the CarDekho vehicle loans catalog       (same)
  *   GET  /catalog/vehicle-pdf-terms.json                                        (same)
- *   POST /catalog/api/download-auth    may this person download PDFs?           (super admins only)
+ *   POST /catalog/api/download-auth    may this person download PDFs? Yes, for everyone who can browse; canViewChanges for super admins
  *   POST /catalog/api/catalog-changes  change summary, full log, log PDF, verify (super admins only)
  *   GET  /catalog/api/me               the signed-in person's name and whether they may download
- *   POST /catalog/api/stamp            the caller's IP and the server time, printed on downloaded PDFs (super admins only)
+ *   POST /catalog/api/stamp            name, IP and server time printed on a downloaded PDF; logged in NB 360's audit log
  *
- * Downloads and the change log are for super admins only (decided 28 Dec 2026); everyone else can browse.
+ * Everyone who can browse may download, after agreeing to the IP stamp (29 Dec 2026). The change log stays for super admins.
  */
 import { type Env, requireTicketUser } from "../api";
+import { audit } from "../settings";
 import { type CatalogEnv, supabaseGet, supabaseSettings } from "./supabase";
 import { EXCLUDED, changeLog, changeLogPdf, changeSummary, verifyReport } from "./changes";
 import finwizz from "./data/finwizz-data.json";
@@ -135,15 +136,25 @@ export async function catalogApi(req: Request, env: Env & CatalogEnv, email: str
   }
   if (Object.hasOwn(DATA, path)) return req.method === "GET" ? json(DATA[path]) : json({ error: "Not found." }, 404);
   const name = path.slice("/catalog/api/".length);
-  if (name === "me") return json({ name: me.name, superAdmin: !!me.super_admin });
+  if (name === "me") return json({ name: me.name, superAdmin: !!me.super_admin, canDownload: true });
   if (name === "catalog") return req.method === "GET" || req.method === "POST" ? readCatalog(r) : json({ error: "Not found." }, 404);
   if (req.method !== "POST") return json({ error: "Not found." }, 404);
   const superAdmin = !!me.super_admin;
-  if (name === "download-auth") {
-    return superAdmin ? json({ ok: true, canViewChanges: true }) : json({ error: "Only a super admin can download the catalog." }, 401);
+  if (name === "download-auth") return json({ ok: true, canViewChanges: superAdmin });
+  if (name === "stamp") {
+    // Printed on the PDF next to the IP, and kept in NB 360's audit log. The page asks for it only after the IP consent box is ticked.
+    let body: Record<string, unknown> = {};
+    try {
+      body = ((await req.json()) ?? {}) as Record<string, unknown>;
+    } catch {
+      /* an empty body is fine */
+    }
+    const ip = req.headers.get("cf-connecting-ip") || "Unavailable";
+    const what = ({ main: "NoBroker catalog", finwizz: "3rd party catalog", vehicle: "Vehicle loans catalog" } as Record<string, string>)[String(body.catalog)] || "Payout catalog";
+    await audit(env, { actor: me, action: "catalog.download", target: what, note: `PDF downloaded from IP ${ip}` }).catch((e) => console.error("catalog download audit", e));
+    return json({ name: me.name, ip, timestamp: new Date().toISOString() });
   }
-  if (!superAdmin) return json({ error: "Only a super admin can open the change log or download the catalog." }, 403);
+  if (!superAdmin) return json({ error: "Only a super admin can open the change log." }, 403);
   if (name === "catalog-changes") return changes(r);
-  if (name === "stamp") return json({ ip: req.headers.get("cf-connecting-ip") || "Unavailable", timestamp: new Date().toISOString() });
   return json({ error: "Not found." }, 404);
 }
