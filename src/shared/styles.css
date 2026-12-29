@@ -298,3 +298,13 @@ label.inline select { width: auto; }
 .rules-tbl td { font-size: 13px; }
 details.card > summary { cursor: pointer; }
 details.card[open] > summary { margin-bottom: 10px; }
+
+/* VH360 Creatives: shared creatives and social posts */
+.cr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.cr-item h3 { margin: 0; font-size: 15px; }
+.cr-thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #f2f2f2; }
+.cr-caption { max-height: 7.5em; overflow: hidden; }
+.cr-new { margin-left: 6px; }
+.cat-head .btn.small { margin-left: auto; }
+/* Branding: catalog changes waiting for the Brand lead */
+.flag-change { white-space: pre-wrap; font-size: 13px; }

@@ -9,7 +9,7 @@ const q = (v: unknown) => (v === null || v === undefined ? "NULL" : typeof v ===
 const out: string[] = [];
 const ins = (table: string, row: Record<string, unknown>) => out.push(`INSERT INTO ${table} (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).map(q).join(", ")});`);
 
-out.push("DELETE FROM branding_events;", "DELETE FROM branding_codes;", "DELETE FROM branding_outbox;", "DELETE FROM branding_requests;", "DELETE FROM finance_emails;", "DELETE FROM payout_rows;", "DELETE FROM notifications;", "DELETE FROM attachments;", "DELETE FROM ticket_messages;", "DELETE FROM register_log;", "DELETE FROM bank_page_versions;", "DELETE FROM bank_pages;", "DELETE FROM catalog_products;", "DELETE FROM collections_tracker;", "DELETE FROM holds;", "DELETE FROM missing_mis;", "UPDATE tickets SET parent_id = NULL;", "DELETE FROM tickets;", "DELETE FROM incidents;", "DELETE FROM vhs;", "DELETE FROM people WHERE id <> 'p_dsa';");
+out.push("DELETE FROM branding_flags;", "DELETE FROM branding_library;", "DELETE FROM catalog_bank_state;", "DELETE FROM branding_events;", "DELETE FROM branding_codes;", "DELETE FROM branding_outbox;", "DELETE FROM branding_requests;", "DELETE FROM finance_emails;", "DELETE FROM payout_rows;", "DELETE FROM notifications;", "DELETE FROM attachments;", "DELETE FROM ticket_messages;", "DELETE FROM register_log;", "DELETE FROM bank_page_versions;", "DELETE FROM bank_pages;", "DELETE FROM catalog_products;", "DELETE FROM collections_tracker;", "DELETE FROM holds;", "DELETE FROM missing_mis;", "UPDATE tickets SET parent_id = NULL;", "DELETE FROM tickets;", "DELETE FROM incidents;", "DELETE FROM vhs;", "DELETE FROM people WHERE id <> 'p_dsa';");
 
 // Location (Team table, column D). Farhan (City Ops) covers Pune and Mumbai, so he sees only those tickets.
 const DEMO_PLACES: Record<string, string[]> = {
@@ -327,7 +327,7 @@ const brand = (id: string, n: number, r: Record<string, unknown>, events: [numbe
 };
 brand("br1", 1, {
   raised_kind: "staff", raised_by: "p_arjun", raiser_name: "Arjun Rao", raiser_email: "arjun.rao@demo.nb360", raiser_team: "crm",
-  title: "HDFC home loan rate card for DSAs", type: "poster", style: "infographic", audience: "all_vhs",
+  title: "HDFC home loan rate card for DSAs", type: "poster", style: "infographic", audience: "all_vhs", catalog_bank: "HDFC Bank",
   brief: "One-page rate card for HDFC home loans from 1 Dec: payout up to ₹75 lakh is 0.55%, above is 0.45%. NoBroker Loans logo, HDFC logo, contact line for the CRM desk.",
   purpose: "WhatsApp to all VHs and their DSAs.", createve_as: "arjun.rao@demo.nb360", createve_code: "CVE-DEMO-1",
   stage: "delivered", stage_label: "Delivered", deadline: now - 1 * D, delivered: JSON.stringify([{ version: 1, driveLink: "https://drive.google.com/file/d/demo-rate-card/view" }]),
@@ -353,6 +353,22 @@ brand("br3", 3, {
   closed_at: now - 6 * D, created_at: now - 10 * D, updated_at: now - 6 * D,
 }, [[10 * D, "Sent to Branding", null, "Suresh Yadav (DSA)"], [7 * D, "Delivered", null, "Branding"], [6 * D, "Accepted and rated", "Speed 4/5, quality 5/5.", "Suresh Yadav (DSA)"]]);
 ins("branding_codes", { code: "CVE-DEMO-3", request_id: "br3", round: 0 });
+// A DSA's request waiting for their VH (Meera) to send it on to Branding.
+brand("br4", 4, {
+  raised_kind: "dsa", ref: "DSAC000004-DEMO4P", raiser_name: "Suresh Yadav", vh_code: "DSA00900001",
+  dsa_name: "Suresh Yadav", dsa_code: "NBST400101", dsa_mobile: "9811100101", dsa_email: "suresh.yadav@example.com", dsa_city: "Pune",
+  title: "Axis Bank: LAP poster for shop owners", type: "poster", style: "info_heavy", audience: "one_vh", catalog_bank: "Axis Bank",
+  brief: "A4 poster for shop owners: loan against your shop or home, from Axis Bank. Suresh's name and number at the bottom.",
+  purpose: "Printed for the Hadapsar market.", stage: "vh_review", stage_label: "Waiting for the VH", created_at: now - 3 * H, updated_at: now - 3 * H,
+}, [[3 * H, "Raised", null, "Suresh Yadav (DSA)"]]);
+// The catalog changed HDFC Bank's home loan payout after br1 was delivered: flagged to the Brand lead.
+ins("branding_flags", { id: "fl1", request_id: "br1", bank: "HDFC Bank", change: "Home Loan: payout 0.55% → 0.50%", at: now - 2 * H });
+ins("branding_events", { id: "br1_e9", request_id: "br1", at: now - 2 * H, label: "The NB Catalog changed HDFC Bank: flagged to the Brand lead", note: "Home Loan: payout 0.55% → 0.50%", by_label: "NB 360" });
+// VH360's Creatives: shared with all VHs in CreateVE, and published Socials posts (made-up links).
+ins("branding_library", { id: "cve:CVE-DEMO-9", kind: "creative", title: "Festive season: home loans from 8 banks", detail: "Poster", links: JSON.stringify([{ label: "Version 2", url: "https://drive.google.com/file/d/demo-festive/view" }]), at: now - 1 * D });
+ins("branding_library", { id: "cve:CVE-DEMO-8", kind: "creative", title: "How a balance transfer lowers your EMI", detail: "Video", links: JSON.stringify([{ label: "Version 1", url: "https://drive.google.com/file/d/demo-bt-video/view" }]), at: now - 6 * D });
+ins("branding_library", { id: "post:demo1", kind: "post", title: "Partner spotlight: Pune DSAs", detail: "LinkedIn", caption: "Meet the loan partners who closed 40 home loans this quarter.", links: JSON.stringify([{ label: "Open on LinkedIn", url: "https://www.linkedin.com/" }]), at: now - 2 * D });
+out.push(`UPDATE sync_state SET value = ${now - 1_800_000} WHERE key = 'branding_library';`);
 
 // Payouts tab and finance emails: two drafts waiting for Payouts, one sent.
 const pm = mon(1);

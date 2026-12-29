@@ -6,7 +6,23 @@
 import { useEffect, useState } from "react";
 import { api, useMutation, useQuery, type ResultOf } from "./data";
 import { Empty, Pill, errText, fmtTime } from "../shared/ui";
-import { BrandingForm, BrandingRows, BrandingStatus } from "../shared/branding";
+import { BrandingForm, BrandingRows, BrandingStatus, type BrandingPrefill } from "../shared/branding";
+
+/** "Request a creative" in Bank rules leaves the lender here for the new-request form to start with. */
+export const PREFILL_KEY = "nb360.brandingPrefill";
+export function requestCreative(p: BrandingPrefill) {
+  sessionStorage.setItem(PREFILL_KEY, JSON.stringify(p));
+  go("#branding:new");
+}
+function takePrefill(): BrandingPrefill | undefined {
+  const raw = sessionStorage.getItem(PREFILL_KEY);
+  sessionStorage.removeItem(PREFILL_KEY);
+  try {
+    return raw ? (JSON.parse(raw) as BrandingPrefill) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const go = (hash: string) => {
   location.hash = hash;
@@ -27,6 +43,7 @@ function useHashPart(page: string) {
 export function BrandingScreen() {
   const part = useHashPart("branding");
   if (part === "new") return <NewRequest />;
+  if (part === "flags") return <CatalogFlags />;
   if (part) return <RequestPage id={part} />;
   return <RequestList />;
 }
@@ -56,10 +73,26 @@ function RequestList() {
               : "Ask Branding for a poster, deck, video or other creative. Branding works on it in CreateVE; you follow it here."}
           </p>
         </div>
-        <button className="btn primary" onClick={() => go("#branding:new")}>
-          New request
-        </button>
+        <div className="actions">
+          {opts.seesAll && (
+            <button className="btn" onClick={() => go("#branding:flags")}>
+              Catalog changes{s?.flags ? ` (${s.flags})` : ""}
+            </button>
+          )}
+          <button className="btn primary" onClick={() => go("#branding:new")}>
+            New request
+          </button>
+        </div>
       </div>
+      {opts.seesAll && !!s?.flags && (
+        <div className="note">
+          The NB Catalog changed a lender that {s.flags === 1 ? "a delivered creative is" : `${s.flags} delivered creatives are`} about.{" "}
+          <button className="linkish" onClick={() => go("#branding:flags")}>
+            Check {s.flags === 1 ? "it" : "them"}
+          </button>
+          : refresh, withdraw, or mark it still right.
+        </div>
+      )}
       {!opts.connected && <div className="note">The link to CreateVE isn't switched on yet. Requests are kept and go to Branding as soon as it is.</div>}
       {s && (
         <div className="br-stats">
@@ -117,6 +150,7 @@ function RequestList() {
 function NewRequest() {
   const opts = useQuery(api.branding.options);
   const create = useMutation(api.branding.create);
+  const [prefill] = useState(takePrefill);
   if (!opts) return <p className="muted">Loading…</p>;
   return (
     <section className="stack form-narrow">
@@ -124,8 +158,98 @@ function NewRequest() {
         ← Branding requests
       </button>
       <h1>New Branding request</h1>
-      <BrandingForm options={opts} onSubmit={async (f) => go(`#branding:${(await create(f)).id}`)} />
+      <BrandingForm options={opts} prefill={prefill} onSubmit={async (f) => go(`#branding:${(await create(f)).id}`)} />
     </section>
+  );
+}
+
+/** Delivered creatives whose lender changed in the NB Catalog since: the Brand lead refreshes, withdraws or keeps each. */
+function CatalogFlags() {
+  const [view, setView] = useState<"open" | "handled">("open");
+  const list = useQuery(api.branding.flags, { view });
+  const handle = useMutation(api.branding.handleFlag);
+  return (
+    <section className="stack">
+      <button className="btn ghost back" onClick={() => go("#branding")}>
+        ← Branding requests
+      </button>
+      <div>
+        <h1>Catalog changes</h1>
+        <p className="muted">
+          When the NB Catalog changes a lender's payout or conditions, every delivered creative about that lender shows here. Refresh it (raise a new request for it),
+          tell people to stop using it, or mark it still right.
+        </p>
+      </div>
+      <div className="pills" role="tablist">
+        {(["open", "handled"] as const).map((v) => (
+          <button key={v} role="tab" aria-selected={view === v} className={view === v ? "tab on" : "tab"} onClick={() => setView(v)}>
+            {v === "open" ? "To check" : "Handled"}
+          </button>
+        ))}
+      </div>
+      {!list ? (
+        <p className="muted">Loading…</p>
+      ) : !list.rows.length ? (
+        <Empty>{view === "open" ? "Nothing to check: no lender has changed since its creatives were delivered." : "Nothing handled yet."}</Empty>
+      ) : (
+        list.rows.map((f) => <FlagCard key={f.id} f={f} canHandle={list.brandLead && view === "open"} onHandle={(note) => handle({ id: f.id, note })} />)
+      )}
+    </section>
+  );
+}
+
+type Flag = ResultOf<"branding.flags">["rows"][number];
+function FlagCard({ f, canHandle, onHandle }: { f: Flag; canHandle: boolean; onHandle: (note: string) => Promise<unknown> }) {
+  const [note, setNote] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const done = (n: string) => {
+    setBusy(true);
+    setErr("");
+    onHandle(n)
+      .catch((e) => setErr(errText(e)))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div className="card stack-sm">
+      <div className="card-head">
+        <div>
+          <div className="mono small muted">{f.no}</div>
+          <button className="linkish" onClick={() => go(`#branding:${f.requestId}`)}>
+            <b>{f.title}</b>
+          </button>
+          <div className="muted small">
+            {f.typeLabel} · for {f.audienceLabel} · delivered {f.deliveredAt ? fmtTime(f.deliveredAt) : "—"}
+          </div>
+        </div>
+        <Pill tone={f.handledAt ? "plain" : "bad"}>{f.bank}</Pill>
+      </div>
+      <div className="small muted">What changed in the catalog, {fmtTime(f.at)}:</div>
+      <div className="flag-change">{f.change}</div>
+      {f.handledAt ? (
+        <div className="note small">
+          Handled by {f.handledBy} {fmtTime(f.handledAt)}: {f.handledNote}
+        </div>
+      ) : canHandle ? (
+        <>
+          <label>
+            What you did <span className="muted small">(kept with the request)</span>
+            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="e.g. Raised NBBR000123 to refresh it" />
+          </label>
+          {err && <div className="alert">{err}</div>}
+          <div className="actions start">
+            <button className="btn" disabled={busy} onClick={() => done(note.trim() || "Still right: no change needed.")}>
+              {note.trim() ? "Mark handled" : "Still right"}
+            </button>
+            <button className="btn ghost" disabled={busy} onClick={() => done(note.trim() || "Withdrawn: people told to stop using it.")}>
+              Withdrawn
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className="muted small">The Brand lead handles these.</p>
+      )}
+    </div>
   );
 }
 

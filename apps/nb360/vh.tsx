@@ -12,7 +12,7 @@ import { INDIA_CITIES } from "../../src/shared/indiaCities";
 import { CloseForm, ReopenForm, DsaCode, Pnr } from "./dsaParts";
 import type { vhHandlers } from "../../worker/dsa";
 import type { vhBrandingHandlers } from "../../worker/branding";
-import { BrandingForm, BrandingRows, BrandingStatus, type BrandingOptions } from "../../src/shared/branding";
+import { BrandingForm, BrandingRows, BrandingStatus, prefillFromCatalog, type BrandingOptions, type BrandingPrefill } from "../../src/shared/branding";
 import { DEMO, demoVh, withDemoBar } from "../../src/shared/demo";
 import { Catalog, type CatalogData } from "../../src/shared/Catalog";
 
@@ -96,7 +96,7 @@ function SignOut() {
 
 // ---------- The desk ----------
 
-type Tab = "queries" | "raise" | "link" | "banks" | "branding";
+type Tab = "queries" | "raise" | "link" | "banks" | "branding" | "creatives";
 const refFromHash = () => (/^#(DSAT\d{6}-[A-Z0-9]{6})$/i.exec(location.hash)?.[1] ?? "").toUpperCase();
 
 function App() {
@@ -104,6 +104,8 @@ function App() {
   const [err, setErr] = useState("");
   const [tab, setTab] = useState<Tab>("queries");
   const [ref, setRef] = useState(refFromHash());
+  // "Request a creative" on a lender in Banks & payouts opens the Branding form with it filled in.
+  const [prefill, setPrefill] = useState<BrandingPrefill | null>(null);
   const reload = () => call("vh.me").then(setMe, (e) => setErr((e as Error).message));
   useEffect(() => {
     void reload();
@@ -157,7 +159,8 @@ function App() {
             ["queries", "Your DSAs' queries"],
             ["raise", "Raise for a DSA"],
             ["link", "Your DSA help link"],
-            ["branding", "Creative requests"],
+            ["branding", `Creative requests${me.branding.waiting ? ` (${me.branding.waiting} to send on)` : ""}`],
+            ["creatives", `Creatives${me.branding.newCreatives ? ` (${me.branding.newCreatives} new)` : ""}`],
             ["banks", "Banks & payouts"],
           ] as const
         ).map(([id, label]) => (
@@ -168,6 +171,7 @@ function App() {
             className={tab === id ? "tab on" : "tab"}
             onClick={() => {
               setTab(id);
+              setPrefill(null);
               if (id !== "queries" && ref) history.replaceState(null, "", location.pathname + location.search);
               if (id !== "queries") setRef("");
             }}
@@ -193,21 +197,27 @@ function App() {
         ))}
       {tab === "raise" && <Raise me={me} onOpen={open} onRaised={() => void reload()} />}
       {tab === "link" && <HelpLink me={me} />}
-      {tab === "banks" && <Banks me={me} />}
-      {tab === "branding" && <VhBranding />}
+      {tab === "banks" && <Banks me={me} onRequest={(p) => (setPrefill(p), setTab("branding"))} />}
+      {tab === "branding" && <VhBranding key={prefill ? "prefill" : "plain"} prefill={prefill} onChanged={() => void reload()} />}
+      {tab === "creatives" && <Creatives onSeen={() => void reload()} />}
     </div>
   );
 }
 
 /** Creative requests to Branding: the VH's own, and their DSAs' (raised on the help link), which the VH follows. */
-function VhBranding() {
-  const [mode, setMode] = useState<"list" | "new" | string>("list");
-  const [view, setView] = useState<"open" | "closed" | "all">("open");
+function VhBranding({ prefill, onChanged }: { prefill: BrandingPrefill | null; onChanged: () => void }) {
+  const [mode, setMode] = useState<"list" | "new" | string>(prefill ? "new" : "list");
+  const [view, setView] = useState<"waiting" | "open" | "closed" | "all">("open");
   const [rows, setRows] = useState<Res<"vh.brandingList">["rows"] | null>(null);
+  const [waiting, setWaiting] = useState(0);
   const [opts, setOpts] = useState<BrandingOptions | null>(null);
   const [one, setOne] = useState<Res<"vh.brandingGet"> | null>(null);
   const [err, setErr] = useState("");
-  const loadList = () => call("vh.brandingList", { view }).then((r) => setRows(r.rows), (e) => setErr((e as Error).message));
+  const loadList = () =>
+    call("vh.brandingList", { view }).then(
+      (r) => (setRows(r.rows), setWaiting(r.waiting)),
+      (e) => setErr((e as Error).message),
+    );
   const loadOne = (id: string) => call("vh.brandingGet", { id }).then(setOne, (e) => setErr((e as Error).message));
   useEffect(() => {
     void call("vh.brandingOptions").then(setOpts, (e) => setErr((e as Error).message));
@@ -217,7 +227,7 @@ function VhBranding() {
     if (mode === "list") void loadList();
     else if (mode !== "new") void loadOne(mode);
   }, [mode, view]);
-  const after = (p: Promise<unknown>) => p.then(() => loadOne(mode));
+  const after = (p: Promise<unknown>) => p.then(() => (onChanged(), loadOne(mode)));
 
   if (err) return <div className="alert">{err}</div>;
   if (mode === "new") {
@@ -229,7 +239,7 @@ function VhBranding() {
         </button>
         <h2>Ask Branding for a creative</h2>
         <p className="muted">Branding sets the deadline once they've seen it. You'll see every step here.</p>
-        <BrandingForm options={opts} onSubmit={async (f) => setMode((await call("vh.brandingCreate", f)).id)} />
+        <BrandingForm options={opts} prefill={prefill ?? undefined} onSubmit={async (f) => setMode((await call("vh.brandingCreate", f)).id)} />
       </div>
     );
   }
@@ -252,6 +262,14 @@ function VhBranding() {
               : undefined
           }
           notMine="Your DSA accepts it or asks for changes from their status page, with their reference number."
+          vhDecide={
+            one.request.raisedKind === "dsa"
+              ? {
+                  sendOn: (note) => after(call("vh.brandingSendOn", { id: mode, note })),
+                  decline: (note) => after(call("vh.brandingDecline", { id: mode, note })),
+                }
+              : undefined
+          }
         />
       </div>
     );
@@ -260,26 +278,102 @@ function VhBranding() {
     <div className="stack">
       <div className="card-head">
         <p className="muted" style={{ margin: 0 }}>
-          Posters, decks, videos and more from Branding. Your DSAs can ask too, on your help link; you see theirs here.
+          Posters, decks, videos and more from Branding. Your DSAs can ask too, on your help link: their requests wait here for you to send on to Branding.
         </p>
         <button className="btn primary" onClick={() => setMode("new")}>
           New request
         </button>
       </div>
       <div className="pills" role="tablist">
-        {(["open", "closed", "all"] as const).map((v) => (
+        {(["waiting", "open", "closed", "all"] as const).map((v) => (
           <button key={v} role="tab" aria-selected={view === v} className={view === v ? "tab on" : "tab"} onClick={() => setView(v)}>
-            {v === "open" ? "Open" : v === "closed" ? "Closed" : "All"}
+            {v === "waiting" ? `To send on${waiting ? ` (${waiting})` : ""}` : v === "open" ? "Open" : v === "closed" ? "Closed" : "All"}
           </button>
         ))}
       </div>
-      {!rows ? <p className="muted">Loading…</p> : <BrandingRows rows={rows} onOpen={setMode} showRaiser />}
+      {!rows ? <p className="muted">Loading…</p> : <BrandingRows rows={rows} onOpen={setMode} showRaiser vhSide />}
+    </div>
+  );
+}
+
+/** Creatives: what Branding shared with all VHs and published Socials posts (from CreateVE), then this VH's and their DSAs' own. */
+function Creatives({ onSeen }: { onSeen: () => void }) {
+  const [d, setD] = useState<Res<"vh.creatives"> | null>(null);
+  const [err, setErr] = useState("");
+  const [kind, setKind] = useState<"" | "creative" | "post">("");
+  useEffect(() => {
+    call("vh.creatives").then((r) => (setD(r), onSeen()), (e) => setErr((e as Error).message));
+  }, []);
+  if (err) return <div className="alert">{err}</div>;
+  if (!d) return <p className="muted">Loading…</p>;
+  const shared = d.shared.filter((x) => !kind || x.kind === kind);
+  return (
+    <div className="stack">
+      <p className="muted">
+        Posters, decks and videos Branding has shared with every VH, and NoBroker Loans' published posts to reshare. Use them with your DSAs as they are.
+      </p>
+      <div className="pills" role="tablist">
+        {(
+          [
+            ["", "Everything"],
+            ["creative", "Creatives"],
+            ["post", "Social posts"],
+          ] as const
+        ).map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "tab on" : "tab"} onClick={() => setKind(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {!shared.length && <p className="muted">Nothing shared yet.</p>}
+      <div className="cr-grid">
+        {shared.map((x) => (
+          <div key={x.id} className="card stack-sm cr-item">
+            {x.thumb && <img src={x.thumb} alt="" className="cr-thumb" loading="lazy" referrerPolicy="no-referrer" />}
+            <div className="small muted">
+              {x.detail} · {fmtTime(x.at)}
+              {x.isNew && <span className="pill wait cr-new">New</span>}
+            </div>
+            <h3>{x.title}</h3>
+            {x.caption && <p className="small pre cr-caption">{x.caption}</p>}
+            <div className="br-links small">
+              {x.links.map((l) => (
+                <a key={l.url} href={l.url} target="_blank" rel="noreferrer noopener">
+                  {l.label}
+                </a>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      {d.own.length > 0 && (
+        <>
+          <h2>Made for you and your DSAs</h2>
+          <div className="cr-grid">
+            {d.own.map((x) => (
+              <div key={x.id} className="card stack-sm cr-item">
+                <div className="small muted">
+                  <span className="mono">{x.no}</span> · {x.typeLabel} · {x.by} · delivered {fmtTime(x.at)}
+                </div>
+                <h3>{x.title}</h3>
+                <div className="br-links small">
+                  {x.links.map((l) => (
+                    <a key={l.url} href={l.url} target="_blank" rel="noreferrer noopener">
+                      {l.label}: open in Google Drive
+                    </a>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
 /** The bank catalog (payout conditions per bank and product), then Banking Alliance's short notes per bank. */
-function Banks({ me }: { me: Me }) {
+function Banks({ me, onRequest }: { me: Me; onRequest: (p: BrandingPrefill) => void }) {
   const [cat, setCat] = useState<CatalogData | null>(null);
   const [err, setErr] = useState("");
   useEffect(() => {
@@ -290,7 +384,13 @@ function Banks({ me }: { me: Me }) {
   return (
     <div className="stack">
       {err && <div className="alert">{err}</div>}
-      {!cat && !err ? <p className="muted">Loading…</p> : cat && <Catalog data={cat} intro="Payout conditions for every bank and product, from the NB Catalog. Your DSAs see the same on your help link." />}
+      {!cat && !err ? <p className="muted">Loading…</p> : cat && (
+          <Catalog
+            data={cat}
+            intro="Payout conditions for every bank and product, from the NB Catalog. Your DSAs see the same on your help link. Need a poster or deck for one? Use Request a creative."
+            onRequest={(bank, p) => onRequest(prefillFromCatalog(bank, p))}
+          />
+        )}
       {me.banks.length > 0 && <h2>Notes from Banking Alliance</h2>}
       {me.banks.length > 3 && <input className="search" value={q} placeholder="Search notes" onChange={(e) => setQ(e.target.value)} aria-label="Search notes" />}
       {shown.map((b) => (

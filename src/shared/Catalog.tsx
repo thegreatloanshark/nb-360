@@ -15,7 +15,7 @@ export type CatalogData = { banks: { bank: string; kind: string; products: Produ
 const GROUPS: Record<string, string> = { HL: "Home loan", LAP: "LAP", BL: "Business loan", PL: "Personal loan", OTHER: "Other" };
 const KINDS = ["Public", "Private", "NBFC"];
 
-export function Catalog({ data, intro }: { data: CatalogData; intro?: string }) {
+export function Catalog({ data, intro, onRequest }: { data: CatalogData; intro?: string; onRequest?: (bank: string, p: Product) => void }) {
   const [q, setQ] = useState("");
   const [group, setGroup] = useState("");
   const [kind, setKind] = useState("");
@@ -85,6 +85,11 @@ export function Catalog({ data, intro }: { data: CatalogData; intro?: string }) 
                     {p.payout || "—"}
                     {p.grossNet && <span className="muted small"> {p.grossNet.toLowerCase()}</span>}
                   </span>
+                  {onRequest && (
+                    <button type="button" className="btn small" onClick={() => onRequest(b.bank, p)}>
+                      Request a creative
+                    </button>
+                  )}
                 </div>
                 <dl className="cat-facts">
                   {p.code && <Fact k="Code" v={p.code} mono />}

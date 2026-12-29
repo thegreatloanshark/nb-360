@@ -8,7 +8,29 @@ import type { BrandingOptions, BrandingSummary, BrandingView } from "../../worke
 import { Pill, fmtTime } from "./ui";
 
 export type { BrandingOptions, BrandingSummary, BrandingView };
-type Fields = { title: string; type: string; style: string; brief: string; purpose: string; audience: string; files: string };
+type Fields = { title: string; type: string; style: string; brief: string; purpose: string; audience: string; files: string; bank: string };
+/** What a form can start with: from a lender in the catalog ("Request a creative"). */
+export type BrandingPrefill = Partial<Pick<Fields, "title" | "brief" | "bank" | "purpose">>;
+
+/** A form's starting words for a creative about one product in the catalog. */
+export function prefillFromCatalog(bank: string, p: { product: string; variant: string; payout: string; cities: string; summary: string }): BrandingPrefill {
+  const product = p.variant ? `${p.product} · ${p.variant}` : p.product;
+  return {
+    bank,
+    title: `${bank}: ${product}`.slice(0, 120),
+    brief: [
+      `Lender: ${bank}`,
+      `Product: ${product}`,
+      p.payout && `Payout: ${p.payout}`,
+      p.cities && `Cities: ${p.cities}`,
+      p.summary && `Key condition: ${p.summary}`,
+      "",
+      "What it should say: ",
+    ]
+      .filter((x): x is string => typeof x === "string")
+      .join("\n"),
+  };
+}
 
 const linesOf = (s: string) => s.split(/\s+/).map((x) => x.trim()).filter(Boolean);
 const errOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");
@@ -34,13 +56,17 @@ export function BrandingForm({
   onSubmit,
   children,
   submitLabel = "Send to Branding",
+  prefill,
 }: {
   options: BrandingOptions;
-  onSubmit: (f: { title: string; type: string; style: string; brief: string; purpose: string; audience: string; files: string[] }) => Promise<unknown>;
+  onSubmit: (f: { title: string; type: string; style: string; brief: string; purpose: string; audience: string; files: string[]; bank: string }) => Promise<unknown>;
   children?: React.ReactNode;
   submitLabel?: string;
+  prefill?: BrandingPrefill;
 }) {
-  const [f, setF] = useState<Fields>({ title: "", type: "", style: "", brief: "", purpose: "", audience: options.audiences.length === 1 ? options.audiences[0].code : "", files: "" });
+  const [f, setF] = useState<Fields>({
+    title: "", type: "", style: "", brief: "", purpose: "", audience: options.audiences.length === 1 ? options.audiences[0].code : "", files: "", bank: "", ...prefill,
+  });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (k: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
@@ -102,6 +128,17 @@ export function BrandingForm({
           </label>
         )}
       </div>
+      {options.banks.length > 0 && (
+        <label>
+          Lender<span className="muted small"> (optional) If it's about one bank or NBFC, pick it: when the NB Catalog changes its payout or conditions, Branding is told to check this creative.</span>
+          <input list="br-banks" value={f.bank} onChange={set("bank")} placeholder="e.g. Axis Bank DSA" maxLength={200} />
+          <datalist id="br-banks">
+            {options.banks.map((b) => (
+              <option key={b} value={b} />
+            ))}
+          </datalist>
+        </label>
+      )}
       <label>
         Brief *<span className="muted small"> What should it say and show? Include the offer, bank, numbers and any wording that must be exact.</span>
         <textarea rows={6} value={f.brief} onChange={set("brief")} maxLength={options.limits.brief} required />
@@ -132,7 +169,7 @@ const STEPS = [
   ["in_progress", "In progress"],
   ["delivered", "Delivered"],
 ] as const;
-const ORDER: Record<string, number> = { sending: -1, raised: 0, in_review: 0, accepted: 1, todo: 1, in_progress: 2, done: 2, shared: 3, delivered: 3 };
+const ORDER: Record<string, number> = { vh_review: -1, sending: -1, raised: 0, in_review: 0, accepted: 1, todo: 1, in_progress: 2, done: 2, shared: 3, delivered: 3 };
 
 export function stageTone(r: { status: string; next: string | null }): "ok" | "wait" | "bad" | "plain" {
   if (r.status === "accepted") return "ok";
@@ -141,7 +178,7 @@ export function stageTone(r: { status: string; next: string | null }): "ok" | "w
 }
 
 /** A list of requests. */
-export function BrandingRows({ rows, onOpen, showRaiser }: { rows: BrandingSummary[]; onOpen: (id: string) => void; showRaiser?: boolean }) {
+export function BrandingRows({ rows, onOpen, showRaiser, vhSide }: { rows: BrandingSummary[]; onOpen: (id: string) => void; showRaiser?: boolean; vhSide?: boolean }) {
   // Someone following others' requests sees "with the requester"; a requester sees "your turn".
   const review = showRaiser ? "Delivered: with the requester" : "Delivered: your turn";
   if (!rows.length) return <p className="muted">No requests here.</p>;
@@ -164,7 +201,10 @@ export function BrandingRows({ rows, onOpen, showRaiser }: { rows: BrandingSumma
               <button type="button" className="linkish" onClick={(e) => (e.stopPropagation(), onOpen(r.id))}>
                 {r.title}
               </button>
-              <div className="muted small">{r.typeLabel}</div>
+              <div className="muted small">
+                {r.typeLabel}
+                {r.bank ? ` · ${r.bank}` : ""}
+              </div>
             </td>
             {showRaiser && (
               <td>
@@ -173,7 +213,19 @@ export function BrandingRows({ rows, onOpen, showRaiser }: { rows: BrandingSumma
               </td>
             )}
             <td>
-              <Pill tone={stageTone(r)}>{r.next === "review" ? review : r.next === "revise" ? "Brief needs changes" : r.next === "waiting_brand_lead" ? "With the Brand lead" : r.stageLabel}</Pill>
+              <Pill tone={stageTone(r)}>
+                {r.next === "vh_review"
+                  ? vhSide
+                    ? "Waiting for you to send on"
+                    : "With the VH"
+                  : r.next === "review"
+                    ? review
+                    : r.next === "revise"
+                      ? "Brief needs changes"
+                      : r.next === "waiting_brand_lead"
+                        ? "With the Brand lead"
+                        : r.stageLabel}
+              </Pill>
             </td>
             <td className="small">{r.deadline ? fmtTime(r.deadline) : <span className="muted">Not set yet</span>}</td>
             <td className="small muted">{fmtTime(r.updatedAt)}</td>
@@ -197,8 +249,11 @@ export function BrandingStatus({
   notMine,
   lead,
   onRetry,
+  vhDecide,
 }: {
   r: BrandingView;
+  /** The VH's decision on their DSA's request: send it on to Branding, or decline it. */
+  vhDecide?: { sendOn: (note: string) => Promise<unknown>; decline: (note: string) => Promise<unknown> };
   /** The requester's own actions. Missing: the viewer only follows it. */
   acts?: Acts;
   /** Shown instead of the actions when the viewer follows someone else's request. */
@@ -220,11 +275,15 @@ export function BrandingStatus({
               {r.typeLabel}
               {r.styleLabel ? `, ${r.styleLabel}` : ""} · for {r.audienceLabel} · raised {fmtTime(r.createdAt)}
               {r.raisedKind === "dsa" && r.dsa ? ` by ${r.dsa.name} (DSA ${r.dsa.code}, ${r.dsa.city})` : r.raisedKind === "vh" ? ` by ${r.raiser} (VH)` : ` by ${r.raiser}${r.raiserTeam ? `, ${r.raiserTeam}` : ""}`}
+              {r.bank ? ` · about ${r.bank}` : ""}
             </div>
           </div>
           <Pill tone={stageTone(r)}>{r.stageLabel}</Pill>
         </div>
-        {open && r.stage !== "declined" && (
+        {open && r.stage === "vh_review" && !vhDecide && (
+          <div className="note">{r.vh ? `Waiting for ${r.vh} (your VH)` : "Waiting for the VH"} to send it on to Branding. You'll see each step here.</div>
+        )}
+        {open && r.stage !== "declined" && r.stage !== "vh_review" && (
           <div className="br-steps" aria-label="Progress">
             {STEPS.map(([code, label], i) => (
               <span key={code} className={at > i ? "done" : at === i ? "now" : ""}>
@@ -244,7 +303,12 @@ export function BrandingStatus({
             {onRetry && <RetryButton onRetry={onRetry} />}
           </div>
         )}
-        {r.status === "declined" && <div className="alert">Branding declined this request{r.declineReason ? `: ${r.declineReason}` : "."}</div>}
+        {r.status === "declined" && (
+          <div className="alert">
+            {r.declinedBy === "vh" ? "The VH didn't send this on to Branding" : "Branding declined this request"}
+            {r.declineReason ? `: ${r.declineReason}` : "."}
+          </div>
+        )}
         {r.status === "closed" && <div className="note">Closed by the Brand lead{r.closeNote ? `: ${r.closeNote}` : "."}</div>}
         {r.rating && (
           <div className="alert ok">
@@ -266,8 +330,9 @@ export function BrandingStatus({
         </div>
       )}
 
-      {open && r.next && (acts || lead) && <NextStep r={r} acts={acts} lead={lead} />}
-      {open && r.next && !acts && notMine && <p className="muted">{notMine}</p>}
+      {open && r.next === "vh_review" && vhDecide && <VhDecide decide={vhDecide} />}
+      {open && r.next && r.next !== "vh_review" && (acts || lead) && <NextStep r={r} acts={acts} lead={lead} />}
+      {open && r.next && r.next !== "vh_review" && !acts && notMine && <p className="muted">{notMine}</p>}
 
       <div className="card stack-sm">
         <h3>The brief</h3>
@@ -300,6 +365,36 @@ export function BrandingStatus({
             </li>
           ))}
         </ul>
+      </div>
+    </div>
+  );
+}
+
+function VhDecide({ decide }: { decide: { sendOn: (note: string) => Promise<unknown>; decline: (note: string) => Promise<unknown> } }) {
+  const [note, setNote] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const go = (p: Promise<unknown>) => {
+    setBusy(true);
+    setErr("");
+    p.catch((e) => setErr(errOf(e))).finally(() => setBusy(false));
+  };
+  return (
+    <div className="card stack-sm">
+      <h3>Your DSA asked for this: send it on to Branding?</h3>
+      <p className="muted small">Check the brief makes sense and is something Branding should make. Sending it on puts it in the Brand lead's queue.</p>
+      <label>
+        Note <span className="muted small">(optional for Branding, needed to decline: your DSA sees why)</span>
+        <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
+      </label>
+      {err && <div className="alert">{err}</div>}
+      <div className="actions start">
+        <button className="btn primary" disabled={busy} onClick={() => go(decide.sendOn(note))}>
+          Send on to Branding
+        </button>
+        <button className="btn" disabled={busy || !note.trim()} onClick={() => go(decide.decline(note))}>
+          Decline
+        </button>
       </div>
     </div>
   );
