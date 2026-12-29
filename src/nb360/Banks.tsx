@@ -67,11 +67,10 @@ function PayoutCatalog() {
   return (
     <section className="stack">
       <BanksSwitch on="catalog" />
-      <iframe
-        src="/catalog/"
-        title="Payout catalog"
-        style={{ width: "100%", height: "calc(100vh - 190px)", minHeight: 520, border: "1px solid var(--line)", borderRadius: 12, background: "#fff" }}
-      />
+      {/* Height and pop-up placement are managed from inside the frame (static/catalog/nb360-bridge.js). */}
+      <div>
+        <iframe src="/catalog/" title="Payout catalog" style={{ display: "block", width: "100%", height: "calc(100vh - 190px)", border: 0, background: "transparent" }} />
+      </div>
     </section>
   );
 }
