@@ -117,6 +117,8 @@ export const api = {
     revise: { name: "branding.revise" } as Fn<"branding.revise">,
     decideExtra: { name: "branding.decideExtra" } as Fn<"branding.decideExtra">,
     retry: { name: "branding.retry" } as Fn<"branding.retry">,
+    flags: { name: "branding.flags" } as Fn<"branding.flags">,
+    handleFlag: { name: "branding.handleFlag" } as Fn<"branding.handleFlag">,
   },
   finance: {
     overview: { name: "finance.overview" } as Fn<"finance.overview">,

@@ -366,6 +366,13 @@ export const vhHandlers = {
       // Banking Alliance's short summary per bank, where it has written one.
       banks: await vhBankSummaries(env),
       counts: { open: counts?.open ?? 0, waiting: counts?.waiting ?? 0, overdue: counts?.overdue ?? 0 },
+      // DSAs' creative requests waiting for this VH to send on, and creatives shared since the VH last looked.
+      branding: await one<{ waiting: number; newCreatives: number }>(
+        env,
+        `SELECT (SELECT COUNT(*) FROM branding_requests WHERE vh_code = ? AND status = 'open' AND stage = 'vh_review') AS waiting,
+                (SELECT COUNT(*) FROM branding_library WHERE at > (SELECT creatives_seen_at FROM vhs WHERE dsa_code = ?)) AS newCreatives`,
+        vh.dsa_code, vh.dsa_code,
+      ).then((b) => ({ waiting: b?.waiting ?? 0, newCreatives: b?.newCreatives ?? 0 })),
       dsas,
       categories: categoriesFor("dsa", "crm"),
       answerBy: await answerBy(env),

@@ -3,6 +3,7 @@
  * invoice and receipt tracker (one row per bank per month). Who can change what is decided on the server; these
  * screens only hide what a person can't do.
  */
+import { requestCreative } from "./Branding";
 import { useEffect, useState } from "react";
 import { api, useMutation, useQuery, type ResultOf } from "./data";
 import { Empty, Pill, errText, fmtTime } from "../shared/ui";
@@ -142,7 +143,27 @@ function BankPayouts() {
                   <tbody>
                     {b.items.map((i, n) => (
                       <tr key={n}>
-                        <td>{i.product || "—"}</td>
+                        <td>
+                          {i.product || "—"}
+                          {b.source === "NoBroker" && (
+                            <div>
+                              <button
+                                className="linkish small"
+                                onClick={() =>
+                                  requestCreative({
+                                    bank: b.bank,
+                                    title: `${b.bank}: ${i.product}`.slice(0, 120),
+                                    brief: [`Lender: ${b.bank}`, i.product && `Product: ${i.product}`, i.payout && `Payout: ${i.payout}`, i.location && `Cities: ${i.location}`, "", "What it should say: "]
+                                      .filter((x): x is string => typeof x === "string")
+                                      .join("\n"),
+                                  })
+                                }
+                              >
+                                Request a creative
+                              </button>
+                            </div>
+                          )}
+                        </td>
                         <td className="pre">{i.payout || "—"}</td>
                         <td className="pre">{i.location || "Not stated"}</td>
                         <td className="pre">{i.conditions || "—"}</td>

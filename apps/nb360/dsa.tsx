@@ -325,7 +325,7 @@ function CreativeForm({ onRaised }: { onRaised: (ref: string) => void }) {
   if (!opts) return <div className="muted">Loading…</div>;
   return (
     <div className="dsa-form">
-      <p className="muted">Ask NoBroker Loans' Branding team for a poster, standee, video or other creative for your work. Your VH sees it too.</p>
+      <p className="muted">Ask NoBroker Loans' Branding team for a poster, standee, video or other creative for your work. Your VH checks it first, then sends it on to Branding.</p>
       <BrandingForm
         options={opts}
         submitLabel="Send request"

@@ -4,6 +4,7 @@
  * minutes with a read-only server key and never edits it. Staff read it in Bank rules, VHs in VH360, and DSAs on
  * their VH's help link. Rows marked "Not to include in catalog" are left out, as on the catalog site.
  */
+import { noteCatalogChanges } from "./branding";
 import { type Ctx, type Env, UserError, all, requireTicketUser } from "./api";
 import { canEditBanks } from "./banks";
 import finwizz from "./payoutCatalog/data/finwizz-data.json";
@@ -78,6 +79,8 @@ export async function syncCatalog(env: Env): Promise<number | null> {
     env.DB.prepare("UPDATE sync_state SET value = ? WHERE key = 'catalog_copied'").bind(Date.now()),
     env.DB.prepare("UPDATE sync_state SET value = ? WHERE key = 'catalog_source_synced'").bind(syncedAt),
   ]);
+  // A lender's payout or conditions changed: flag its delivered creatives to the Brand lead.
+  await noteCatalogChanges(env).catch((e) => console.error("catalog changes", e));
   return keep.length;
 }
 
