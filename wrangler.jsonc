@@ -17,7 +17,7 @@
     // VH360 (the DSA desk at /vh360): VHs sign in with the Clerk app they use for NB Referrals ("NB Loans Referrals").
     // Its secret key is a Worker secret: VH_CLERK_SECRET_KEY (used only to read a signing-in VH's verified email).
     "VH_CLERK_ISSUER": "https://organic-jennet-2326.clerk.accounts.dev",
-    "CREATEVE_API_URL": "https://cheerful-loris-693.convex.site",
+    "CREATEVE_API_URL": "https://createve.nbloans.workers.dev",
     // The NB Catalog's Supabase project ("Catalog"), read-only. Bank rules copies its conditions every 15 minutes
     // (worker/catalog.ts); Banks → Payout catalog reads it live (worker/payoutCatalog). Its read key is a Worker secret:
     // SUPABASE_SECRET_KEY (CATALOG_SUPABASE_SECRET_KEY also works and wins if both are set).
