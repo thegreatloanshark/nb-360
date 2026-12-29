@@ -93,6 +93,7 @@ export const api = {
   },
   catalog: {
     list: { name: "catalog.list" } as Fn<"catalog.list">,
+    rules: { name: "catalog.rules" } as Fn<"catalog.rules">,
     refresh: { name: "catalog.refresh" } as Fn<"catalog.refresh">,
   },
   banks: {

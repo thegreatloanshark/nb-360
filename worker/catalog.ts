@@ -6,6 +6,8 @@
  */
 import { type Ctx, type Env, UserError, all, requireTicketUser } from "./api";
 import { canEditBanks } from "./banks";
+import finwizz from "./payoutCatalog/data/finwizz-data.json";
+import vehicle from "./payoutCatalog/data/vehicle-data.json";
 
 const COLUMNS = [
   "id", "sourceRow", "institutionName", "code", "grossNet", "productType", "variant", "productGroup", "payoutTimeline",
@@ -119,7 +121,79 @@ function product(r: Row) {
   };
 }
 
+
+// ---------- Bank rules: payout, location and full conditions for every lender (staff only) ----------
+
+type RuleItem = { product: string; payout: string; location: string; conditions: string };
+type RuleBank = { bank: string; source: "NoBroker" | "3rd party" | "CarDekho"; kind: string; items: RuleItem[] };
+const lines = (...parts: (string | false | null | undefined)[]) => parts.map((x) => (x ? String(x).trim() : "")).filter(Boolean).join("\n\n");
+const str = (v: unknown) => (v == null ? "" : String(v)).trim();
+
+/** One list across the three catalogs: the NoBroker catalog (copied from Supabase), 3rd party (FinWizz) and CarDekho vehicle loans. */
+async function bankRules(env: Env): Promise<RuleBank[]> {
+  const out: RuleBank[] = [];
+  const add = (bank: string, source: RuleBank["source"], kind: string, item: RuleItem) => {
+    const name = bank.trim();
+    const last = out.find((b) => b.source === source && b.bank.toLowerCase() === name.toLowerCase());
+    if (last) last.items.push(item);
+    else out.push({ bank: name, source, kind, items: [item] });
+  };
+  // NoBroker catalog
+  const rows = await all<Row>(env, "SELECT * FROM catalog_products ORDER BY institution COLLATE NOCASE, source_row, id");
+  for (const r of rows) {
+    add(r.institution, "NoBroker", r.institution_class, {
+      product: [r.product_type, r.variant && r.variant !== r.product_type ? r.variant : ""].filter(Boolean).join(" · "),
+      payout: [r.payout || "—", r.gross_net && r.gross_net.toLowerCase(), r.payment_type].filter(Boolean).join(" · "),
+      location: r.cities,
+      conditions: lines(r.conditions || r.distilled, r.top_slab && `Top slab: ${r.top_slab}`, r.capping && `Capping: ${r.capping}`,
+        r.payout_timeline && `When paid: ${r.payout_timeline}`, r.clawback && `Clawback: ${r.clawback}`),
+    });
+  }
+  // 3rd party (FinWizz)
+  for (const r of (finwizz as { records: Record<string, unknown>[] }).records) {
+    add(str(r.institutionName), "3rd party", "", {
+      product: [str(r.productType), str(r.variant), str(r.mode)].filter(Boolean).join(" · "),
+      payout: [str(r.productPayout) || "—", str(r.grossNet).toLowerCase(), str(r.paymentType)].filter(Boolean).join(" · "),
+      location: str(r.applicableCities),
+      conditions: lines(str(r.conditions), str(r.payoutTimeline) && `When paid: ${str(r.payoutTimeline)}`),
+    });
+  }
+  // CarDekho vehicle loans: new car (one table per bank) and used car (one table per group)
+  type Section = { title: string; headers: string[]; rows: string[][]; notes?: string[] };
+  const v = vehicle as unknown as { newCar: Section[]; usedCar: Section[]; usedCarNotes?: string[]; newCarPeriod?: string; usedCarPeriod?: string };
+  const band = (headers: string[], row: string[]) =>
+    headers.map((h, i) => (i === 0 || /conditions/i.test(h) || !str(row[i]) ? "" : `${h}: ${str(row[i])}`)).filter(Boolean).join(" · ");
+  for (const s of v.newCar) {
+    const ref = s.headers.findIndex((h) => /conditions/i.test(h));
+    for (const row of s.rows) {
+      add(str(row[0]) || s.title, "CarDekho", "", {
+        product: "New car loan",
+        payout: band(s.headers, row),
+        location: "",
+        conditions: lines(...(s.notes ?? []).filter((n) => ref < 0 || !str(row[ref]) || n.startsWith(str(row[ref])) || s.rows.length === 1), v.newCarPeriod && `Scheme: ${v.newCarPeriod}`),
+      });
+    }
+  }
+  for (const s of v.usedCar) {
+    for (const row of s.rows) {
+      add(str(row[0]), "CarDekho", "", {
+        product: `Used car loan (${s.title})`,
+        payout: band(s.headers, row),
+        location: "",
+        conditions: lines(...(s.notes ?? []), ...(v.usedCarNotes ?? []), v.usedCarPeriod && `Scheme: ${v.usedCarPeriod}`),
+      });
+    }
+  }
+  return out.sort((a, b) => a.bank.localeCompare(b.bank, "en", { sensitivity: "base" }) || a.source.localeCompare(b.source));
+}
+
 export const catalogHandlers = {
+  /** Bank rules: payout, location and full conditions for every lender in the three catalogs. NB 360 staff only (not VHs or DSAs). */
+  "catalog.rules": async (ctx: Ctx, _a: Record<string, never> = {}) => {
+    await requireTicketUser(ctx);
+    const at = await all<{ value: number }>(ctx.env, "SELECT value FROM sync_state WHERE key = 'catalog_source_synced'");
+    return { banks: await bankRules(ctx.env), sourceSyncedAt: at[0]?.value || null };
+  },
   "catalog.list": async (ctx: Ctx, _a: Record<string, never> = {}) => {
     const { me } = await requireTicketUser(ctx);
     return { ...(await catalogView(ctx.env)), canRefresh: canEditBanks(me) && !ctx.viewAs, feedSet: !!(ctx.env.CATALOG_SUPABASE_URL && catalogKey(ctx.env)) };

@@ -289,3 +289,12 @@ label.inline select { width: auto; }
 .cat-more > summary { cursor: pointer; color: var(--red); font-size: 13px; margin-top: 4px; }
 .cat-block { margin-top: 8px; }
 @media (max-width: 640px) { .cat-rates { margin-left: 0; } }
+
+/* Bank rules: product, payout, location, full payout conditions (every column stays on small screens). */
+.tbl.rules-tbl th:nth-child(2), .tbl.rules-tbl td:nth-child(2) { display: table-cell; }
+.rules-tbl th:nth-child(1) { width: 18%; }
+.rules-tbl th:nth-child(2) { width: 24%; }
+.rules-tbl th:nth-child(3) { width: 16%; }
+.rules-tbl td { font-size: 13px; }
+details.card > summary { cursor: pointer; }
+details.card[open] > summary { margin-bottom: 10px; }
