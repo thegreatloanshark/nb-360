@@ -6,7 +6,6 @@
 import { useEffect, useState } from "react";
 import { api, useMutation, useQuery, type ResultOf } from "./data";
 import { Empty, Pill, errText, fmtTime } from "../shared/ui";
-import { Catalog } from "../shared/Catalog";
 
 type Page = NonNullable<ResultOf<"banks.get">>["page"];
 type GridRow = Page["payoutGrid"][number];
@@ -75,45 +74,88 @@ function PayoutCatalog() {
   );
 }
 
-/** The NB Catalog's payout conditions, copied every 15 minutes. VHs and DSAs see the same catalog. */
-function CatalogSection() {
-  const c = useQuery(api.catalog.list, {});
-  const refresh = useMutation(api.catalog.refresh);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
+type RuleBank = ResultOf<"catalog.rules">["banks"][number];
+const SOURCES = ["NoBroker", "3rd party", "CarDekho"] as const;
+
+/**
+ * Every lender in the three catalogs (NoBroker, 3rd party and CarDekho vehicle loans) with only what Bank rules needs:
+ * payout, location and the full payout conditions. The NoBroker part is copied from the BA team's sheet every 15 minutes.
+ */
+function BankPayouts() {
+  const r = useQuery(api.catalog.rules, {});
+  const [q, setQ] = useState("");
+  const [source, setSource] = useState("");
+  const words = q.toLowerCase().split(/[\s,]+/).filter(Boolean);
+  const shown: RuleBank[] = (r?.banks ?? [])
+    .filter((b) => !source || b.source === source)
+    .map((b) => ({ ...b, items: b.items.filter((i) => words.every((w) => `${b.bank} ${b.source} ${b.kind} ${i.product} ${i.payout} ${i.location} ${i.conditions}`.toLowerCase().includes(w))) }))
+    .filter((b) => b.items.length);
+  const rows = shown.reduce((n, b) => n + b.items.length, 0);
   return (
     <section className="stack">
-      <div className="bar">
-        <div>
-          <h1>Bank rules</h1>
-          <p className="muted">
-            Payout conditions for every bank and product, from the NB Catalog (the BA team's catalogue sheet). NB 360 copies it every 15 minutes; change it in the
-            sheet. VHs see the same catalog in VH360, and DSAs on their VH's help link. Bank contacts below stay inside NB 360.
-          </p>
-        </div>
-        {c?.canRefresh && c.feedSet && (
-          <button
-            className="btn"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              setMsg("");
-              try {
-                const r = await refresh({});
-                setMsg(`Copied ${r.products} products.`);
-              } catch (e) {
-                setMsg(errText(e));
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {busy ? "Copying…" : "Copy now"}
-          </button>
-        )}
+      <div>
+        <h1>Bank rules</h1>
+        <p className="muted">
+          Payout, location and full payout conditions for every lender: the NoBroker catalog, 3rd party and CarDekho vehicle loans. Change the NoBroker part in the
+          BA team's sheet; NB 360 copies it every 15 minutes.
+        </p>
       </div>
-      {msg && <p className="muted small">{msg}</p>}
-      {c === undefined ? <p className="muted">Loading…</p> : <Catalog data={c} />}
+      <div className="bar">
+        <input className="search" value={q} placeholder="Search bank, product, city or condition · commas for several" onChange={(e) => setQ(e.target.value)} aria-label="Search bank rules" />
+        {r?.sourceSyncedAt ? <span className="muted small">Sheet updated {fmtTime(r.sourceSyncedAt)}</span> : null}
+      </div>
+      <div className="chips" role="group" aria-label="Catalog">
+        <button className={!source ? "chip on" : "chip"} onClick={() => setSource("")}>All catalogs</button>
+        {SOURCES.map((s) => (
+          <button key={s} className={source === s ? "chip on" : "chip"} onClick={() => setSource(source === s ? "" : s)}>
+            {s === "CarDekho" ? "CarDekho vehicle loans" : s === "NoBroker" ? "NoBroker catalog" : "3rd party"}
+          </button>
+        ))}
+      </div>
+      {r === undefined ? (
+        <p className="muted">Loading…</p>
+      ) : (
+        <>
+          <p className="muted small">
+            {shown.length} {shown.length === 1 ? "lender" : "lenders"} · {rows} {rows === 1 ? "row" : "rows"}
+          </p>
+          {shown.map((b) => (
+            <details key={`${b.source}:${b.bank}`} className="card" open={shown.length <= 3}>
+              <summary>
+                <b>{b.bank}</b>
+                <span className="muted small">
+                  {" "}
+                  · {b.source === "CarDekho" ? "CarDekho vehicle loans" : b.source === "NoBroker" ? "NoBroker catalog" : "3rd party"}
+                  {b.kind ? ` · ${b.kind === "NBFC" ? "NBFC" : `${b.kind} bank`}` : ""} · {b.items.length} {b.items.length === 1 ? "row" : "rows"}
+                </span>
+              </summary>
+              <div className="table-wrap">
+                <table className="tbl rules-tbl">
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th>Payout</th>
+                      <th>Location</th>
+                      <th>Payout conditions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {b.items.map((i, n) => (
+                      <tr key={n}>
+                        <td>{i.product || "—"}</td>
+                        <td className="pre">{i.payout || "—"}</td>
+                        <td className="pre">{i.location || "Not stated"}</td>
+                        <td className="pre">{i.conditions || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          ))}
+          {!shown.length && <Empty>Nothing matches. Try fewer words.</Empty>}
+        </>
+      )}
     </section>
   );
 }
@@ -122,7 +164,7 @@ function BankList() {
   return (
     <div className="stack">
       <BanksSwitch on="rules" />
-      <CatalogSection />
+      <BankPayouts />
       <BankPages />
     </div>
   );
