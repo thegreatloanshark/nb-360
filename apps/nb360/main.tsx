@@ -178,6 +178,12 @@ function App() {
               {PAGE_LABEL[id]}
             </button>
           ))}
+          {/* NB Live (live calls) at nb360…/live: Super Admins and team Admins host and co-host there. */}
+          {(me.can.superAdmin || me.adminTeams.length > 0) && (
+            <a className="tab" href="/live/host" target="_blank" rel="noopener">
+              NB Live ↗
+            </a>
+          )}
         </nav>
       )}
       <main>

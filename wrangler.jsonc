@@ -25,6 +25,9 @@
   },
   // Finance emails: sends nothing until a domain is set up for sending in Cloudflare and FINANCE_FROM_EMAIL is set.
   "send_email": [{ "name": "EMAIL" }],
+  // NB Live (the live-call tool) at nb360…/live: switched on once the "nb-live" Worker
+  // is deployed (see worker/nbLive.ts). The secret NB_LIVE_SECRET lets it read NB360's admins.
+  // "services": [{ "binding": "NB_LIVE", "service": "nb-live" }],
   // Ticket attachments. Switched on once R2 is enabled on the account and the bucket exists:
   // "r2_buckets": [{ "binding": "FILES", "bucket_name": "nb360-files" }],
   // The public DSA form (/dsa) allows each visitor 30 calls a minute, so references can't be guessed by brute force.
