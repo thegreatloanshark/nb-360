@@ -8,7 +8,8 @@
  *   status with a note. Collections and Banking Alliance keep it; Payouts and the oversight roles read it. It copies
  *   to the sheet.
  */
-import { type Ctx, type Env, type Person, UserError, adminTeams, all, canSeeAll, newId, notify, one, requireTicketUser, run, str, teamMembers } from "./api";
+import { sees } from "../src/nb360/access";
+import { type Ctx, type Env, type Person, UserError, accessOf, adminTeams, all, canSeeAll, newId, notify, one, requireTicketUser, run, str, teamMembers } from "./api";
 import { bankKey } from "./routing";
 import type { TicketTeam } from "../src/nb360/ticketRules";
 
@@ -23,15 +24,14 @@ const lanKey = (s: string) => s.trim().toUpperCase();
 
 const LIBRARY_TEAMS: TicketTeam[] = ["banking_alliance"];
 const TRACKER_EDIT: TicketTeam[] = ["collections", "banking_alliance"];
-const TRACKER_READ: TicketTeam[] = [...TRACKER_EDIT, "payouts"];
 const has = (p: Person, teams: TicketTeam[]) => teams.includes(p.role as TicketTeam) || adminTeams(p).some((t) => teams.includes(t));
 
 /** Banking Alliance (and its admins, and super admins) keeps the bank rules library. */
 export const canEditBanks = (p: Person) => !!p.super_admin || has(p, LIBRARY_TEAMS);
 /** Collections and Banking Alliance keep the tracker. */
 export const canEditTracker = (p: Person) => !!p.super_admin || has(p, TRACKER_EDIT);
-/** Payouts and the oversight roles (City Ops, Program Management, BFA, Leadership) read it too. CRM doesn't. */
-export const canReadTracker = (p: Person) => canEditTracker(p) || has(p, TRACKER_READ) || canSeeAll(p) || p.role === "city_ops";
+/** Payouts, BFA, Leadership, Program Management and City Ops read it too (src/nb360/access.ts). Not CRM or Branding. */
+export const canReadTracker = (p: Person) => canEditTracker(p) || sees(accessOf(p), "tracker");
 
 async function staff(ctx: Ctx) {
   return requireTicketUser(ctx);
