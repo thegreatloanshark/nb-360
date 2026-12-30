@@ -41,6 +41,10 @@ import { adminTeamsOf, noticeLowRating, routeNew } from "./routing";
 
 export type Env = {
   DB: D1Database;
+  /** NB Live (the live-call tool), served at /live. Service binding to the "nb-live" Worker; unset until switched on. */
+  NB_LIVE?: { fetch(req: Request): Promise<Response> };
+  /** Secret shared with NB Live (its NB360_SHARED_SECRET): lets NB Live read who may host calls (/nb-live/staff). */
+  NB_LIVE_SECRET?: string;
   /** Per-visitor limit on the public DSA endpoints. */
   DSA_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   /** The Clerk app's issuer, e.g. https://evolved-snail-2041.clerk.accounts.dev */

@@ -38,6 +38,7 @@ const dsaAll = { ...dsaHandlers, ...dsaBrandingHandlers };
 import { ASSETS } from "./assets.gen";
 import { directorySync, refuse, registersExport, ticketsExport } from "./directory";
 import { vhDirectorySync } from "./vhDirectory";
+import { nbLive } from "./nbLive";
 
 /** The built page. Hashed files under /assets/ never change; anything else unknown is the app itself. */
 function page(path: string) {
@@ -164,6 +165,9 @@ async function demoPersonas(env: Env): Promise<Response> {
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    // NB Live (nb360…/live) and its staff list.
+    const live = await nbLive(req, env, url);
+    if (live) return live;
     if (env.DEMO === "1" && url.pathname === "/demo/personas") return demoPersonas(env);
     if (env.DEMO === "1" && url.pathname === "/demo/reset" && req.method === "POST") return json({ data: await reseedDemo(env) });
     if (url.pathname === "/directory/sync") return directorySync(req, env);

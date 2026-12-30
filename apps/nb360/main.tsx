@@ -208,6 +208,12 @@ function App() {
               CreateVE ↗
             </a>
           )}
+          {/* NB Live (live calls) at nb360…/live: Super Admins and team Admins host and co-host there. */}
+          {(me.can.superAdmin || me.adminTeams.length > 0) && (
+            <a className="tab tab-out" href="/live/host" target="_blank" rel="noopener">
+              NB Live ↗
+            </a>
+          )}
         </nav>
       )}
       {hidden && <div className="note">That part of NB 360 isn't for your team, so you're on Tickets. Ask a super admin if you need it.</div>}
