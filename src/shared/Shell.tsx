@@ -17,6 +17,7 @@ import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { api } from "../../convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import "./styles.css";
+import { ICONS, SideNav } from "./SideNav";
 import { installInspectDeterrent } from "./deterrent";
 
 // Every page of both apps goes through this module, so the deterrent covers them all.
@@ -152,40 +153,33 @@ function Signed(cfg: Config) {
   }
 
   return (
-    <div className="app">
-      <header className="top">
-        <div>
-          <div className="eyebrow">{cfg.name}</div>
-          <div className="who">
-            {me.person.name} ·{" "}
-            <span className="muted">{me.person.role.replace("_", " ")}</span>
+    <div className="app has-side">
+      <SideNav
+        brand={cfg.name}
+        items={[
+          ...visible.map((t) => ({ id: t.id, label: t.label, icon: ICONS.home, active: current.id === t.id, onSelect: () => choose(t.id) })),
+          ...(me.otherApp && cfg.otherUrl ? [{ id: "other", label: cfg.otherName ?? "Other app", icon: ICONS.apps, href: cfg.otherUrl }] : []),
+        ]}
+        footer={
+          <div className="side-account">
+            <UserButton />
+            <span>
+              <span className="who">{me.person.name}</span>
+              <br />
+              <span className="muted small">{me.person.role.replace("_", " ")}</span>
+            </span>
           </div>
-        </div>
-        <div className="top-right">
-          {me.otherApp && cfg.otherUrl && (
-            <a className="btn" href={cfg.otherUrl}>
-              {cfg.otherName}
-            </a>
-          )}
-          <UserButton />
-        </div>
-      </header>
-      {visible.length > 1 && (
-        <nav className="tabs" role="tablist">
-          {visible.map((t) => (
-            <button
-              key={t.id}
-              role="tab"
-              aria-selected={current.id === t.id}
-              className={current.id === t.id ? "tab on" : "tab"}
-              onClick={() => choose(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </nav>
-      )}
-      <main>{current.render()}</main>
+        }
+      />
+      <div className="main-col">
+        <header className="page-head">
+          <div>
+            <div className="eyebrow">{cfg.name}</div>
+            <h1>{current.label}</h1>
+          </div>
+        </header>
+        <main>{current.render()}</main>
+      </div>
     </div>
   );
 }
