@@ -15,6 +15,7 @@ import type { vhBrandingHandlers } from "../../worker/branding";
 import { BrandingForm, BrandingRows, BrandingStatus, prefillFromCatalog, type BrandingOptions, type BrandingPrefill } from "../../src/shared/branding";
 import { DEMO, demoVh, withDemoBar } from "../../src/shared/demo";
 import { Catalog, type CatalogData } from "../../src/shared/Catalog";
+import { ICONS, SideNav } from "../../src/shared/SideNav";
 
 /**
  * VH360 · DSA desk (/vh360). VHs sign in with the same Clerk account they use for NB Referrals. A VH sees every
@@ -128,20 +129,41 @@ function App() {
     );
   if (!me) return <div className="centered">Loading…</div>;
 
+  const TABS = [
+    ["queries", "Your DSAs' queries", ICONS.queries, 0],
+    ["raise", "Raise for a DSA", ICONS.raise, 0],
+    ["link", "Your DSA help link", ICONS.link, 0],
+    ["branding", "Creative requests", ICONS.branding, me.branding.waiting],
+    ["creatives", "Creatives", ICONS.creatives, me.branding.newCreatives],
+    ["banks", "Banks & payouts", ICONS.banks, 0],
+  ] as const;
+  const pick = (id: (typeof TABS)[number][0]) => () => {
+    setTab(id);
+    setPrefill(null);
+    if (id !== "queries" && ref) history.replaceState(null, "", location.pathname + location.search);
+    if (id !== "queries") setRef("");
+  };
   return (
-    <div className="vh">
-      <header className="vh-top">
-        <div>
-          <div className="brand">
-            NoBroker <span>Loans</span> · VH360
+    <div className="app has-side vh">
+      <SideNav
+        brand="VH360"
+        items={TABS.map(([id, label, icon, badge]) => ({ id, label, icon, badge: badge || undefined, active: tab === id, onSelect: pick(id) }))}
+        footer={
+          <div className="side-account">
+            <span>
+              <span className="who">{me.name}</span>
+              <br />
+              <span className="muted small">{me.email}</span>
+            </span>
+            {!DEV_VH && <SignOut />}
           </div>
-          <div className="muted small">DSA desk</div>
-        </div>
-        <div className="who">
-          <span className="small">
-            {me.name} <span className="muted">· {me.email}</span>
-          </span>
-          {!DEV_VH && <SignOut />}
+        }
+      />
+      <div className="main-col">
+      <header className="page-head">
+        <div>
+          <div className="eyebrow">VH360 · DSA desk</div>
+          <h1>{TABS.find(([id]) => id === tab)?.[1] ?? "VH360"}</h1>
         </div>
       </header>
 
@@ -153,33 +175,6 @@ function App() {
         </div>
       ))}
 
-      <nav className="tabs" role="tablist">
-        {(
-          [
-            ["queries", "Your DSAs' queries"],
-            ["raise", "Raise for a DSA"],
-            ["link", "Your DSA help link"],
-            ["branding", `Creative requests${me.branding.waiting ? ` (${me.branding.waiting} to send on)` : ""}`],
-            ["creatives", `Creatives${me.branding.newCreatives ? ` (${me.branding.newCreatives} new)` : ""}`],
-            ["banks", "Banks & payouts"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            role="tab"
-            aria-selected={tab === id}
-            className={tab === id ? "tab on" : "tab"}
-            onClick={() => {
-              setTab(id);
-              setPrefill(null);
-              if (id !== "queries" && ref) history.replaceState(null, "", location.pathname + location.search);
-              if (id !== "queries") setRef("");
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
 
       {tab === "queries" &&
         (ref ? (
@@ -200,6 +195,7 @@ function App() {
       {tab === "banks" && <Banks me={me} onRequest={(p) => (setPrefill(p), setTab("branding"))} />}
       {tab === "branding" && <VhBranding key={prefill ? "prefill" : "plain"} prefill={prefill} onChanged={() => void reload()} />}
       {tab === "creatives" && <Creatives onSeen={() => void reload()} />}
+      </div>
     </div>
   );
 }

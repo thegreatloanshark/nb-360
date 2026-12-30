@@ -10,6 +10,7 @@ import { AuditLog, SettingsScreen } from "../../src/nb360/Admin";
 import { RoutingScreen } from "../../src/nb360/Routing";
 import { Profile } from "../../src/nb360/Profile";
 import { Avatar } from "../../src/shared/ui";
+import { ICONS, Icon, SideNav, type NavItem } from "../../src/shared/SideNav";
 import { Tickets } from "../../src/screens/Tickets";
 import { ReportsScreen } from "../../src/nb360/Reports";
 import { BrandingScreen, FinanceScreen } from "../../src/nb360/Branding";
@@ -162,8 +163,44 @@ function App() {
   );
   const shown: Page = allowed.includes(page) ? page : "tickets";
   const hidden = page !== shown;
+  const ICON_OF: Record<Page, string> = {
+    tickets: ICONS.tickets, branding: ICONS.branding, incidents: ICONS.incidents, registers: ICONS.registers,
+    banks: ICONS.banks, collections: ICONS.collections, finance: ICONS.finance, routing: ICONS.routing,
+    reports: ICONS.reports, people: ICONS.people, settings: ICONS.settings, audit: ICONS.audit,
+  };
+  const go = (id: Page) => () => (location.hash = id);
+  // Settings sits with the account at the bottom of the sidebar; everything else is the menu.
+  const menu: NavItem[] = allowed
+    .filter((id) => id !== "settings")
+    .map((id) => ({ id, label: PAGE_LABEL[id], icon: ICON_OF[id], active: shown === id, onSelect: go(id) }));
+  if (me.can.createve) menu.push({ id: "createve", label: "CreateVE", icon: ICONS.branding, href: "https://createve.nbloans.workers.dev" });
+  // NB Live (live calls) at nb360…/live: Super Admins and team Admins host and co-host there.
+  if (me.can.superAdmin || me.adminTeams.length > 0) menu.push({ id: "live", label: "NB Live", icon: ICONS.live, href: "/live/host" });
+  const pinned: NavItem[] = allowed.includes("settings")
+    ? [{ id: "settings", label: "Settings", icon: ICONS.settings, active: shown === "settings", onSelect: go("settings") }]
+    : [];
   return (
-    <div className="app">
+    <div className="app has-side">
+      <SideNav
+        brand="NB 360"
+        items={menu}
+        footerItems={pinned}
+        footer={
+          <>
+            {me.apps.length > 0 && <YourApps apps={me.apps} />}
+            {/* The profile window: name, photo, stats, recent tickets, password, sign out. */}
+            <button className="me-btn" onClick={() => setProfileOpen(true)} aria-haspopup="dialog" title="Your profile">
+              <Avatar name={me.person.name} url={me.person.imageUrl} size={32} />
+              <span>
+                <span className="who">{me.person.name}</span>
+                <br />
+                <span className="muted small">{me.can.superAdmin ? "super admin" : me.person.role.replace("_", " ")}</span>
+              </span>
+            </button>
+          </>
+        }
+      />
+      <div className="main-col">
       {me.viewingAs && (
         <div className="viewas-bar" role="status">
           <span>
@@ -174,48 +211,7 @@ function App() {
           </button>
         </div>
       )}
-      <header className="top">
-        <div className="eyebrow">NB 360</div>
-        <div className="top-right">
-          {me.apps.length > 0 && <YourApps apps={me.apps} />}
-          {/* The profile window: name, photo, stats, recent tickets, password, sign out. */}
-          <button className="me-btn" onClick={() => setProfileOpen(true)} aria-haspopup="dialog" title="Your profile">
-            <Avatar name={me.person.name} url={me.person.imageUrl} size={32} />
-            <span>
-              <span className="who">{me.person.name}</span>
-              <br />
-              <span className="muted small">{me.can.superAdmin ? "super admin" : me.person.role.replace("_", " ")}</span>
-            </span>
-          </button>
-        </div>
-      </header>
       <TopNotifications />
-      {allowed.length > 1 && (
-        <nav className="tabs" role="tablist">
-          {allowed.map((id) => (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={shown === id}
-              className={shown === id ? "tab on" : "tab"}
-              onClick={() => (location.hash = id)}
-            >
-              {PAGE_LABEL[id]}
-            </button>
-          ))}
-          {me.can.createve && (
-            <a className="tab tab-out" href="https://createve.nbloans.workers.dev" target="_blank" rel="noreferrer noopener">
-              CreateVE ↗
-            </a>
-          )}
-          {/* NB Live (live calls) at nb360…/live: Super Admins and team Admins host and co-host there. */}
-          {(me.can.superAdmin || me.adminTeams.length > 0) && (
-            <a className="tab tab-out" href="/live/host" target="_blank" rel="noopener">
-              NB Live ↗
-            </a>
-          )}
-        </nav>
-      )}
       {hidden && <div className="note">That part of NB 360 isn't for your team, so you're on Tickets. Ask a super admin if you need it.</div>}
       <main>
         {shown === "routing" ? (
@@ -244,6 +240,7 @@ function App() {
           <Tickets teams={me.ticketTeams} seeAll={me.can.seeAll} cityScoped={me.cityScoped} />
         )}
       </main>
+      </div>
       {profileOpen && <Profile onClose={() => setProfileOpen(false)} />}
     </div>
   );
@@ -254,8 +251,10 @@ function YourApps({ apps }: { apps: { id: string; name: string; tagline: string;
   const [open, setOpen] = useState(false);
   return (
     <div className="apps-menu">
-      <button className="btn ghost small" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        Your apps ▾
+      <button className="side-item" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon d={ICONS.apps} />
+        <span className="side-label">Your apps</span>
+        <span className="side-out" aria-hidden="true">{open ? "▾" : "▴"}</span>
       </button>
       {open && (
         <div className="apps-pop" role="menu" onMouseLeave={() => setOpen(false)}>
