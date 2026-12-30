@@ -107,6 +107,7 @@ export type Env = {
 /** A refusal the person should see, sent as HTTP 400 with its message. */
 export class UserError extends Error {}
 
+import { appsFor, sees, worksInCreateVe, type AccessPerson } from "../src/nb360/access";
 import { canReadTracker } from "./banks";
 import { canFinance } from "./finance";
 export type Person = {
@@ -218,6 +219,17 @@ export type TicketRow = {
   delete_reason: string | null;
   merged_into: string | null;
   incident_id: string | null;
+};
+
+/** Who this person is for the access map (src/nb360/access.ts): their team, the verticals they run, super admin. */
+export const accessOf = (p: Person): AccessPerson => {
+  let adminOf: string[] = [];
+  try {
+    adminOf = JSON.parse(p.admin_of || "[]") as string[];
+  } catch {
+    adminOf = [];
+  }
+  return { role: p.role, adminOf, superAdmin: !!p.super_admin };
 };
 
 /** Admins of a vertical (column H of the NB360 sheet) act for that ticket team too. */
@@ -436,8 +448,9 @@ export function reportScope(p: Person): { all: true } | { teams: TicketTeam[] } 
   if (cityScoped(p)) return { places: locationsOf(p) };
   const admin = adminTeams(p);
   if (p.role === "leadership" && admin.length) return { teams: admin };
-  if (OVERSIGHT_ROLES.has(p.role)) return { all: true };
   if (admin.length) return { teams: admin };
+  // The Branding team gets a slim NB 360 (Tickets, Branding, Banks and CreateVE): no Reports unless it runs a team.
+  if (OVERSIGHT_ROLES.has(p.role) && p.role !== "branding") return { all: true };
   return null;
 }
 
@@ -697,7 +710,18 @@ export const handlers = {
       ticketTeams: myTeams(p),
       adminTeams: adminTeamsOf(p),
       away: { away: !!p.away, note: p.away_note },
-      can: { seeAll: canSeeAll(p) || cityScoped(p), superAdmin: !!p.super_admin, audit: !!p.audit_viewer && !ctx.viewAs, reports: reportScope(p) !== null, tracker: canReadTracker(p), finance: canFinance(p) },
+      can: {
+        seeAll: canSeeAll(p) || cityScoped(p),
+        superAdmin: !!p.super_admin,
+        audit: !!p.audit_viewer && !ctx.viewAs,
+        reports: reportScope(p) !== null,
+        tracker: canReadTracker(p),
+        finance: canFinance(p),
+        incidents: sees(accessOf(p), "incidents"),
+        registers: sees(accessOf(p), "registers"),
+        createve: worksInCreateVe(accessOf(p)),
+      },
+      apps: appsFor(accessOf(p)),
       locations: locationsOf(p),
       cityScoped: cityScoped(p),
       viewingAs: ctx.viewAs ? { by: ctx.viewAs.name } : null,
