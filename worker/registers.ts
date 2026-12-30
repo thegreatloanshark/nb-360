@@ -19,6 +19,7 @@ import {
   type TicketRow,
   DSA_PERSON,
   UserError,
+  accessOf,
   addMessage,
   adminTeams,
   all,
@@ -37,6 +38,7 @@ import {
 } from "./api";
 import { TEAM_LABEL, ticketName, type TicketTeam } from "../src/nb360/ticketRules";
 import { bankKey } from "./routing";
+import { sees } from "../src/nb360/access";
 import { bankPageFor, canReadTracker, trackerForLan } from "./banks";
 
 const IST = 5.5 * 3_600_000;
@@ -78,6 +80,12 @@ export const canEditRegisters = (p: Person) =>
 
 async function staff(ctx: Ctx) {
   return requireTicketUser(ctx);
+}
+/** The Hold and Missing-MIS registers: every team but Branding (src/nb360/access.ts). */
+async function registerReader(ctx: Ctx) {
+  const r = await requireTicketUser(ctx);
+  if (!sees(accessOf(r.me), "registers")) throw new UserError("The registers are for Payouts, Banking Alliance, BFA and the teams that work with them.");
+  return r;
 }
 async function editor(ctx: Ctx) {
   const r = await staff(ctx);
@@ -432,7 +440,7 @@ export const registerHandlers = {
   // ---------- Hold register ----------
 
   "holds.list": async (ctx: Ctx, a: { view?: "open" | "closed" | "all"; search?: string }) => {
-    await staff(ctx);
+    await registerReader(ctx);
     const view = a?.view ?? "open";
     const where = view === "open" ? "h.status IN ('on_hold', 'release_requested')" : view === "closed" ? "h.status IN ('released', 'recovered', 'cancelled')" : "1 = 1";
     const s = text(a?.search, 60).toUpperCase();
@@ -456,7 +464,7 @@ export const registerHandlers = {
   },
 
   "holds.get": async (ctx: Ctx, a: { id: string }) => {
-    const { me, teams } = await staff(ctx);
+    const { me, teams } = await registerReader(ctx);
     const h = await one<HoldRow & { owner: string | null }>(ctx.env, `${HOLD_SELECT} WHERE h.id = ?`, str(a?.id));
     if (!h) return null;
     return {
@@ -594,7 +602,7 @@ export const registerHandlers = {
   // ---------- Missing-MIS register ----------
 
   "mis.list": async (ctx: Ctx, a: { view?: "missing" | "closed" | "all"; search?: string }) => {
-    await staff(ctx);
+    await registerReader(ctx);
     const view = a?.view ?? "missing";
     const where = view === "missing" ? "m.status = 'missing'" : view === "closed" ? "m.status IN ('received', 'not_needed')" : "1 = 1";
     const s = text(a?.search, 60).toUpperCase();
@@ -630,7 +638,7 @@ export const registerHandlers = {
   },
 
   "mis.get": async (ctx: Ctx, a: { id: string }) => {
-    const { me, teams } = await staff(ctx);
+    const { me, teams } = await registerReader(ctx);
     const m = await one<MisRow & { owner: string | null }>(ctx.env, `${MIS_SELECT} WHERE m.id = ?`, str(a?.id));
     if (!m) return null;
     return {

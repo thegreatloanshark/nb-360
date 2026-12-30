@@ -89,7 +89,12 @@ function Root() {
   );
 }
 
-/** Everyone gets Incidents and Registers; team admins also get Routing; admins, Leadership, City Ops, PM and BFA get Reports; super admins also get People and Settings; the Audit log is for its one named reader. */
+/**
+ * Everyone gets Tickets, Branding and Banks. Incidents, Registers and Collections follow the access map in
+ * src/nb360/access.ts (the Branding team doesn't get them; CRM doesn't get Collections). Payouts gets Finance emails,
+ * team admins Routing, admins and oversight Reports; super admins also get People and Settings; the Audit log is for
+ * its one named reader.
+ */
 const PAGES = ["tickets", "branding", "incidents", "registers", "banks", "collections", "finance", "routing", "reports", "people", "settings", "audit"] as const;
 type Page = (typeof PAGES)[number];
 const PAGE_LABEL: Record<Page, string> = { tickets: "Tickets", branding: "Branding", finance: "Finance emails", incidents: "Incidents", registers: "Registers", banks: "Banks", collections: "Collections", routing: "Routing", reports: "Reports", people: "People", settings: "Settings", audit: "Audit log" };
@@ -135,9 +140,28 @@ function App() {
     );
   }
   const allowed: Page[] = PAGES.filter(
-    (p) => p === "tickets" || p === "branding" || p === "incidents" || p === "registers" || p === "banks" || (p === "collections" ? me.can.tracker : p === "finance" ? me.can.finance : p === "routing" ? me.adminTeams.length > 0 : p === "reports" ? me.can.reports : p === "audit" ? me.can.audit : me.can.superAdmin),
+    (p) =>
+      p === "tickets" ||
+      p === "branding" ||
+      p === "banks" ||
+      (p === "incidents"
+        ? me.can.incidents
+        : p === "registers"
+          ? me.can.registers
+          : p === "collections"
+            ? me.can.tracker
+            : p === "finance"
+              ? me.can.finance
+              : p === "routing"
+                ? me.adminTeams.length > 0
+                : p === "reports"
+                  ? me.can.reports
+                  : p === "audit"
+                    ? me.can.audit
+                    : me.can.superAdmin),
   );
   const shown: Page = allowed.includes(page) ? page : "tickets";
+  const hidden = page !== shown;
   return (
     <div className="app">
       {me.viewingAs && (
@@ -153,6 +177,7 @@ function App() {
       <header className="top">
         <div className="eyebrow">NB 360</div>
         <div className="top-right">
+          {me.apps.length > 0 && <YourApps apps={me.apps} />}
           {/* The profile window: name, photo, stats, recent tickets, password, sign out. */}
           <button className="me-btn" onClick={() => setProfileOpen(true)} aria-haspopup="dialog" title="Your profile">
             <Avatar name={me.person.name} url={me.person.imageUrl} size={32} />
@@ -178,8 +203,14 @@ function App() {
               {PAGE_LABEL[id]}
             </button>
           ))}
+          {me.can.createve && (
+            <a className="tab tab-out" href="https://createve.nbloans.workers.dev" target="_blank" rel="noreferrer noopener">
+              CreateVE ↗
+            </a>
+          )}
         </nav>
       )}
+      {hidden && <div className="note">That part of NB 360 isn't for your team, so you're on Tickets. Ask a super admin if you need it.</div>}
       <main>
         {shown === "routing" ? (
           <RoutingScreen first={me.adminTeams[0]} />
@@ -208,6 +239,28 @@ function App() {
         )}
       </main>
       {profileOpen && <Profile onClose={() => setProfileOpen(false)} />}
+    </div>
+  );
+}
+
+/** The other NB apps this person uses (it replaces the NB Hub launcher). */
+function YourApps({ apps }: { apps: { id: string; name: string; tagline: string; url: string }[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="apps-menu">
+      <button className="btn ghost small" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        Your apps ▾
+      </button>
+      {open && (
+        <div className="apps-pop" role="menu" onMouseLeave={() => setOpen(false)}>
+          {apps.map((a) => (
+            <a key={a.id} role="menuitem" href={a.url} target="_blank" rel="noreferrer noopener" onClick={() => setOpen(false)}>
+              <strong>{a.name}</strong>
+              <span className="muted small">{a.tagline}</span>
+            </a>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
